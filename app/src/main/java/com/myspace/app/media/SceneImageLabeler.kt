@@ -25,8 +25,10 @@ object SceneImageLabeler {
             setShadowLayer(5f * scale, 0f, 2f * scale, 0xCC000000.toInt())
         }
         val pad = 28f * scale
-        val textWidth = textPaint.measureText(text).coerceAtMost(bitmap.width - pad * 2)
-        val bounds = RectF(pad, pad, pad + textWidth + 30f * scale, pad + 64f * scale)
+        val textWidth = textPaint.measureText(text).coerceAtMost(bitmap.width - pad * 2 - 30f * scale)
+        val boxWidth = textWidth + 30f * scale
+        val left = ((bitmap.width - boxWidth) / 2f).coerceAtLeast(0f)
+        val bounds = RectF(left, pad, left + boxWidth, pad + 64f * scale)
         val background = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
         canvas.drawRoundRect(bounds, 14f * scale, 14f * scale, background)
         canvas.drawText(text, bounds.left + 15f * scale, bounds.top + 42f * scale, textPaint)
