@@ -10,7 +10,9 @@ import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.UserSettings
 import com.myspace.app.media.GalleryExporter
+import com.myspace.app.media.SceneFallbackImageGenerator
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
@@ -37,20 +39,37 @@ class StoryRepository @Inject constructor(
         val (title, draftScenes) = try {
             gemini.createScenes(key, story)
         } catch (error: org.json.JSONException) {
-            // Retry only malformed JSON, not network, authentication, or quota failures.
             gemini.createScenes(key, "Return corrected valid JSON only. Original story:\n$story\nPrevious JSON parsing error: ${error.message}")
         } catch (error: IllegalArgumentException) {
-            // Retry scene count, field, or 30-second duration validation failures once.
             gemini.createScenes(key, "Correct this storyboard. It must contain 5 or 6 scenes totaling exactly 30 seconds. Original story:\n$story\nValidation error: ${error.message}")
         }
+
         onStep("Generating images")
         val ratio = settings.firstRatio()
         val directory = File(context.filesDir, "projects/${System.currentTimeMillis()}").apply { mkdirs() }
+        val fallbackGenerator = SceneFallbackImageGenerator()
+        var useFallback = false
+        var fallbackCount = 0
         val scenes = draftScenes.map { scene ->
             val image = File(directory, "scene_${scene.id}.png")
-            gemini.generateSceneImage(key, scene.visualPrompt, image, ratio)
-            scene.copy(imagePath = image.absolutePath)
+            if (!useFallback) {
+                try {
+                    gemini.generateSceneImage(key, scene.visualPrompt, image, ratio)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (imageError: Exception) {
+                    // Stop calling the rate-limited image endpoint; finish every remaining scene locally.
+                    useFallback = true
+                    fallbackCount++
+                    fallbackGenerator.create(scene, image)
+                }
+            } else {
+                fallbackCount++
+                fallbackGenerator.create(scene, image)
+            }
+            scene.copy(imagePath = image.absolutePath, isFallbackImage = useFallback)
         }
+        if (fallbackCount > 0) onStep("AI image limit reached — created local visuals for $fallbackCount scene(s)")
         return StoryProject(title, story, scenes)
     }
 
