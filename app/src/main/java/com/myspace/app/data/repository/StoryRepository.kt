@@ -73,7 +73,7 @@ class StoryRepository @Inject constructor(
             }
             entity.videoPath?.let { path ->
                 val file = File(path)
-                GalleryExporter.deleteByDisplayName(context, file.name)
+                runCatching { GalleryExporter.deleteByDisplayName(context, file.name) }
                 file.delete()
             }
         }
