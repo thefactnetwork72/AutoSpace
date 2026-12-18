@@ -24,7 +24,9 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         val ratio = inputData.getString(KEY_RATIO) ?: "9:16"
         return try {
             setForeground(foregroundInfo())
-            val output = File(applicationContext.getExternalFilesDir("Movies"), "MySpace_${System.currentTimeMillis()}.mp4")
+            val movieDirectory = applicationContext.getExternalFilesDir("Movies")
+                ?: File(applicationContext.filesDir, "Movies")
+            val output = File(movieDirectory, "MySpace_${System.currentTimeMillis()}.mp4")
             VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio)
             val galleryUri = GalleryExporter.publish(applicationContext, output)
             Result.success(androidx.work.workDataOf(KEY_OUTPUT to output.absolutePath, KEY_GALLERY_URI to galleryUri))
@@ -45,10 +47,12 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
             .setContentText("Rendering your 30-second video…")
             .setOngoing(true)
             .build()
-        return if (Build.VERSION.SDK_INT >= 35) {
-            ForegroundInfo(101, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
-        } else {
-            ForegroundInfo(101, notification)
+        return when {
+            Build.VERSION.SDK_INT >= 35 ->
+                ForegroundInfo(101, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+            Build.VERSION.SDK_INT >= 34 ->
+                ForegroundInfo(101, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            else -> ForegroundInfo(101, notification)
         }
     }
 
