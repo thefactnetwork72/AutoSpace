@@ -1,0 +1,131 @@
+package com.myspace.app.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.work.Data
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import com.myspace.app.data.local.StoryEntity
+import com.myspace.app.data.repository.StoryRepository
+import com.myspace.app.data.settings.UserSettings
+import com.myspace.app.domain.GenerationStep
+import com.myspace.app.domain.Scene
+import com.myspace.app.domain.StoryProject
+import com.myspace.app.domain.StoryType
+import com.myspace.app.domain.VideoRatio
+import com.myspace.app.media.RenderWorker
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import javax.inject.Inject
+
+data class MainUiState(
+    val storyType: StoryType = StoryType.MOTIVATIONAL,
+    val topic: String = "",
+    val step: GenerationStep = GenerationStep.IDLE,
+    val progressMessage: String = "",
+    val project: StoryProject? = null,
+    val saved: List<StoryEntity> = emptyList(),
+    val error: String? = null,
+    val apiKeyConfigured: Boolean = false,
+    val apiKeyDraft: String = "",
+    val ratio: VideoRatio = VideoRatio.PORTRAIT,
+    val validatingKey: Boolean = false,
+    val rendering: Boolean = false
+)
+
+@HiltViewModel
+class MainViewModel @Inject constructor(
+    application: Application,
+    private val repository: StoryRepository,
+    private val settings: UserSettings
+) : AndroidViewModel(application) {
+    private val _state = MutableStateFlow(MainUiState())
+    val state: StateFlow<MainUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.savedStories.collectLatest { _state.value = _state.value.copy(saved = it) }
+        }
+        viewModelScope.launch { settings.defaultType.collectLatest { _state.value = _state.value.copy(storyType = it) } }
+        viewModelScope.launch { settings.videoRatio.collectLatest { _state.value = _state.value.copy(ratio = it) } }
+        viewModelScope.launch { _state.value = _state.value.copy(apiKeyConfigured = settings.getApiKey() != null) }
+    }
+
+    fun setType(type: StoryType) { _state.value = _state.value.copy(storyType = type) }
+    fun setTopic(topic: String) { _state.value = _state.value.copy(topic = topic) }
+    fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key) }
+    fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
+    fun saveDefaultType(type: StoryType) { viewModelScope.launch { repository.saveDefaultType(type) } }
+
+    fun saveApiKey() = viewModelScope.launch {
+        runCatching { repository.saveApiKey(_state.value.apiKeyDraft) }
+            .onSuccess { _state.value = _state.value.copy(apiKeyConfigured = _state.value.apiKeyDraft.isNotBlank(), error = null) }
+            .onFailure { _state.value = _state.value.copy(error = it.message) }
+    }
+
+    fun validateApiKey() = viewModelScope.launch {
+        val key = _state.value.apiKeyDraft.trim()
+        if (key.isBlank()) { _state.value = _state.value.copy(error = "Paste your Gemini API key first."); return@launch }
+        _state.value = _state.value.copy(validatingKey = true, error = null)
+        runCatching { repository.validateApiKey(key) }
+            .onSuccess { _state.value = _state.value.copy(validatingKey = false, error = null) }
+            .onFailure { _state.value = _state.value.copy(validatingKey = false, error = it.message) }
+    }
+
+    fun generate() = viewModelScope.launch {
+        if (settings.getApiKey() == null) {
+            _state.value = _state.value.copy(error = "Add your Gemini API key in Settings first.")
+            return@launch
+        }
+        _state.value = _state.value.copy(step = GenerationStep.WRITING, error = null, project = null)
+        runCatching {
+            repository.generate(_state.value.storyType, _state.value.topic) { message ->
+                val next = when (message) {
+                    "Writing story" -> GenerationStep.WRITING
+                    "Creating scenes" -> GenerationStep.SCENES
+                    else -> GenerationStep.IMAGES
+                }
+                _state.value = _state.value.copy(step = next, progressMessage = message)
+            }
+        }.onSuccess { project ->
+            _state.value = _state.value.copy(project = project, step = GenerationStep.COMPLETE, progressMessage = "Images ready. Render your video below.")
+        }.onFailure {
+            _state.value = _state.value.copy(step = GenerationStep.IDLE, error = it.message ?: "Generation failed.")
+        }
+    }
+
+    fun renderVideo() {
+        val project = _state.value.project ?: return
+        val request = OneTimeWorkRequestBuilder<RenderWorker>()
+            .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).build())
+            .build()
+        WorkManager.getInstance(getApplication()).enqueue(request)
+        _state.value = _state.value.copy(rendering = true, step = GenerationStep.RENDERING, progressMessage = "Rendering in background.")
+        viewModelScope.launch {
+            WorkManager.getInstance(getApplication()).getWorkInfoByIdFlow(request.id).collectLatest { info ->
+                if (info?.state?.isFinished == true) {
+                    val path = info.outputData.getString(RenderWorker.KEY_OUTPUT)
+                    val error = info.outputData.getString(RenderWorker.KEY_ERROR)
+                    if (path != null) {
+                        _state.value.project?.let { p -> _state.value = _state.value.copy(project = p.copy(videoPath = path)) }
+                        _state.value.project?.let { repository.save(it, path) }
+                        _state.value = _state.value.copy(rendering = false, step = GenerationStep.COMPLETE, progressMessage = "Video ready.")
+                    } else {
+                        _state.value = _state.value.copy(rendering = false, step = GenerationStep.IDLE, error = error ?: "Video rendering failed.")
+                    }
+                }
+            }
+        }
+    }
+
+    fun saveStory() = viewModelScope.launch { _state.value.project?.let { repository.save(it) } }
+    fun deleteStory(id: Long) = viewModelScope.launch { repository.delete(id) }
+    fun clearError() { _state.value = _state.value.copy(error = null) }
+}
