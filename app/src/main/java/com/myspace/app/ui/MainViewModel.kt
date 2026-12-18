@@ -34,6 +34,7 @@ data class MainUiState(
     val saved: List<StoryEntity> = emptyList(),
     val error: String? = null,
     val apiKeyConfigured: Boolean = false,
+    val apiKeyValidated: Boolean = false,
     val apiKeyDraft: String = "",
     val ratio: VideoRatio = VideoRatio.PORTRAIT,
     val validatingKey: Boolean = false,
@@ -60,7 +61,7 @@ class MainViewModel @Inject constructor(
 
     fun setType(type: StoryType) { _state.value = _state.value.copy(storyType = type) }
     fun setTopic(topic: String) { _state.value = _state.value.copy(topic = topic) }
-    fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key) }
+    fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key, apiKeyValidated = false) }
     fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
     fun saveDefaultType(type: StoryType) { viewModelScope.launch { repository.saveDefaultType(type) } }
 
@@ -75,7 +76,7 @@ class MainViewModel @Inject constructor(
         if (key.isBlank()) { _state.value = _state.value.copy(error = "Paste your Gemini API key first."); return@launch }
         _state.value = _state.value.copy(validatingKey = true, error = null)
         runCatching { repository.validateApiKey(key) }
-            .onSuccess { _state.value = _state.value.copy(validatingKey = false, error = null) }
+            .onSuccess { _state.value = _state.value.copy(validatingKey = false, apiKeyValidated = true, error = null) }
             .onFailure { _state.value = _state.value.copy(validatingKey = false, error = it.message) }
     }
 
