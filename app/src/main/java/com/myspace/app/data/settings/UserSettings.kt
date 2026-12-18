@@ -8,7 +8,7 @@ import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.map\nimport kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,12 +38,9 @@ class UserSettings @Inject constructor(
         }
     }
 
-    suspend fun getApiKey(): String? = context.settingsStore.data.map { it[apiKey] }.let { flow ->
-        var result: String? = null
-        kotlinx.coroutines.flow.first(flow)?.let { encrypted ->
-            result = runCatching { secureKeyStore.decrypt(encrypted) }.getOrNull()
-        }
-        result
+    suspend fun getApiKey(): String? {
+        val encrypted = context.settingsStore.data.first()[apiKey] ?: return null
+        return runCatching { secureKeyStore.decrypt(encrypted) }.getOrNull()
     }
 
     suspend fun saveStoryType(value: StoryType) {
