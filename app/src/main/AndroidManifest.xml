@@ -12,7 +12,7 @@
     <application
         android:name=".MySpaceApplication"
         android:allowBackup="false"
-        android:label="My Space"
+        android:label="AutoSpace"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
