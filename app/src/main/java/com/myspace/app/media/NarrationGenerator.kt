@@ -17,7 +17,7 @@ import kotlin.coroutines.resumeWithException
 
 @Singleton
 class NarrationGenerator @Inject constructor() {
-    suspend fun create(context: Context, text: String, output: File): File =
+    suspend fun create(context: Context, text: String, output: File, languageTag: String): File =
         withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine { continuation ->
             var engine: TextToSpeech? = null
@@ -29,16 +29,14 @@ class NarrationGenerator @Inject constructor() {
                     return@TextToSpeech
                 }
                 val tts = engine ?: return@TextToSpeech
-                val narrationLocale = if (text.any { it in '\u0900'..'\u097F' }) {
-                    Locale.forLanguageTag("hi-IN")
-                } else {
-                    Locale.US
-                }
+                val narrationLocale = Locale.forLanguageTag(languageTag)
                 val languageStatus = tts.setLanguage(narrationLocale)
                 if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
                     languageStatus == TextToSpeech.LANG_NOT_SUPPORTED
                 ) {
-                    tts.language = Locale.getDefault()
+                    tts.shutdown()
+                    if (continuation.isActive) continuation.resumeWithException(IllegalStateException("The selected $languageTag voice is not installed. Install its voice data in Android Text-to-Speech settings."))
+                    return@TextToSpeech
                 }
                 tts.setSpeechRate(1.0f)
                 tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
