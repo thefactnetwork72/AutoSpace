@@ -105,9 +105,10 @@ class SceneFallbackImageGenerator {
             .build()
         return try {
             val response = PHOTO_CLIENT.newCall(request).execute()
-            response.use {
-                if (!it.isSuccessful) return false
-                val results = JSONObject(it.body?.string().orEmpty()).optJSONArray("results") ?: return false
+            response.use responseUse@ {
+                if (!it.isSuccessful) return@responseUse false
+                val results = JSONObject(it.body?.string().orEmpty()).optJSONArray("results")
+                    ?: return@responseUse false
                 for (index in 0 until results.length()) {
                     val item = results.optJSONObject(index) ?: continue
                     val thumbnail = item.optString("thumbnail").takeIf(String::isNotBlank)
@@ -119,16 +120,18 @@ class SceneFallbackImageGenerator {
                         .get()
                         .build()
                     val imageResponse = PHOTO_CLIENT.newCall(imageRequest).execute()
-                    imageResponse.use { image ->
-                        if (!image.isSuccessful) return@use
-                        val bytes = image.body?.bytes() ?: return@use
-                        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@use
+                    val downloaded = imageResponse.use imageUse@ { image ->
+                        if (!image.isSuccessful) return@imageUse null
+                        val bytes = image.body?.bytes() ?: return@imageUse null
+                        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            ?: return@imageUse null
                         val valid = bitmap.width >= 480 && bitmap.height >= 480
                         bitmap.recycle()
-                        if (valid) {
-                            output.writeBytes(bytes)
-                            return true
-                        }
+                        if (valid) bytes else null
+                    }
+                    if (downloaded != null) {
+                        output.writeBytes(downloaded)
+                        return@responseUse true
                     }
                 }
                 false
