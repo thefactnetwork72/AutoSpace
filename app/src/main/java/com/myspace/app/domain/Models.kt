@@ -5,6 +5,11 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class StoryType { MOTIVATIONAL, EMOTIONAL, EDUCATIONAL }
 
+enum class AudioLanguage(val label: String, val localeTag: String) {
+    HINDI("Hindi", "hi-IN"),
+    ENGLISH("English", "en-US")
+}
+
 @Serializable
 data class Scene(
     val id: Int,
