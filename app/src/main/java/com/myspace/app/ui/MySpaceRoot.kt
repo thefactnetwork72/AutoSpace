@@ -31,6 +31,7 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
     var page by remember { mutableStateOf(Page.MAIN) }
     var menuOpen by remember { mutableStateOf(false) }
     var exitDialog by remember { mutableStateOf(false) }
+    var selectedSavedVideo by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
     Scaffold(
@@ -82,7 +83,7 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
                             })
                         }.onFailure { viewModel.clearError() }
                     })
-                    Tab.SAVED -> SavedScreen(state, viewModel, onShare = { path ->
+                    Tab.SAVED -> SavedScreen(state, viewModel, onPlay = { path -> selectedSavedVideo = path }, onShare = { path ->
                         runCatching {
                             val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", File(path))
                             context.startActivity(Intent(Intent.ACTION_SEND).apply {
@@ -95,6 +96,14 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
         }
     }
 
+    selectedSavedVideo?.let { videoPath ->
+        AlertDialog(
+            onDismissRequest = { selectedSavedVideo = null },
+            title = { Text("Saved video") },
+            text = { VideoPreview(videoPath) },
+            confirmButton = { TextButton(onClick = { selectedSavedVideo = null }) { Text("Close") } }
+        )
+    }
     if (exitDialog) {
         AlertDialog(
             onDismissRequest = { exitDialog = false },
@@ -263,7 +272,7 @@ private fun VideoPreview(path: String) {
 }
 
 @Composable
-private fun SavedScreen(state: MainUiState, viewModel: MainViewModel, onShare: (String) -> Unit) {
+private fun SavedScreen(state: MainUiState, viewModel: MainViewModel, onPlay: (String) -> Unit, onShare: (String) -> Unit) {
     if (state.saved.isEmpty()) {
         EmptyState("No saved stories yet", "Your saved stories and rendered videos will appear here.")
     } else {
