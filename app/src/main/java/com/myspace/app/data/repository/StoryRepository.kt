@@ -9,6 +9,7 @@ import com.myspace.app.domain.StoryProject
 import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.UserSettings
+import com.myspace.app.media.GalleryExporter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -62,7 +63,22 @@ class StoryRepository @Inject constructor(
         ))
     }
 
-    suspend fun delete(id: Long) = dao.delete(id)
+    suspend fun delete(id: Long) {
+        val entity = dao.getById(id)
+        if (entity != null) {
+            runCatching {
+                Json.decodeFromString<List<Scene>>(entity.scenesJson).forEach { scene ->
+                    scene.imagePath?.let { File(it).delete() }
+                }
+            }
+            entity.videoPath?.let { path ->
+                val file = File(path)
+                GalleryExporter.deleteByDisplayName(context, file.name)
+                file.delete()
+            }
+        }
+        dao.delete(id)
+    }
     suspend fun saveApiKey(key: String) = settings.saveApiKey(key)
     suspend fun validateApiKey(key: String): String = gemini.writeStory(key, StoryType.EDUCATIONAL, "Write one sentence about learning.")
     suspend fun saveDefaultType(type: StoryType) = settings.saveStoryType(type)
