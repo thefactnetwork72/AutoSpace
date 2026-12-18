@@ -102,6 +102,12 @@ class NarrationGenerator @Inject constructor() {
                         override fun onDone(id: String?) {
                             if (id != activeId || !continuation.isActive) return
                             val temp = activeFile ?: return
+                            try {
+                                normalizeWavToPcm16(temp)
+                            } catch (error: Exception) {
+                                finishWithError(error.message ?: "Could not convert narration to PCM audio.")
+                                return
+                            }
                             val duration = wavDurationSeconds(temp)
                             if (duration == null || duration <= 0.0) {
                                 finishWithError("Could not measure the generated voice-over duration.")
@@ -149,25 +155,184 @@ class NarrationGenerator @Inject constructor() {
             }
         }
 
+    /**
+     * Reads the actual RIFF chunks (TTS engines may add metadata before "data")
+     * and converts PCM/IEEE-float WAV variants to a canonical signed PCM-16 WAV.
+     */
+    private fun normalizeWavToPcm16(file: File) {
+        val bytes = file.readBytes()
+        require(bytes.size >= 44) { "Generated narration WAV is incomplete." }
+        fun tag(offset: Int) = String(bytes, offset, 4, Charsets.US_ASCII)
+        fun u16(offset: Int): Int =
+            (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
+        fun u32(offset: Int): Long =
+            (bytes[offset].toLong() and 0xff) or
+                ((bytes[offset + 1].toLong() and 0xff) shl 8) or
+                ((bytes[offset + 2].toLong() and 0xff) shl 16) or
+                ((bytes[offset + 3].toLong() and 0xff) shl 24)
+
+        require(tag(0) == "RIFF" && tag(8) == "WAVE") { "Unsupported narration audio container. Expected WAV." }
+        var cursor = 12
+        var fmtOffset = -1
+        var fmtSize = 0
+        var dataOffset = -1
+        var dataSize = 0
+        while (cursor + 8 <= bytes.size) {
+            val chunkSizeLong = u32(cursor + 4)
+            if (chunkSizeLong > Int.MAX_VALUE) break
+            val chunkSize = chunkSizeLong.toInt()
+            val body = cursor + 8
+            if (chunkSize < 0 || body.toLong() + chunkSize > bytes.size) break
+            when (tag(cursor)) {
+                "fmt " -> { fmtOffset = body; fmtSize = chunkSize }
+                "data" -> { dataOffset = body; dataSize = chunkSize }
+            }
+            cursor = body + chunkSize + (chunkSize and 1)
+        }
+        require(fmtOffset >= 0 && fmtSize >= 16 && dataOffset >= 0 && dataSize > 0) {
+            "Narration WAV is missing its format or audio-data chunk."
+        }
+
+        var encoding = u16(fmtOffset)
+        val channels = u16(fmtOffset + 2)
+        val sampleRate = u32(fmtOffset + 4)
+        val blockAlign = u16(fmtOffset + 12)
+        val bitsPerSample = u16(fmtOffset + 14)
+        if (encoding == 0xfffe && fmtSize >= 40) {
+            // WAVE_FORMAT_EXTENSIBLE: the first WORD of SubFormat GUID is the codec tag.
+            encoding = u16(fmtOffset + 24)
+        }
+        require(channels in 1..2 && sampleRate in 8_000L..192_000L && blockAlign > 0) {
+            "Unsupported narration WAV channel count or sample rate."
+        }
+        require(encoding == 1 || encoding == 3) {
+            "Unsupported narration WAV encoding ($encoding). Expected PCM or IEEE-float audio."
+        }
+        require(
+            (encoding == 1 && bitsPerSample in listOf(8, 16, 24, 32)) ||
+                (encoding == 3 && bitsPerSample in listOf(32, 64))
+        ) { "Unsupported narration sample format: $bitsPerSample-bit encoding $encoding." }
+
+        val bytesPerSample = bitsPerSample / 8
+        require(blockAlign >= channels * bytesPerSample && dataSize % blockAlign == 0) {
+            "Invalid narration WAV frame alignment."
+        }
+        val frames = dataSize / blockAlign
+        val pcm = ByteArray(frames * channels * 2)
+        var out = 0
+        fun sampleToFloat(offset: Int): Double {
+            return if (encoding == 3) {
+                if (bitsPerSample == 32) {
+                    java.lang.Float.intBitsToFloat(
+                        (bytes[offset].toInt() and 0xff) or
+                            ((bytes[offset + 1].toInt() and 0xff) shl 8) or
+                            ((bytes[offset + 2].toInt() and 0xff) shl 16) or
+                            ((bytes[offset + 3].toInt() and 0xff) shl 24)
+                    ).toDouble()
+                } else {
+                    val bits = java.lang.Long.reverseBytes(
+                        java.nio.ByteBuffer.wrap(bytes, offset, 8).order(java.nio.ByteOrder.BIG_ENDIAN).long
+                    )
+                    java.lang.Double.longBitsToDouble(bits)
+                }
+            } else {
+                when (bitsPerSample) {
+                    8 -> ((bytes[offset].toInt() and 0xff) - 128) / 128.0
+                    16 -> {
+                        val value = (bytes[offset].toInt() and 0xff) or
+                            ((bytes[offset + 1].toInt() and 0xff) shl 8)
+                        value.toShort().toDouble() / 32768.0
+                    }
+                    24 -> {
+                        var value = (bytes[offset].toInt() and 0xff) or
+                            ((bytes[offset + 1].toInt() and 0xff) shl 8) or
+                            ((bytes[offset + 2].toInt() and 0xff) shl 16)
+                        if ((value and 0x800000) != 0) value = value or -0x1000000
+                        value / 8388608.0
+                    }
+                    else -> {
+                        val value = (bytes[offset].toLong() and 0xff) or
+                            ((bytes[offset + 1].toLong() and 0xff) shl 8) or
+                            ((bytes[offset + 2].toLong() and 0xff) shl 16) or
+                            ((bytes[offset + 3].toLong() and 0xff) shl 24)
+                        value.toInt().toDouble() / 2147483648.0
+                    }
+                }
+            }
+        }
+        for (frame in 0 until frames) {
+            for (channel in 0 until channels) {
+                val sourceOffset = dataOffset + frame * blockAlign + channel * bytesPerSample
+                val value = sampleToFloat(sourceOffset).let { if (it.isFinite()) it else 0.0 }
+                    .coerceIn(-1.0, 1.0)
+                val pcmValue = (value * if (value < 0) 32768.0 else 32767.0).toInt()
+                    .coerceIn(-32768, 32767)
+                pcm[out++] = (pcmValue and 0xff).toByte()
+                pcm[out++] = ((pcmValue ushr 8) and 0xff).toByte()
+            }
+        }
+
+        val output = java.io.ByteArrayOutputStream(44 + pcm.size)
+        fun writeAscii(value: String) = output.write(value.toByteArray(Charsets.US_ASCII))
+        fun writeLe16(value: Int) {
+            output.write(value and 0xff)
+            output.write((value ushr 8) and 0xff)
+        }
+        fun writeLe32(value: Long) {
+            repeat(4) { shift -> output.write(((value ushr (8 * shift)) and 0xffL).toInt()) }
+        }
+        val outBlockAlign = channels * 2
+        writeAscii("RIFF")
+        writeLe32(36L + pcm.size)
+        writeAscii("WAVEfmt ")
+        writeLe32(16)
+        writeLe16(1)
+        writeLe16(channels)
+        writeLe32(sampleRate)
+        writeLe32(sampleRate * outBlockAlign)
+        writeLe16(outBlockAlign)
+        writeLe16(16)
+        writeAscii("data")
+        writeLe32(pcm.size.toLong())
+        output.write(pcm)
+        file.writeBytes(output.toByteArray())
+    }
+
     private fun wavDurationSeconds(file: File): Double? {
         if (!file.exists() || file.length() <= 44L) return null
         return runCatching {
             RandomAccessFile(file, "r").use { raf ->
-                val header = ByteArray(44)
-                raf.readFully(header)
-                val byteRate = (header[28].toLong() and 0xff) or
-                    ((header[29].toLong() and 0xff) shl 8) or
-                    ((header[30].toLong() and 0xff) shl 16) or
-                    ((header[31].toLong() and 0xff) shl 24)
-                if (byteRate <= 0L) null else (file.length() - 44L).toDouble() / byteRate
+                fun readLeInt(offset: Long): Long {
+                    raf.seek(offset)
+                    return (raf.read() and 0xff).toLong() or
+                        ((raf.read() and 0xff).toLong() shl 8) or
+                        ((raf.read() and 0xff).toLong() shl 16) or
+                        ((raf.read() and 0xff).toLong() shl 24)
+                }
+                fun tag(offset: Long): String {
+                    raf.seek(offset)
+                    return buildString { repeat(4) { append(raf.read().toChar()) } }
+                }
+                if (tag(0) != "RIFF" || tag(8) != "WAVE") return@use null
+                var cursor = 12L
+                var byteRate = 0L
+                var dataSize = 0L
+                while (cursor + 8L <= raf.length()) {
+                    val chunkTag = tag(cursor)
+                    val chunkSize = readLeInt(cursor + 4L)
+                    if (chunkSize < 0L || cursor + 8L + chunkSize > raf.length()) break
+                    if (chunkTag == "fmt " && chunkSize >= 16L) byteRate = readLeInt(cursor + 12L)
+                    if (chunkTag == "data") { dataSize = chunkSize; break }
+                    cursor += 8L + chunkSize + (chunkSize and 1L)
+                }
+                if (byteRate <= 0L || dataSize <= 0L) null else dataSize.toDouble() / byteRate
             }
         }.getOrNull()
     }
 
     /**
-     * Fits PCM WAV playback duration to 30 seconds by updating WAV sample-rate
-     * metadata. This preserves every spoken sample and avoids a silent tail or
-     * failure when a device TTS engine cannot reach the requested speech rate.
+     * The input is normalized to canonical PCM-16 above. Adjusting its playback
+     * sample rate is retained as the final fallback when device TTS cannot hit 30s.
      */
     private fun fitWavTo30Seconds(file: File) {
         RandomAccessFile(file, "rw").use { raf ->
@@ -183,7 +348,6 @@ class NarrationGenerator @Inject constructor() {
                 raf.seek(offset)
                 return buildString { repeat(4) { append(raf.read().toChar()) } }
             }
-
             require(tag(0) == "RIFF" && tag(8) == "WAVE") { "Unsupported narration audio format." }
             var cursor = 12L
             var formatOffset = -1L
@@ -193,11 +357,13 @@ class NarrationGenerator @Inject constructor() {
                 val chunkSize = readLeInt(cursor + 4L)
                 if (chunkSize < 0L || cursor + 8L + chunkSize > raf.length()) break
                 if (chunkTag == "fmt " && chunkSize >= 16L) formatOffset = cursor + 8L
-                if (chunkTag == "data") dataSize = chunkSize
+                if (chunkTag == "data") { dataSize = chunkSize; break }
                 cursor += 8L + chunkSize + (chunkSize and 1L)
             }
             require(formatOffset >= 0L && dataSize > 0L) { "Narration WAV has no audio data." }
-            require(readLeInt(formatOffset) == 1L) { "Only PCM narration audio is supported for synchronization." }
+            require(readLeInt(formatOffset) == 1L && readLeInt(formatOffset + 14L) == 16L) {
+                "Narration audio normalization failed."
+            }
             val blockAlign = readLeInt(formatOffset + 12L)
             require(blockAlign > 0L) { "Invalid narration WAV format." }
             val newSampleRate = (dataSize.toDouble() / 30.0 / blockAlign).toLong()
