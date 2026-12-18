@@ -66,19 +66,7 @@ class SceneFallbackImageGenerator {
 
         if (hasPerson) drawPerson(canvas, 540f, if (isWater || isCity || isForest) 1450f else 1510f, colors[4])
 
-        // Soft cinematic vignette and a minimal scene marker; no large text card.
-        val vignette = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, 0f, height.toFloat(), 0x00000000, 0x88000000.toInt(), Shader.TileMode.CLAMP)
-        }
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), vignette)
-        val marker = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xCCFFFFFF.toInt()
-            textSize = 30f
-            letterSpacing = 0.16f
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            setShadowLayer(5f, 0f, 2f, 0x99000000.toInt())
-        }
-        canvas.drawText("AUTOSPACE   •   SCENE ${scene.id.toString().padStart(2, '0')}", 74f, 130f, marker)
+        // Custom branding is composited by SceneImageLabeler after scene generation.
 
         FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
