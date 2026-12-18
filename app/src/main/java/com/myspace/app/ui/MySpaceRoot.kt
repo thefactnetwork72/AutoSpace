@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myspace.app.domain.GenerationStep
@@ -308,7 +308,7 @@ private fun SavedScreen(state: MainUiState, viewModel: MainViewModel, onPlay: (S
                 val scenes = runCatching { Json.decodeFromString<List<Scene>>(item.scenesJson) }.getOrDefault(emptyList())
                 Card {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        coil.compose.AsyncImage(
+                        coil3.compose.AsyncImage(
                             model = scenes.firstOrNull()?.imagePath?.let { File(it) },
                             contentDescription = null,
                             modifier = Modifier.size(84.dp)
