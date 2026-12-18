@@ -248,6 +248,7 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = viewModel::saveStory, modifier = Modifier.weight(1f)) { Text("Save story") }
+            TextButton(onClick = viewModel::generate, enabled = !state.rendering) { Text("Regenerate") }
             Button(onClick = viewModel::renderVideo, enabled = !state.rendering && project.videoPath == null, modifier = Modifier.weight(1f)) {
                 Text(if (state.rendering) "Rendering…" else "Render 30s video")
             }
@@ -297,6 +298,7 @@ private fun SavedScreen(state: MainUiState, viewModel: MainViewModel, onPlay: (S
                             Text(item.story, maxLines = 2, style = MaterialTheme.typography.bodySmall)
                             item.videoPath?.let { path ->
                                 Row {
+                                    TextButton(onClick = { onPlay(path) }) { Text("Play") }
                                     TextButton(onClick = { onShare(path) }) { Text("Share") }
                                     TextButton(onClick = { viewModel.deleteStory(item.id) }) { Text("Delete") }
                                 }
