@@ -249,7 +249,7 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                 val scene = project.scenes[index]
                 Card {
                     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        coil.compose.AsyncImage(
+                        coil3.compose.AsyncImage(
                             model = scene.imagePath?.let { File(it) },
                             contentDescription = "Scene ${scene.id}",
                             modifier = Modifier.size(width = 104.dp, height = 140.dp)
