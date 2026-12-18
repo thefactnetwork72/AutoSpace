@@ -31,9 +31,14 @@ class StoryRepository @Inject constructor(
         onStep("Writing story")
         val story = gemini.writeStory(key, type, topic)
         onStep("Creating scenes")
-        val (title, draftScenes) = runCatching { gemini.createScenes(key, story) }.getOrElse {
-            // One strict retry is intentionally used for malformed or invalid scene JSON.
-            gemini.createScenes(key, "Return a corrected storyboard only. Original story:\n$story\nValidation error: ${it.message}")
+        val (title, draftScenes) = try {
+            gemini.createScenes(key, story)
+        } catch (error: org.json.JSONException) {
+            // Retry only malformed JSON, not network, authentication, or quota failures.
+            gemini.createScenes(key, "Return corrected valid JSON only. Original story:\n$story\nPrevious JSON parsing error: ${error.message}")
+        } catch (error: IllegalArgumentException) {
+            // Retry scene count, field, or 30-second duration validation failures once.
+            gemini.createScenes(key, "Correct this storyboard. It must contain 5 or 6 scenes totaling exactly 30 seconds. Original story:\n$story\nValidation error: ${error.message}")
         }
         onStep("Generating images")
         val ratio = settings.videoRatio.firstRatio()
