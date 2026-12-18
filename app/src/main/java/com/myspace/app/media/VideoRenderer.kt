@@ -58,10 +58,11 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         }
         val audioItem = MediaItem.Builder().setUri(Uri.fromFile(audio))
             .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(30_000L).build()).build()
-        val composition = Composition.Builder(
-            EditedMediaItemSequence.withVideoFrom(images),
-            EditedMediaItemSequence.withAudioFrom(listOf(EditedMediaItem.Builder(audioItem).build()))
+        val videoSequence = EditedMediaItemSequence.Builder(images).build()
+        val audioSequence = EditedMediaItemSequence.Builder(
+            listOf(EditedMediaItem.Builder(audioItem).build())
         ).build()
+        val composition = Composition.Builder(videoSequence, audioSequence).build()
         output.parentFile?.mkdirs()
         return withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine { continuation ->
