@@ -1,11 +1,13 @@
 package com.myspace.app.media
 
 import android.content.Context
+import android.graphics.Matrix
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.MatrixTransformation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -39,8 +41,16 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             val item = MediaItem.Builder().setUri(Uri.fromFile(File(requireNotNull(scene.imagePath))))
                 .setImageDurationMs(scene.durationSec * 1_000L).build()
             val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
+            val kenBurns = object : MatrixTransformation {
+                override fun getMatrix(presentationTimeUs: Long): Matrix {
+                    val progress = (presentationTimeUs.toFloat() / (scene.durationSec * 1_000_000L))
+                        .coerceIn(0f, 1f)
+                    val scale = 1.02f + (0.08f * progress)
+                    return Matrix().apply { setScale(scale, scale) }
+                }
+            }
             EditedMediaItem.Builder(item).setFrameRate(30)
-                .setEffects(Effects(emptyList(), listOf(presentation))).build()
+                .setEffects(Effects(emptyList(), listOf(presentation, kenBurns))).build()
         }
         val audioItem = MediaItem.Builder().setUri(Uri.fromFile(audio))
             .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(30_000L).build()).build()
