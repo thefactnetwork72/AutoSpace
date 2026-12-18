@@ -10,7 +10,8 @@ import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.UserSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.Flow\nimport kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
