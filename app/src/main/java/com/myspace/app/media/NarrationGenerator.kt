@@ -26,7 +26,17 @@ class NarrationGenerator @Inject constructor() {
                     return@TextToSpeech
                 }
                 val tts = engine ?: return@TextToSpeech
-                tts.language = Locale.getDefault()
+                val narrationLocale = if (text.any { it in '\u0900'..'\u097F' }) {
+                    Locale.forLanguageTag("hi-IN")
+                } else {
+                    Locale.US
+                }
+                val languageStatus = tts.setLanguage(narrationLocale)
+                if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
+                    languageStatus == TextToSpeech.LANG_NOT_SUPPORTED
+                ) {
+                    tts.language = Locale.getDefault()
+                }
                 tts.setSpeechRate(1.0f)
                 tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) = Unit
