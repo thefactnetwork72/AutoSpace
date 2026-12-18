@@ -96,7 +96,13 @@ class MainViewModel @Inject constructor(
                 _state.value = _state.value.copy(step = next, progressMessage = message)
             }
         }.onSuccess { project ->
-            _state.value = _state.value.copy(project = project, step = GenerationStep.COMPLETE, progressMessage = "Images ready. Render your video below.")
+            val needsFallbackRender = project.scenes.any { it.isFallbackImage }
+            _state.value = _state.value.copy(
+                project = project,
+                step = GenerationStep.COMPLETE,
+                progressMessage = if (needsFallbackRender) "AI image quota unavailable. Local visuals are ready; starting video render automatically." else "Images ready. Render your video below."
+            )
+            if (needsFallbackRender) renderVideo()
         }.onFailure {
             _state.value = _state.value.copy(step = GenerationStep.IDLE, error = it.message ?: "Generation failed.")
         }
