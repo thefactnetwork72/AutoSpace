@@ -35,8 +35,8 @@ Every visualPrompt must describe one coherent, photorealistic cinematic frame, n
 All durationSec values must be positive integers and sum to exactly 30. Prefer 5-6 seconds per scene.
 Do not include markdown fences or any text outside the JSON object.
 """
-        private const val TEXT_MODEL = "gemini-3-flash-preview"
-        private const val IMAGE_MODEL = "gemini-2.5-flash-image"
+        private const val TEXT_MODEL = "gemini-3.5-flash-lite"
+        private const val IMAGE_MODEL = "gemini-3.1-flash-lite-image"
         private const val ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
     }
 
@@ -51,7 +51,7 @@ Do not include markdown fences or any text outside the JSON object.
 
     suspend fun createScenes(apiKey: String, story: String): Pair<String, List<Scene>> {
         val prompt = "$SCENE_SYSTEM_PROMPT\nStory to storyboard:\n$story"
-        val raw = generateText(apiKey, TEXT_MODEL, prompt)
+        val raw = generateText(apiKey, TEXT_MODEL, SCENE_SYSTEM_PROMPT, "Story to storyboard:\\n$story", "application/json")
         val cleaned = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val json = JSONObject(cleaned)
         val array = json.getJSONArray("scenes")
@@ -80,7 +80,7 @@ Do not include markdown fences or any text outside the JSON object.
                 put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(
                     JSONObject().put("text", "Create a cinematic, high-quality $ratio aspect-ratio image. $prompt")
                 ))))
-                put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("IMAGE")))
+                put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("IMAGE")).put("imageConfig", JSONObject().put("aspectRatio", ratio)))
             }
             val response = execute(apiKey, IMAGE_MODEL, body)
             val candidates = response.optJSONArray("candidates") ?: throw IOException("Image response had no candidates.")
@@ -102,12 +102,12 @@ Do not include markdown fences or any text outside the JSON object.
         }
     }
 
-    private suspend fun generateText(apiKey: String, model: String, prompt: String): String =
+    private suspend fun generateText(apiKey: String, model: String, systemPrompt: String, prompt: String, responseMimeType: String = "text/plain"): String =
         withContext(Dispatchers.IO) {
             val body = JSONObject().apply {
-                put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Follow the instructions exactly. Produce only the requested output."))))
+                put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
                 put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-                put("generationConfig", JSONObject().put("temperature", 0.8).put("responseMimeType", "text/plain"))
+                put("generationConfig", JSONObject().put("temperature", 0.8).put("responseMimeType", responseMimeType))
             }
             val response = execute(apiKey, model, body)
             val candidates = response.optJSONArray("candidates") ?: throw IOException("Gemini returned no candidates.")
@@ -121,7 +121,7 @@ Do not include markdown fences or any text outside the JSON object.
     private fun execute(apiKey: String, model: String, body: JSONObject): JSONObject {
         require(apiKey.isNotBlank()) { "Gemini API key is missing. Open Settings to add it." }
         val request = Request.Builder()
-            .url("$ENDPOINT/$model:generateContent?key=$apiKey")
+            .url("$ENDPOINT/$model:generateContent")\n            .addHeader("x-goog-api-key", apiKey)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
         client.newCall(request).execute().use { response ->
