@@ -26,12 +26,12 @@ class SceneFallbackImageGenerator {
         val prompt = scene.visualPrompt.lowercase()
         val seed = Math.floorMod(prompt.hashCode(), PALETTES.size)
         val colors = PALETTES[seed]
-        val night = listOf("night", "evening", "dark", "moon", "stars").any(prompt::contains)
-        val isCity = listOf("city", "street", "building", "urban", "office").any(prompt::contains)
-        val isWater = listOf("ocean", "sea", "beach", "river", "lake", "water").any(prompt::contains)
-        val isForest = listOf("forest", "tree", "jungle", "garden", "park").any(prompt::contains)
-        val isRoom = listOf("room", "home", "house", "interior", "bedroom", "living").any(prompt::contains)
-        val hasPerson = listOf("person", "man", "woman", "boy", "girl", "child", "human", "character", "walking", "standing", "sitting").any(prompt::contains)
+        val night = listOf("night", "evening", "dark", "moon", "stars").any { prompt.contains(it) }
+        val isCity = listOf("city", "street", "building", "urban", "office").any { prompt.contains(it) }
+        val isWater = listOf("ocean", "sea", "beach", "river", "lake", "water").any { prompt.contains(it) }
+        val isForest = listOf("forest", "tree", "jungle", "garden", "park").any { prompt.contains(it) }
+        val isRoom = listOf("room", "home", "house", "interior", "bedroom", "living").any { prompt.contains(it) }
+        val hasPerson = listOf("person", "man", "woman", "boy", "girl", "child", "human", "character", "walking", "standing", "sitting").any { prompt.contains(it) }
 
         val sky = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(0f, 0f, 0f, height.toFloat(), colors[0], colors[1], Shader.TileMode.CLAMP)
