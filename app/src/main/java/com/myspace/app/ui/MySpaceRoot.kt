@@ -207,7 +207,7 @@ private fun GenerateScreen(
                     Text("Story ready: ${it.title}", style = MaterialTheme.typography.titleMedium)
                     Text("${it.scenes.size} scenes · ${it.scenes.sumOf { scene -> scene.durationSec }} seconds")
                     if (it.scenes.any { scene -> scene.isFallbackImage }) {
-                        Text("AI image quota reached. Local visuals were created so you can still render your video.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                        Text("AI image quota reached. Related stock photos or local visuals were used so you can still render your video.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                     }
                     TextButton(onClick = onResult) { Text("View result") }
                 }
@@ -248,7 +248,7 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                 Text(project.title, style = MaterialTheme.typography.headlineSmall)
                 Text(project.story, style = MaterialTheme.typography.bodyLarge)
                 if (project.scenes.any { it.isFallbackImage }) {
-                    Text("Some scenes use locally generated visuals because the Gemini image quota was unavailable.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                    Text("Some scenes use related stock photos or local visuals because the Gemini image quota was unavailable.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                 }
                 Text("Scenes", style = MaterialTheme.typography.titleLarge)
             }
@@ -264,7 +264,7 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Scene ${scene.id} · ${scene.durationSec}s", style = MaterialTheme.typography.titleSmall)
-                            if (scene.isFallbackImage) Text("Local visual", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                            if (scene.isFallbackImage) Text("Fallback photo / visual", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                             Text(scene.narration, style = MaterialTheme.typography.bodyMedium)
                             Text(scene.visualPrompt, style = MaterialTheme.typography.bodySmall, maxLines = 3)
                         }
