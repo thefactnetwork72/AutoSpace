@@ -21,9 +21,9 @@ import javax.inject.Singleton
 class GeminiService @Inject constructor() {
     companion object {
         const val STORY_SYSTEM_PROMPT = """
-You are a professional short-form storyteller. Write one complete, emotionally engaging story suitable for a 30-second vertical video.
+You are a professional short-form storyteller. Write one complete, emotionally engaging story suitable for a 30-second short video.
 Use the requested genre and optional topic. The story must have a clear beginning, development, and satisfying ending.
-Write natural, vivid narration in the requested language. Avoid filler, headings, hashtags, and unsupported factual claims.
+Write natural, vivid narration. Avoid filler, headings, hashtags, and unsupported factual claims.
 Return only the story text, not markdown or commentary.
 """
         const val SCENE_SYSTEM_PROMPT = """
@@ -31,7 +31,7 @@ Convert the supplied complete story into a production-ready video storyboard.
 Return ONLY valid JSON with this exact shape:
 {"title":"short title","story":"complete story","scenes":[{"id":1,"narration":"spoken line","visualPrompt":"detailed cinematic image prompt","durationSec":6}]}
 Create exactly 5 or 6 scenes. Each scene narration must cover a consecutive part of the story without omissions.
-Every visualPrompt must describe one coherent, photorealistic cinematic frame, no text, no watermark, 9:16 composition.
+Every visualPrompt must describe one coherent, photorealistic cinematic frame, no text, no watermark.
 All durationSec values must be positive integers and sum to exactly 30. Prefer 5-6 seconds per scene.
 Do not include markdown fences or any text outside the JSON object.
 """
@@ -47,11 +47,13 @@ Do not include markdown fences or any text outside the JSON object.
         .build()
 
     suspend fun writeStory(apiKey: String, type: StoryType, topic: String): String =
-        generateText(apiKey, TEXT_MODEL, "$STORY_SYSTEM_PROMPT\nGenre: ${type.name.lowercase()}.\nTopic/idea: ${topic.ifBlank { "Choose an original inspiring idea." }}")
+        generateText(
+            apiKey, TEXT_MODEL, STORY_SYSTEM_PROMPT,
+            "Genre: ${type.name.lowercase()}.\nTopic/idea: ${topic.ifBlank { "Choose an original inspiring idea." }}"
+        )
 
     suspend fun createScenes(apiKey: String, story: String): Pair<String, List<Scene>> {
-        val prompt = "$SCENE_SYSTEM_PROMPT\nStory to storyboard:\n$story"
-        val raw = generateText(apiKey, TEXT_MODEL, SCENE_SYSTEM_PROMPT, "Story to storyboard:\\n$story", "application/json")
+        val raw = generateText(apiKey, TEXT_MODEL, SCENE_SYSTEM_PROMPT, "Story to storyboard:\n$story", "application/json")
         val cleaned = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val json = JSONObject(cleaned)
         val array = json.getJSONArray("scenes")
@@ -80,7 +82,9 @@ Do not include markdown fences or any text outside the JSON object.
                 put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(
                     JSONObject().put("text", "Create a cinematic, high-quality $ratio aspect-ratio image. $prompt")
                 ))))
-                put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("IMAGE")).put("imageConfig", JSONObject().put("aspectRatio", ratio)))
+                put("generationConfig", JSONObject()
+                    .put("responseModalities", JSONArray().put("IMAGE"))
+                    .put("imageConfig", JSONObject().put("aspectRatio", ratio)))
             }
             val response = execute(apiKey, IMAGE_MODEL, body)
             val candidates = response.optJSONArray("candidates") ?: throw IOException("Image response had no candidates.")
@@ -88,8 +92,8 @@ Do not include markdown fences or any text outside the JSON object.
                 ?: throw IOException("Image response was empty.")
             var saved = false
             for (i in 0 until parts.length()) {
-                val inline = parts.optJSONObject(i)?.optJSONObject("inlineData")
-                    ?: parts.optJSONObject(i)?.optJSONObject("inline_data")
+                val part = parts.optJSONObject(i)
+                val inline = part?.optJSONObject("inlineData") ?: part?.optJSONObject("inline_data")
                 val encoded = inline?.optString("data").orEmpty()
                 if (encoded.isNotBlank()) {
                     output.parentFile?.mkdirs()
@@ -98,30 +102,36 @@ Do not include markdown fences or any text outside the JSON object.
                     break
                 }
             }
-            if (!saved) throw IOException("Gemini did not return an image. Check model access and API quota.")
+            if (!saved) throw IOException("Gemini did not return an image. Check image model access and API quota.")
         }
     }
 
-    private suspend fun generateText(apiKey: String, model: String, systemPrompt: String, prompt: String, responseMimeType: String = "text/plain"): String =
-        withContext(Dispatchers.IO) {
-            val body = JSONObject().apply {
-                put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
-                put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-                put("generationConfig", JSONObject().put("temperature", 0.8).put("responseMimeType", responseMimeType))
-            }
-            val response = execute(apiKey, model, body)
-            val candidates = response.optJSONArray("candidates") ?: throw IOException("Gemini returned no candidates.")
-            val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
-                ?: throw IOException("Gemini returned an empty response.")
-            buildString {
-                for (i in 0 until parts.length()) append(parts.optJSONObject(i)?.optString("text").orEmpty())
-            }.trim().also { if (it.isBlank()) throw IOException("Gemini returned empty text.") }
+    private suspend fun generateText(
+        apiKey: String,
+        model: String,
+        systemPrompt: String,
+        prompt: String,
+        responseMimeType: String = "text/plain"
+    ): String = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
+            put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            put("generationConfig", JSONObject().put("temperature", 0.8).put("responseMimeType", responseMimeType))
         }
+        val response = execute(apiKey, model, body)
+        val candidates = response.optJSONArray("candidates") ?: throw IOException("Gemini returned no candidates.")
+        val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+            ?: throw IOException("Gemini returned an empty response.")
+        buildString {
+            for (i in 0 until parts.length()) append(parts.optJSONObject(i)?.optString("text").orEmpty())
+        }.trim().also { if (it.isBlank()) throw IOException("Gemini returned empty text.") }
+    }
 
     private fun execute(apiKey: String, model: String, body: JSONObject): JSONObject {
         require(apiKey.isNotBlank()) { "Gemini API key is missing. Open Settings to add it." }
         val request = Request.Builder()
-            .url("$ENDPOINT/$model:generateContent")\n            .addHeader("x-goog-api-key", apiKey)
+            .url("$ENDPOINT/$model:generateContent")
+            .addHeader("x-goog-api-key", apiKey)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
         client.newCall(request).execute().use { response ->
