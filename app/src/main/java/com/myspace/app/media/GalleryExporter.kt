@@ -3,10 +3,28 @@ package com.myspace.app.media
 import android.content.ContentValues
 import android.content.Context
 import android.provider.MediaStore
+import android.content.ContentUris
 import android.os.Build
 import java.io.File
 
 object GalleryExporter {
+    fun deleteByDisplayName(context: Context, displayName: String) {
+        val projection = arrayOf(MediaStore.Video.Media._ID)
+        context.contentResolver.query(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            "${MediaStore.Video.Media.DISPLAY_NAME} = ?",
+            arrayOf(displayName),
+            null
+        )?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+            while (cursor.moveToNext()) {
+                val itemUri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cursor.getLong(idColumn))
+                context.contentResolver.delete(itemUri, null, null)
+            }
+        }
+    }
+
     fun publish(context: Context, source: File): String? {
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, source.name)
