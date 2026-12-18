@@ -2,7 +2,7 @@ package com.myspace.app.ui
 
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.*\nimport androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -302,7 +302,7 @@ private fun SavedScreen(state: MainUiState, viewModel: MainViewModel, onShare: (
 @Composable
 private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack: () -> Unit) {
     var showKey by remember { mutableStateOf(false) }
-    var defaultType by remember { mutableStateOf(state.storyType) }
+    var defaultType by remember(state.storyType) { mutableStateOf(state.storyType) }
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
@@ -322,12 +322,12 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
                 }
             }
         )
-        Text("The key is encrypted on this device. It is not included in app source code.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (state.apiKeyConfigured) "A key is already saved securely. Enter a new key only to replace it." else "The key is encrypted on this device. It is not included in app source code.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = viewModel::validateApiKey, enabled = !state.validatingKey, modifier = Modifier.weight(1f)) {
                 Text(if (state.validatingKey) "Validating…" else "Validate key")
             }
-            Button(onClick = viewModel::saveApiKey, modifier = Modifier.weight(1f)) { Text("Save key") }
+            Button(onClick = viewModel::saveApiKey, enabled = state.apiKeyDraft.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Save key") }
         }
         Text(if (state.apiKeyConfigured) "An API key is saved on this device." else "No API key saved.", color = MaterialTheme.colorScheme.primary)
         HorizontalDivider()
