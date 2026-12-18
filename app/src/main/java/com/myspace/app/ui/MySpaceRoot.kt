@@ -1,0 +1,371 @@
+package com.myspace.app.ui
+
+import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.myspace.app.domain.GenerationStep
+import com.myspace.app.domain.Scene
+import com.myspace.app.domain.StoryType
+import com.myspace.app.domain.VideoRatio
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import java.io.File
+
+private enum class Tab(val label: String) { GENERATE("Generate"), RESULT("Result"), SAVED("Saved") }
+private enum class Page { MAIN, SETTINGS, ABOUT }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var tab by remember { mutableStateOf(Tab.GENERATE) }
+    var page by remember { mutableStateOf(Page.MAIN) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var exitDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("My Space", style = MaterialTheme.typography.titleLarge) },
+                navigationIcon = {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "Menu") }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(text = { Text("Settings") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { page = Page.SETTINGS; menuOpen = false })
+                            DropdownMenuItem(text = { Text("About") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { page = Page.ABOUT; menuOpen = false })
+                            DropdownMenuItem(text = { Text("Exit") }, leadingIcon = { Icon(Icons.Default.ExitToApp, null) }, onClick = { exitDialog = true; menuOpen = false })
+                        }
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            if (page == Page.MAIN) NavigationBar {
+                Tab.entries.forEach { item ->
+                    NavigationBarItem(
+                        selected = tab == item,
+                        onClick = { tab = item },
+                        icon = {
+                            Icon(when(item) {
+                                Tab.GENERATE -> Icons.Default.AutoAwesome
+                                Tab.RESULT -> Icons.Default.Movie
+                                Tab.SAVED -> Icons.Default.VideoLibrary
+                            }, contentDescription = item.label)
+                        },
+                        label = { Text(item.label) }
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        AnimatedContent(targetState = page, modifier = Modifier.padding(padding), label = "page") { currentPage ->
+            when (currentPage) {
+                Page.SETTINGS -> SettingsScreen(state, viewModel, onBack = { page = Page.MAIN })
+                Page.ABOUT -> AboutScreen(onBack = { page = Page.MAIN })
+                Page.MAIN -> when (tab) {
+                    Tab.GENERATE -> GenerateScreen(state, viewModel, onOpenSettings = { page = Page.SETTINGS }, onResult = { tab = Tab.RESULT })
+                    Tab.RESULT -> ResultScreen(state, viewModel, onShare = { path ->
+                        runCatching {
+                            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", File(path))
+                            context.startActivity(Intent(Intent.ACTION_SEND).apply {
+                                type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            })
+                        }.onFailure { viewModel.clearError() }
+                    })
+                    Tab.SAVED -> SavedScreen(state, viewModel, onShare = { path ->
+                        runCatching {
+                            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", File(path))
+                            context.startActivity(Intent(Intent.ACTION_SEND).apply {
+                                type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            })
+                        }
+                    })
+                }
+            }
+        }
+    }
+
+    if (exitDialog) {
+        AlertDialog(
+            onDismissRequest = { exitDialog = false },
+            title = { Text("Exit My Space?") },
+            text = { Text("Are you sure you want to close the app?") },
+            confirmButton = { TextButton(onClick = { exitDialog = false; onExit() }) { Text("Exit") } },
+            dismissButton = { TextButton(onClick = { exitDialog = false }) { Text("Cancel") } }
+        )
+    }
+    state.error?.let { message ->
+        AlertDialog(
+            onDismissRequest = { viewModel.clearError() },
+            title = { Text("Something went wrong") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { viewModel.clearError() }) { Text("OK") } }
+        )
+    }
+}
+
+@Composable
+private fun GenerateScreen(
+    state: MainUiState,
+    viewModel: MainViewModel,
+    onOpenSettings: () -> Unit,
+    onResult: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Create your 30-second story", style = MaterialTheme.typography.headlineSmall)
+        Text("Choose a mood. Gemini will turn your idea into a short cinematic video.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        var expanded by remember { mutableStateOf(false) }
+        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
+            OutlinedTextField(
+                value = state.storyType.name.lowercase().replaceFirstChar { it.uppercase() },
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Story type") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                modifier = Modifier.menuAnchor().fillMaxWidth()
+            )
+            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                StoryType.entries.forEach { type ->
+                    DropdownMenuItem(text = { Text(type.name.lowercase().replaceFirstChar { it.uppercase() }) }, onClick = { viewModel.setType(type); expanded = false })
+                }
+            }
+        }
+        OutlinedTextField(
+            value = state.topic,
+            onValueChange = viewModel::setTopic,
+            label = { Text("Topic or idea (optional)") },
+            placeholder = { Text("e.g. Never give up on your dreams") },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 2
+        )
+        if (!state.apiKeyConfigured) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Key, null)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Gemini API key required", style = MaterialTheme.typography.titleSmall)
+                        Text("Add your key in Settings to start.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = onOpenSettings) { Text("Settings") }
+                }
+            }
+        }
+        Button(onClick = { viewModel.generate(); onResult() }, enabled = state.step != GenerationStep.WRITING && state.step != GenerationStep.SCENES && state.step != GenerationStep.IMAGES, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.AutoAwesome, null)
+            Spacer(Modifier.width(8.dp))
+            Text("Generate story & scenes")
+        }
+        if (state.step != GenerationStep.IDLE) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(state.progressMessage.ifBlank { state.step.label }, style = MaterialTheme.typography.titleMedium)
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    listOf(GenerationStep.WRITING, GenerationStep.SCENES, GenerationStep.IMAGES, GenerationStep.NARRATION, GenerationStep.RENDERING).forEach { step ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                if (state.step.ordinal >= step.ordinal) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                null,
+                                tint = if (state.step.ordinal >= step.ordinal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(step.label)
+                        }
+                    }
+                }
+            }
+        }
+        state.project?.let {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Story ready: ${it.title}", style = MaterialTheme.typography.titleMedium)
+                    Text("${it.scenes.size} scenes · ${it.scenes.sumOf { scene -> scene.durationSec }} seconds")
+                    TextButton(onClick = onResult) { Text("View result") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: (String) -> Unit) {
+    val project = state.project
+    if (project == null) {
+        EmptyState("No story generated yet", "Go to Generate and create your first story.")
+        return
+    }
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        androidx.compose.foundation.lazy.LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Text(project.title, style = MaterialTheme.typography.headlineSmall)
+                Text(project.story, style = MaterialTheme.typography.bodyLarge)
+                Text("Scenes", style = MaterialTheme.typography.titleLarge)
+            }
+            items(project.scenes.size) { index ->
+                val scene = project.scenes[index]
+                Card {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        coil.compose.AsyncImage(
+                            model = scene.imagePath?.let { File(it) },
+                            contentDescription = "Scene ${scene.id}",
+                            modifier = Modifier.size(width = 104.dp, height = 140.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Scene ${scene.id} · ${scene.durationSec}s", style = MaterialTheme.typography.titleSmall)
+                            Text(scene.narration, style = MaterialTheme.typography.bodyMedium)
+                            Text(scene.visualPrompt, style = MaterialTheme.typography.bodySmall, maxLines = 3)
+                        }
+                    }
+                }
+            }
+            item {
+                project.videoPath?.let { VideoPreview(it) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = viewModel::saveStory, modifier = Modifier.weight(1f)) { Text("Save story") }
+            Button(onClick = viewModel::renderVideo, enabled = !state.rendering && project.videoPath == null, modifier = Modifier.weight(1f)) {
+                Text(if (state.rendering) "Rendering…" else "Render 30s video")
+            }
+        }
+        project.videoPath?.let { path ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onShare(path) }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Share, null); Text(" Share") }
+                OutlinedButton(onClick = viewModel::saveStory, modifier = Modifier.weight(1f)) { Text("Save to Saved") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoPreview(path: String) {
+    val context = LocalContext.current
+    val player = remember(path) { androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply { setMediaItem(androidx.media3.common.MediaItem.fromUri(path)); prepare() } }
+    DisposableEffect(player) { onDispose { player.release() } }
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = { ctx -> androidx.media3.ui.PlayerView(ctx).apply { this.player = player; useController = true } },
+        modifier = Modifier.fillMaxWidth().height(300.dp)
+    )
+}
+
+@Composable
+private fun SavedScreen(state: MainUiState, viewModel: MainViewModel, onShare: (String) -> Unit) {
+    if (state.saved.isEmpty()) {
+        EmptyState("No saved stories yet", "Your saved stories and rendered videos will appear here.")
+    } else {
+        androidx.compose.foundation.lazy.LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(state.saved.size) { index ->
+                val item = state.saved[index]
+                val scenes = runCatching { Json.decodeFromString<List<Scene>>(item.scenesJson) }.getOrDefault(emptyList())
+                Card {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        coil.compose.AsyncImage(
+                            model = scenes.firstOrNull()?.imagePath?.let { File(it) },
+                            contentDescription = null,
+                            modifier = Modifier.size(84.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(item.title, style = MaterialTheme.typography.titleMedium)
+                            Text(item.story, maxLines = 2, style = MaterialTheme.typography.bodySmall)
+                            item.videoPath?.let { path ->
+                                Row {
+                                    TextButton(onClick = { onShare(path) }) { Text("Share") }
+                                    TextButton(onClick = { viewModel.deleteStory(item.id) }) { Text("Delete") }
+                                }
+                            } ?: TextButton(onClick = { viewModel.deleteStory(item.id) }) { Text("Delete") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack: () -> Unit) {
+    var showKey by remember { mutableStateOf(false) }
+    var defaultType by remember { mutableStateOf(state.storyType) }
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
+            Text("Settings", style = MaterialTheme.typography.headlineSmall)
+        }
+        Text("Gemini API Key", style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(
+            value = state.apiKeyDraft,
+            onValueChange = viewModel::setApiKey,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Paste your Gemini API key") },
+            visualTransformation = if (showKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showKey = !showKey }) {
+                    Icon(if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Show or hide key")
+                }
+            }
+        )
+        Text("The key is encrypted on this device. It is not included in app source code.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = viewModel::validateApiKey, enabled = !state.validatingKey, modifier = Modifier.weight(1f)) {
+                Text(if (state.validatingKey) "Validating…" else "Validate key")
+            }
+            Button(onClick = viewModel::saveApiKey, modifier = Modifier.weight(1f)) { Text("Save key") }
+        }
+        Text(if (state.apiKeyConfigured) "An API key is saved on this device." else "No API key saved.", color = MaterialTheme.colorScheme.primary)
+        HorizontalDivider()
+        Text("Default story type", style = MaterialTheme.typography.titleMedium)
+        StoryType.entries.forEach { type ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = defaultType == type, onClick = { defaultType = type; viewModel.saveDefaultType(type) })
+                Text(type.name.lowercase().replaceFirstChar { it.uppercase() })
+            }
+        }
+        HorizontalDivider()
+        Text("Video ratio", style = MaterialTheme.typography.titleMedium)
+        VideoRatio.entries.forEach { ratio ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = state.ratio == ratio, onClick = { viewModel.setRatio(ratio) })
+                Text(ratio.label)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutScreen(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
+        Text("My Space", style = MaterialTheme.typography.headlineLarge)
+        Text("Version 1.0.0")
+        Text("Turn your ideas into short cinematic stories. Choose a story type, generate a storyboard with Gemini, create scene images, and render a narrated video.")
+    }
+}
+
+@Composable
+private fun EmptyState(title: String, description: String) {
+    Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Default.VideoLibrary, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
