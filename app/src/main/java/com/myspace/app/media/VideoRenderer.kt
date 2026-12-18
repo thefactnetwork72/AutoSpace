@@ -49,8 +49,14 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 override fun getMatrix(presentationTimeUs: Long): Matrix {
                     val progress = (presentationTimeUs.toFloat() / (scene.durationSec * 1_000_000L))
                         .coerceIn(0f, 1f)
-                    val scale = 1.02f + (0.08f * progress)
-                    return Matrix().apply { setScale(scale, scale) }
+                    val scale = 1.04f + (0.10f * progress)
+                    val direction = if (scene.id % 2 == 0) 1f else -1f
+                    val panX = direction * (progress - 0.5f) * 34f
+                    val panY = (0.5f - progress) * 24f
+                    return Matrix().apply {
+                        setScale(scale, scale)
+                        postTranslate(panX, panY)
+                    }
                 }
             }
             EditedMediaItem.Builder(item).setFrameRate(30)
