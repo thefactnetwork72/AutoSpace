@@ -25,6 +25,7 @@ class UserSettings @Inject constructor(
     private val storyType = stringPreferencesKey("default_story_type")
     private val ratio = stringPreferencesKey("video_ratio")
     private val audioLanguageKey = stringPreferencesKey("audio_language")
+    private val sceneImageLabelKey = stringPreferencesKey("scene_image_label")
 
     val defaultType: Flow<StoryType> = context.settingsStore.data.map {
         runCatching { StoryType.valueOf(it[storyType] ?: StoryType.MOTIVATIONAL.name) }
@@ -34,6 +35,8 @@ class UserSettings @Inject constructor(
         runCatching { VideoRatio.valueOf(it[ratio] ?: VideoRatio.PORTRAIT.name) }
             .getOrDefault(VideoRatio.PORTRAIT)
     }
+
+    val sceneImageLabel: Flow<String> = context.settingsStore.data.map { it[sceneImageLabelKey] ?: "AutoSpace" }
 
     val audioLanguage: Flow<AudioLanguage> = context.settingsStore.data.map {
         runCatching { AudioLanguage.valueOf(it[audioLanguageKey] ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
@@ -56,6 +59,10 @@ class UserSettings @Inject constructor(
 
     suspend fun saveRatio(value: VideoRatio) {
         context.settingsStore.edit { it[ratio] = value.name }
+    }
+
+    suspend fun saveSceneImageLabel(value: String) {
+        context.settingsStore.edit { it[sceneImageLabelKey] = value.trim().take(32) }
     }
 
     suspend fun saveAudioLanguage(value: AudioLanguage) {
