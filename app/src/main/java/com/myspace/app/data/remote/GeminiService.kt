@@ -23,7 +23,7 @@ class GeminiService @Inject constructor() {
         const val STORY_SYSTEM_PROMPT = """
 You are a professional short-form storyteller. Write one complete, emotionally engaging story suitable for a 30-second short video.
 Use the requested genre and optional topic. The story must have a clear beginning, development, and satisfying ending.
-Write natural, vivid narration. Avoid filler, headings, hashtags, and unsupported factual claims.
+Write natural, vivid narration in Hindi by default; if the user topic is clearly written in another language, use that language. Avoid filler, headings, hashtags, and unsupported factual claims.
 Return only the story text, not markdown or commentary.
 """
         const val SCENE_SYSTEM_PROMPT = """
