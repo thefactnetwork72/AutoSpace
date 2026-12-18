@@ -127,7 +127,7 @@ class NarrationGenerator @Inject constructor() {
                                 return
                             }
 
-                            val adjusted = (speechRate * duration / targetSeconds).coerceIn(0.35f, 1.15f)
+                            val adjusted = (speechRate.toDouble() * duration / targetSeconds).toFloat().coerceIn(0.35f, 1.15f)
                             if (abs(adjusted - speechRate) < 0.015f) {
                                 finishWithError("Could not synchronize the voice-over to the 30-second video.")
                             } else {
