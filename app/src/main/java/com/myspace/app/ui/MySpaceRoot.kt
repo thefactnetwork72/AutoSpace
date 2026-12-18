@@ -3,6 +3,8 @@ package com.myspace.app.ui
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -37,7 +39,7 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
                 title = { Text("My Space", style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     Box {
@@ -131,7 +133,7 @@ private fun GenerateScreen(
     onOpenSettings: () -> Unit,
     onResult: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Create your 30-second story", style = MaterialTheme.typography.headlineSmall)
         Text("Choose a mood. Gemini will turn your idea into a short cinematic video.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         var expanded by remember { mutableStateOf(false) }
@@ -171,7 +173,7 @@ private fun GenerateScreen(
                 }
             }
         }
-        Button(onClick = { viewModel.generate(); onResult() }, enabled = state.step != GenerationStep.WRITING && state.step != GenerationStep.SCENES && state.step != GenerationStep.IMAGES, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { viewModel.generate(); if (state.apiKeyConfigured) onResult() }, enabled = state.step != GenerationStep.WRITING && state.step != GenerationStep.SCENES && state.step != GenerationStep.IMAGES, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.AutoAwesome, null)
             Spacer(Modifier.width(8.dp))
             Text("Generate story & scenes")
@@ -315,7 +317,7 @@ private fun SavedScreen(state: MainUiState, viewModel: MainViewModel, onPlay: (S
 private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack: () -> Unit) {
     var showKey by remember { mutableStateOf(false) }
     var defaultType by remember(state.storyType) { mutableStateOf(state.storyType) }
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
             Text("Settings", style = MaterialTheme.typography.headlineSmall)
