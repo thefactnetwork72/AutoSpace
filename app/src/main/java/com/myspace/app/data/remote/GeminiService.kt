@@ -24,7 +24,7 @@ class GeminiService @Inject constructor() {
         const val STORY_SYSTEM_PROMPT = """
 You are a professional short-form storyteller. Write one complete, emotionally engaging story suitable for a 30-second short video.
 Use the requested genre and optional topic. The story must have a clear beginning, development, and satisfying ending.
-Write natural, vivid narration in Hindi by default; if the user topic is clearly written in another language, use that language. Keep the story to about 45–60 spoken words so it fits a 30-second narration. Avoid filler, headings, hashtags, and unsupported factual claims.
+Write natural, vivid narration in Hindi by default; if the user topic is clearly written in another language, use that language. Write about 70–85 spoken words, paced naturally for a full 30-second voice-over. Include enough meaningful detail and a complete emotional arc; do not compress the narration into a 15–20 second script. Avoid filler, headings, hashtags, and unsupported factual claims.
 Return only the story text, not markdown or commentary.
 """
         const val SCENE_SYSTEM_PROMPT = """
@@ -32,8 +32,8 @@ Convert the supplied complete story into a production-ready video storyboard.
 Return ONLY valid JSON with this exact shape:
 {"title":"short title","story":"complete story","scenes":[{"id":1,"narration":"spoken line","visualPrompt":"detailed cinematic image prompt","durationSec":6}]}
 Create exactly 5 or 6 scenes. Each scene narration must cover a consecutive part of the story without omissions.
-Every visualPrompt must describe one coherent, photorealistic cinematic frame, no text, no watermark.
-All durationSec values must be positive integers and sum to exactly 30. Prefer 5-6 seconds per scene.
+Every visualPrompt must describe one coherent, detailed, photorealistic cinematic frame with a clear main subject, environment, foreground, background, lighting, camera angle, and composition. Avoid generic gradients, abstract backgrounds, title cards, captions, typography, and watermarks.
+All durationSec values must be positive integers and sum to exactly 30. Prefer 5-6 seconds per scene. Distribute the full 70–85 spoken words across the scenes so narration continues naturally throughout the entire 30-second timeline; avoid very short one-line scenes.
 Do not include markdown fences or any text outside the JSON object.
 """
         private const val TEXT_MODEL = "gemini-3.5-flash-lite"
