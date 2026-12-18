@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import android.content.pm.ServiceInfo
 import androidx.core.content.getSystemService
 import androidx.media3.common.util.UnstableApi
 
@@ -44,7 +45,11 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
             .setContentText("Rendering your 30-second video…")
             .setOngoing(true)
             .build()
-        return ForegroundInfo(101, notification)
+        return if (Build.VERSION.SDK_INT >= 35) {
+            ForegroundInfo(101, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+        } else {
+            ForegroundInfo(101, notification)
+        }
     }
 
     companion object {
