@@ -11,7 +11,6 @@ import android.graphics.Typeface
 import com.myspace.app.domain.Scene
 import java.io.File
 import java.io.FileOutputStream
-import kotlin.math.abs
 
 /**
  * Scene-aware cinematic illustration fallback used when the AI image quota is unavailable.
@@ -25,8 +24,8 @@ class SceneFallbackImageGenerator {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val prompt = scene.visualPrompt.lowercase()
-        val seed = abs(prompt.hashCode())
-        val colors = PALETTES[seed % PALETTES.size]
+        val seed = Math.floorMod(prompt.hashCode(), PALETTES.size)
+        val colors = PALETTES[seed]
         val night = listOf("night", "evening", "dark", "moon", "stars").any(prompt::contains)
         val isCity = listOf("city", "street", "building", "urban", "office").any(prompt::contains)
         val isWater = listOf("ocean", "sea", "beach", "river", "lake", "water").any(prompt::contains)
