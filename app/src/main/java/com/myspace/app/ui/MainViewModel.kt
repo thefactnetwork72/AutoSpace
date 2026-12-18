@@ -1,6 +1,10 @@
 package com.myspace.app.ui
 
 import android.app.Application
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import java.io.File
+import java.io.FileOutputStream
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.Data
@@ -39,7 +43,7 @@ data class MainUiState(
     val apiKeyDraft: String = "",
     val ratio: VideoRatio = VideoRatio.PORTRAIT,
     val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
-    val sceneImageLabel: String = "AutoSpace",
+    val customLogoPath: String? = null,
     val validatingKey: Boolean = false,
     val rendering: Boolean = false
 )
@@ -60,7 +64,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { settings.defaultType.collectLatest { _state.value = _state.value.copy(storyType = it) } }
         viewModelScope.launch { settings.videoRatio.collectLatest { _state.value = _state.value.copy(ratio = it) } }
         viewModelScope.launch { settings.audioLanguage.collectLatest { _state.value = _state.value.copy(audioLanguage = it) } }
-        viewModelScope.launch { settings.sceneImageLabel.collectLatest { _state.value = _state.value.copy(sceneImageLabel = it) } }
+        viewModelScope.launch { settings.customLogoPath.collectLatest { _state.value = _state.value.copy(customLogoPath = it) } }
         viewModelScope.launch { _state.value = _state.value.copy(apiKeyConfigured = settings.getApiKey() != null) }
     }
 
@@ -69,7 +73,23 @@ class MainViewModel @Inject constructor(
     fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key, apiKeyValidated = false) }
     fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
     fun setAudioLanguage(language: AudioLanguage) { viewModelScope.launch { settings.saveAudioLanguage(language) } }
-    fun saveSceneImageLabel(label: String) { viewModelScope.launch { settings.saveSceneImageLabel(label) } }
+    fun saveCustomLogo(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
+        runCatching {
+            val app = getApplication<Application>()
+            val directory = File(app.filesDir, "branding").apply { mkdirs() }
+            val destination = File(directory, "custom_logo")
+            app.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(destination).use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Could not read the selected logo.")
+            settings.saveCustomLogoPath(destination.absolutePath)
+        }.onFailure { error ->
+            _state.value = _state.value.copy(error = error.message ?: "Could not save custom logo.")
+        }
+    }
+
+    fun removeCustomLogo() = viewModelScope.launch {
+        settings.saveCustomLogoPath(null)
+    }
     fun saveDefaultType(type: StoryType) { viewModelScope.launch { repository.saveDefaultType(type) } }
 
     fun saveApiKey() = viewModelScope.launch {
