@@ -104,7 +104,7 @@ class MainViewModel @Inject constructor(
     fun renderVideo() {
         val project = _state.value.project ?: return
         val request = OneTimeWorkRequestBuilder<RenderWorker>()
-            .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).build())
+            .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).putString(RenderWorker.KEY_RATIO, _state.value.ratio.label).build())
             .build()
         WorkManager.getInstance(getApplication()).enqueue(request)
         _state.value = _state.value.copy(rendering = true, step = GenerationStep.RENDERING, progressMessage = "Rendering in background.")
