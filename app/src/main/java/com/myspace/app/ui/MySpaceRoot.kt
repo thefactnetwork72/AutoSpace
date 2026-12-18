@@ -173,7 +173,7 @@ private fun GenerateScreen(
                 }
             }
         }
-        Button(onClick = { viewModel.generate(); if (state.apiKeyConfigured) onResult() }, enabled = state.step != GenerationStep.WRITING && state.step != GenerationStep.SCENES && state.step != GenerationStep.IMAGES, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { viewModel.generate() }, enabled = state.step != GenerationStep.WRITING && state.step != GenerationStep.SCENES && state.step != GenerationStep.IMAGES, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.AutoAwesome, null)
             Spacer(Modifier.width(8.dp))
             Text("Generate story & scenes")
@@ -213,7 +213,15 @@ private fun GenerateScreen(
 private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: (String) -> Unit) {
     val project = state.project
     if (project == null) {
-        EmptyState("No story generated yet", "Go to Generate and create your first story.")
+        if (state.step != GenerationStep.IDLE) {
+            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Creating your story", style = MaterialTheme.typography.headlineSmall)
+                Text(state.progressMessage.ifBlank { state.step.label })
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        } else {
+            EmptyState("No story generated yet", "Go to Generate and create your first story.")
+        }
         return
     }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
