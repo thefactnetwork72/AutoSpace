@@ -43,7 +43,7 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("My Space", style = MaterialTheme.typography.titleLarge) },
+                title = { Text("AutoSpace", style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "Menu") }
@@ -113,7 +113,7 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
     if (exitDialog) {
         AlertDialog(
             onDismissRequest = { exitDialog = false },
-            title = { Text("Exit My Space?") },
+            title = { Text("Exit AutoSpace?") },
             text = { Text("Are you sure you want to close the app?") },
             confirmButton = { TextButton(onClick = { exitDialog = false; onExit() }) { Text("Exit") } },
             dismissButton = { TextButton(onClick = { exitDialog = false }) { Text("Cancel") } }
@@ -412,7 +412,7 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
 private fun AboutScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
-        Text("My Space", style = MaterialTheme.typography.headlineLarge)
+        Text("AutoSpace", style = MaterialTheme.typography.headlineLarge)
         Text("Version 1.0.0")
         Text("Turn your ideas into short cinematic stories. Choose a story type, generate a storyboard with Gemini, create scene images, and render a narrated video.")
     }
