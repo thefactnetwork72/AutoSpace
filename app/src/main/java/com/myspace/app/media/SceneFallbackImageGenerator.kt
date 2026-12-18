@@ -80,7 +80,7 @@ class SceneFallbackImageGenerator {
         }
         canvas.drawText("MY SPACE   •   SCENE ${scene.id.toString().padStart(2, '0')}", 74f, 130f, marker)
 
-        FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+        FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
     }
 
