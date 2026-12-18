@@ -44,7 +44,7 @@ class StoryRepository @Inject constructor(
             gemini.createScenes(key, "Correct this storyboard. It must contain 5 or 6 scenes totaling exactly 30 seconds. Original story:\n$story\nValidation error: ${error.message}")
         }
         onStep("Generating images")
-        val ratio = settings.videoRatio.firstRatio()
+        val ratio = settings.firstRatio()
         val directory = File(context.filesDir, "projects/${System.currentTimeMillis()}").apply { mkdirs() }
         val scenes = draftScenes.map { scene ->
             val image = File(directory, "scene_${scene.id}.png")
