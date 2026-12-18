@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 import java.util.UUID
@@ -16,6 +18,7 @@ import kotlin.coroutines.resumeWithException
 @Singleton
 class NarrationGenerator @Inject constructor() {
     suspend fun create(context: Context, text: String, output: File): File =
+        withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine { continuation ->
             var engine: TextToSpeech? = null
             val utteranceId = UUID.randomUUID().toString()
@@ -63,4 +66,4 @@ class NarrationGenerator @Inject constructor() {
             }
             continuation.invokeOnCancellation { engine?.shutdown() }
         }
-}
+        }
