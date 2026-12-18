@@ -389,6 +389,15 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             }
         }
         HorizontalDivider()
+        Text("Scene image label", style = MaterialTheme.typography.titleMedium)
+        Text("Set the text shown on every generated scene image. Leave blank to hide it (maximum 32 characters).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        var sceneLabelDraft by remember(state.sceneImageLabel) { mutableStateOf(state.sceneImageLabel) }
+        OutlinedTextField(value = sceneLabelDraft, onValueChange = { sceneLabelDraft = it.take(32) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Custom image label") }, placeholder = { Text("e.g. AutoSpace Studio") })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Preview: " + sceneLabelDraft.ifBlank { "No label" }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { viewModel.saveSceneImageLabel(sceneLabelDraft) }) { Text("Save label") }
+        }
+        HorizontalDivider()
         Text("Audio Language", style = MaterialTheme.typography.titleMedium)
         Text("Choose the language used for your video voice-over.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         AudioLanguage.entries.forEach { language ->
