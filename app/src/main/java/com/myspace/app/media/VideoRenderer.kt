@@ -23,43 +23,31 @@ import kotlin.coroutines.resumeWithException
 
 @Singleton
 @UnstableApi
-class VideoRenderer @Inject constructor(
-    private val narrationGenerator: NarrationGenerator
-) {
-    suspend fun render(context: Context, scenes: List<Scene>, output: File): File {
+class VideoRenderer @Inject constructor(private val narrationGenerator: NarrationGenerator) {
+    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16"): File {
         require(scenes.isNotEmpty()) { "No scenes to render." }
         require(scenes.sumOf { it.durationSec } == 30) { "The video must be exactly 30 seconds." }
-        val missing = scenes.filter { it.imagePath.isNullOrBlank() || !File(it.imagePath).exists() }
-        require(missing.isEmpty()) { "One or more scene images are missing." }
-
+        require(scenes.all { !it.imagePath.isNullOrBlank() && File(it.imagePath).exists() }) { "One or more scene images are missing." }
         val audio = File(context.cacheDir, "my_space_narration_${System.currentTimeMillis()}.wav")
-        narrationGenerator.create(context, scenes.joinToString(" ") { it.narration }, audio)
-
-        val imageItems = scenes.map { scene ->
-            val imageUri = Uri.fromFile(File(requireNotNull(scene.imagePath)))
-            val mediaItem = MediaItem.Builder()
-                .setUri(imageUri)
-                .setImageDurationMs(scene.durationSec * 1_000L)
-                .build()
-            val presentation = Presentation.createForWidthAndHeight(
-                1080, 1920, Presentation.LAYOUT_SCALE_TO_FIT
-            )
-            EditedMediaItem.Builder(mediaItem)
-                .setFrameRate(30)
-                .setEffects(Effects(emptyList(), listOf(presentation)))
-                .build()
+        narrationGenerator.create(context, scenes.joinToString(". ") { it.narration }, audio)
+        val (width, height) = when (ratio) {
+            "1:1" -> 1080 to 1080
+            "16:9" -> 1920 to 1080
+            else -> 1080 to 1920
         }
-        val audioItem = MediaItem.Builder()
-            .setUri(Uri.fromFile(audio))
-            .setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder().setEndPositionMs(30_000L).build()
-            )
-            .build()
-        val videoSequence = EditedMediaItemSequence.withVideoFrom(imageItems)
-        val audioSequence = EditedMediaItemSequence.withAudioFrom(
-            listOf(EditedMediaItem.Builder(audioItem).build())
-        )
-        val composition = Composition.Builder(videoSequence, audioSequence).build()
+        val images = scenes.map { scene ->
+            val item = MediaItem.Builder().setUri(Uri.fromFile(File(requireNotNull(scene.imagePath))))
+                .setImageDurationMs(scene.durationSec * 1_000L).build()
+            val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
+            EditedMediaItem.Builder(item).setFrameRate(30)
+                .setEffects(Effects(emptyList(), listOf(presentation))).build()
+        }
+        val audioItem = MediaItem.Builder().setUri(Uri.fromFile(audio))
+            .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(30_000L).build()).build()
+        val composition = Composition.Builder(
+            EditedMediaItemSequence.withVideoFrom(images),
+            EditedMediaItemSequence.withAudioFrom(listOf(EditedMediaItem.Builder(audioItem).build()))
+        ).build()
         output.parentFile?.mkdirs()
         return suspendCancellableCoroutine { continuation ->
             val transformer = Transformer.Builder(context)
@@ -69,15 +57,10 @@ class VideoRenderer @Inject constructor(
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         if (continuation.isActive) continuation.resume(output)
                     }
-                    override fun onError(
-                        composition: Composition,
-                        exportResult: ExportResult,
-                        exportException: ExportException
-                    ) {
+                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                         if (continuation.isActive) continuation.resumeWithException(exportException)
                     }
-                })
-                .build()
+                }).build()
             continuation.invokeOnCancellation { transformer.cancel() }
             transformer.start(composition, output.absolutePath)
         }
