@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myspace.app.domain.GenerationStep
+import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.Scene
 import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
@@ -385,6 +386,15 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = defaultType == type, onClick = { defaultType = type; viewModel.saveDefaultType(type) })
                 Text(type.name.lowercase().replaceFirstChar { it.uppercase() })
+            }
+        }
+        HorizontalDivider()
+        Text("Audio Language", style = MaterialTheme.typography.titleMedium)
+        Text("Choose the language used for your video voice-over.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AudioLanguage.entries.forEach { language ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = state.audioLanguage == language, onClick = { viewModel.setAudioLanguage(language) })
+                Text(language.label)
             }
         }
         HorizontalDivider()
