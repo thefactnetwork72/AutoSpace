@@ -45,7 +45,7 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         val notification = NotificationCompat.Builder(applicationContext, channelId)
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentTitle("My Space")
-            .setContentText("Rendering your 30-second video…")
+            .setContentText("Rendering your synchronized 30-second video…")
             .setOngoing(true)
             .build()
         return when {
