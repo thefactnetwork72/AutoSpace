@@ -16,18 +16,17 @@ import androidx.core.content.getSystemService
 import androidx.media3.common.util.UnstableApi
 
 @UnstableApi
-class RenderWorker(
-    appContext: Context,
-    params: WorkerParameters
-) : CoroutineWorker(appContext, params) {
+class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        val scenesJson = inputData.getString(KEY_SCENES) ?: return Result.failure()
-        val scenes = runCatching { Json.decodeFromString<List<Scene>>(scenesJson) }.getOrElse { return Result.failure() }
+        val json = inputData.getString(KEY_SCENES) ?: return Result.failure()
+        val scenes = runCatching { Json.decodeFromString<List<Scene>>(json) }.getOrElse { return Result.failure() }
+        val ratio = inputData.getString(KEY_RATIO) ?: "9:16"
         return try {
             setForeground(foregroundInfo())
             val output = File(applicationContext.getExternalFilesDir("Movies"), "MySpace_${System.currentTimeMillis()}.mp4")
-            VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output)
-            Result.success(androidx.work.workDataOf(KEY_OUTPUT to output.absolutePath))
+            VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio)
+            val galleryUri = GalleryExporter.publish(applicationContext, output)
+            Result.success(androidx.work.workDataOf(KEY_OUTPUT to output.absolutePath, KEY_GALLERY_URI to galleryUri))
         } catch (error: Exception) {
             Result.failure(androidx.work.workDataOf(KEY_ERROR to (error.message ?: "Video rendering failed.")))
         }
@@ -36,9 +35,9 @@ class RenderWorker(
     private fun foregroundInfo(): ForegroundInfo {
         val channelId = "my_space_render"
         val manager = applicationContext.getSystemService<NotificationManager>()
-        if (Build.VERSION.SDK_INT >= 26) {
-            manager?.createNotificationChannel(NotificationChannel(channelId, "Video rendering", NotificationManager.IMPORTANCE_LOW))
-        }
+        if (Build.VERSION.SDK_INT >= 26) manager?.createNotificationChannel(
+            NotificationChannel(channelId, "Video rendering", NotificationManager.IMPORTANCE_LOW)
+        )
         val notification = NotificationCompat.Builder(applicationContext, channelId)
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentTitle("My Space")
@@ -50,7 +49,9 @@ class RenderWorker(
 
     companion object {
         const val KEY_SCENES = "scenes_json"
+        const val KEY_RATIO = "video_ratio"
         const val KEY_OUTPUT = "output_path"
+        const val KEY_GALLERY_URI = "gallery_uri"
         const val KEY_ERROR = "error"
     }
 }
