@@ -11,14 +11,27 @@ import android.graphics.Typeface
 import com.myspace.app.domain.Scene
 import java.io.File
 import java.io.FileOutputStream
+import android.graphics.BitmapFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 
 /**
- * Scene-aware cinematic illustration fallback used when the AI image quota is unavailable.
- * It creates layered artwork (not a plain gradient/title card); AI images remain preferred.
+ * Searches Openverse for relevant CC0/public-domain photographs when AI image generation is unavailable.
+ * A locally drawn scene illustration is used only if no suitable photograph can be downloaded.
  */
 class SceneFallbackImageGenerator {
-    fun create(scene: Scene, output: File) {
+    suspend fun create(scene: Scene, output: File) = withContext(Dispatchers.IO) {
         output.parentFile?.mkdirs()
+        if (downloadRelatedPhoto(scene.visualPrompt, output)) return@withContext
+        createIllustration(scene, output)
+    }
+
+    private fun createIllustration(scene: Scene, output: File) {
         val width = 1080
         val height = 1920
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -70,6 +83,74 @@ class SceneFallbackImageGenerator {
 
         FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
+    }
+
+
+    private fun downloadRelatedPhoto(prompt: String, output: File): Boolean {
+        val query = prompt.lowercase()
+            .replace(Regex("[^a-z0-9 ]"), " ")
+            .split(Regex("\\s+"))
+            .filter { it.length > 3 && it !in COMMON_PROMPT_WORDS }
+            .distinct()
+            .take(8)
+            .joinToString(" ")
+            .ifBlank { prompt.take(100) }
+        if (query.isBlank()) return false
+
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val request = Request.Builder()
+            .url("https://api.openverse.org/v1/images/?q=$encoded&page_size=8&license=cc0%2Cpdm")
+            .header("User-Agent", "AutoSpace-Android/1.0 (scene image fallback)")
+            .get()
+            .build()
+        return try {
+            val response = PHOTO_CLIENT.newCall(request).execute()
+            response.use {
+                if (!it.isSuccessful) return false
+                val results = JSONObject(it.body?.string().orEmpty()).optJSONArray("results") ?: return false
+                for (index in 0 until results.length()) {
+                    val item = results.optJSONObject(index) ?: continue
+                    val thumbnail = item.optString("thumbnail").takeIf(String::isNotBlank)
+                        ?: item.optString("url").takeIf(String::isNotBlank)
+                        ?: continue
+                    val imageRequest = Request.Builder()
+                        .url(thumbnail)
+                        .header("User-Agent", "AutoSpace-Android/1.0")
+                        .get()
+                        .build()
+                    val imageResponse = PHOTO_CLIENT.newCall(imageRequest).execute()
+                    imageResponse.use { image ->
+                        if (!image.isSuccessful) return@use
+                        val bytes = image.body?.bytes() ?: return@use
+                        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@use
+                        val valid = bitmap.width >= 480 && bitmap.height >= 480
+                        bitmap.recycle()
+                        if (valid) {
+                            output.writeBytes(bytes)
+                            return true
+                        }
+                    }
+                }
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private companion object {
+        val PHOTO_CLIENT: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(18, TimeUnit.SECONDS)
+            .callTimeout(35, TimeUnit.SECONDS)
+            .build()
+
+        val COMMON_PROMPT_WORDS = setOf(
+            "photorealistic", "cinematic", "photo", "image", "frame", "detailed",
+            "high", "quality", "lighting", "camera", "angle", "composition",
+            "foreground", "background", "realistic", "professional", "shot",
+            "wide", "close", "view", "scene", "visual", "beautiful"
+        )
     }
 
     private fun drawHill(canvas: Canvas, color: Int, base: Float, peak: Float, spread: Float) {
