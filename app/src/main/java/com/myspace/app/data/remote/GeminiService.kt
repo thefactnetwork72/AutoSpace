@@ -2,6 +2,7 @@ package com.myspace.app.data.remote
 
 import android.util.Base64
 import com.myspace.app.domain.Scene
+import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.StoryType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,32 +47,26 @@ Do not include markdown fences or any text outside the JSON object.
         .callTimeout(180, TimeUnit.SECONDS)
         .build()
 
-    suspend fun writeStory(apiKey: String, type: StoryType, topic: String): String =
+    suspend fun writeStory(apiKey: String, type: StoryType, topic: String, language: AudioLanguage): String =
         generateText(
             apiKey, TEXT_MODEL, STORY_SYSTEM_PROMPT,
-            "Genre: ${type.name.lowercase()}.\nTopic/idea: ${topic.ifBlank { "Choose an original inspiring idea." }}"
+            "Write the complete story and spoken narration in ${language.label}.\nGenre: ${type.name.lowercase()}.\nTopic/idea: ${topic.ifBlank { "Choose an original inspiring idea." }}"
         )
 
-    suspend fun createScenes(apiKey: String, story: String): Pair<String, List<Scene>> {
-        val raw = generateText(apiKey, TEXT_MODEL, SCENE_SYSTEM_PROMPT, "Story to storyboard:\n$story", "application/json")
+    suspend fun createScenes(apiKey: String, story: String, language: AudioLanguage): Pair<String, List<Scene>> {
+        val languageInstruction = "All spoken narration must be natural ${language.label}. Keep visual prompts in English for image generation."
+        val raw = generateText(apiKey, TEXT_MODEL, "$SCENE_SYSTEM_PROMPT\n$languageInstruction", "Story to storyboard:\n$story", "application/json")
         val cleaned = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val json = JSONObject(cleaned)
         val array = json.getJSONArray("scenes")
         val scenes = buildList {
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
-                add(Scene(
-                    id = item.optInt("id", i + 1),
-                    narration = item.getString("narration"),
-                    visualPrompt = item.getString("visualPrompt"),
-                    durationSec = item.getInt("durationSec")
-                ))
+                add(Scene(id = item.optInt("id", i + 1), narration = item.getString("narration"), visualPrompt = item.getString("visualPrompt"), durationSec = item.getInt("durationSec")))
             }
         }
         require(scenes.size in 5..6) { "Gemini must return 5 or 6 scenes." }
-        require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() }) {
-            "Gemini returned incomplete scene data."
-        }
+        require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() }) { "Gemini returned incomplete scene data." }
         require(scenes.sumOf { it.durationSec } == 30) { "Scene durations must total exactly 30 seconds." }
         return json.optString("title", "My Space Story") to scenes
     }
