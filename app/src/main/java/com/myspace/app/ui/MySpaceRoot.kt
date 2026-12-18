@@ -14,6 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myspace.app.domain.GenerationStep
 import com.myspace.app.domain.Scene
@@ -184,7 +186,7 @@ private fun GenerateScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(state.progressMessage.ifBlank { state.step.label }, style = MaterialTheme.typography.titleMedium)
                     LinearProgressIndicator(Modifier.fillMaxWidth())
-                    listOf(GenerationStep.WRITING, GenerationStep.SCENES, GenerationStep.IMAGES, GenerationStep.NARRATION, GenerationStep.RENDERING).forEach { step ->
+                    listOf(GenerationStep.WRITING, GenerationStep.SCENES, GenerationStep.IMAGES).forEach { step ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 if (state.step.ordinal >= step.ordinal) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
@@ -337,6 +339,7 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             onValueChange = viewModel::setApiKey,
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             label = { Text("Paste your Gemini API key") },
             visualTransformation = if (showKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
             trailingIcon = {
@@ -345,7 +348,15 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
                 }
             }
         )
-        Text(if (state.apiKeyConfigured) "A key is already saved securely. Enter a new key only to replace it." else "The key is encrypted on this device. It is not included in app source code.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            when {
+                state.apiKeyValidated -> "Gemini API key validated successfully."
+                state.apiKeyConfigured -> "A key is already saved securely. Enter a new key only to replace it."
+                else -> "The key is encrypted on this device. It is not included in app source code."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = viewModel::validateApiKey, enabled = !state.validatingKey, modifier = Modifier.weight(1f)) {
                 Text(if (state.validatingKey) "Validating…" else "Validate key")
