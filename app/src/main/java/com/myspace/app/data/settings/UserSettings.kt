@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.myspace.app.domain.StoryType
+import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.VideoRatio
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,7 @@ class UserSettings @Inject constructor(
     private val apiKey = stringPreferencesKey("encrypted_gemini_api_key")
     private val storyType = stringPreferencesKey("default_story_type")
     private val ratio = stringPreferencesKey("video_ratio")
+    private val audioLanguageKey = stringPreferencesKey("audio_language")
 
     val defaultType: Flow<StoryType> = context.settingsStore.data.map {
         runCatching { StoryType.valueOf(it[storyType] ?: StoryType.MOTIVATIONAL.name) }
@@ -31,6 +33,10 @@ class UserSettings @Inject constructor(
     val videoRatio: Flow<VideoRatio> = context.settingsStore.data.map {
         runCatching { VideoRatio.valueOf(it[ratio] ?: VideoRatio.PORTRAIT.name) }
             .getOrDefault(VideoRatio.PORTRAIT)
+    }
+
+    val audioLanguage: Flow<AudioLanguage> = context.settingsStore.data.map {
+        runCatching { AudioLanguage.valueOf(it[audioLanguageKey] ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
     }
 
     suspend fun saveApiKey(value: String) {
@@ -50,5 +56,9 @@ class UserSettings @Inject constructor(
 
     suspend fun saveRatio(value: VideoRatio) {
         context.settingsStore.edit { it[ratio] = value.name }
+    }
+
+    suspend fun saveAudioLanguage(value: AudioLanguage) {
+        context.settingsStore.edit { it[audioLanguageKey] = value.name }
     }
 }
