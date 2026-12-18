@@ -2,6 +2,8 @@ package com.myspace.app.ui
 
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -389,13 +391,26 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             }
         }
         HorizontalDivider()
-        Text("Scene image label", style = MaterialTheme.typography.titleMedium)
-        Text("Set the text shown on every generated scene image. Leave blank to hide it (maximum 32 characters).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        var sceneLabelDraft by remember(state.sceneImageLabel) { mutableStateOf(state.sceneImageLabel) }
-        OutlinedTextField(value = sceneLabelDraft, onValueChange = { sceneLabelDraft = it.take(32) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Custom image label") }, placeholder = { Text("e.g. AutoSpace Studio") })
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Preview: " + sceneLabelDraft.ifBlank { "No label" }, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            Button(onClick = { viewModel.saveSceneImageLabel(sceneLabelDraft) }) { Text("Save label") }
+        HorizontalDivider()
+        Text("Custom Logo", style = MaterialTheme.typography.titleMedium)
+        Text("Choose a PNG or JPG logo. It will appear on the left side of every scene in your rendered video.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) viewModel.saveCustomLogo(uri)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!state.customLogoPath.isNullOrBlank() && File(state.customLogoPath).exists()) {
+                coil3.compose.AsyncImage(model = File(state.customLogoPath), contentDescription = "Custom logo preview", modifier = Modifier.size(72.dp))
+            } else {
+                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(if (state.customLogoPath.isNullOrBlank()) "No custom logo selected" else "Custom logo saved")
+                Text("Transparent PNG recommended", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { logoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) { Text("Choose logo") }
+            OutlinedButton(onClick = viewModel::removeCustomLogo, enabled = !state.customLogoPath.isNullOrBlank()) { Text("Remove") }
         }
         HorizontalDivider()
         Text("Audio Language", style = MaterialTheme.typography.titleMedium)
