@@ -5,6 +5,7 @@ import com.myspace.app.data.local.StoryDao
 import com.myspace.app.data.local.StoryEntity
 import com.myspace.app.data.remote.GeminiService
 import com.myspace.app.domain.Scene
+import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.StoryProject
 import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
@@ -31,17 +32,17 @@ class StoryRepository @Inject constructor(
 ) {
     val savedStories: Flow<List<StoryEntity>> = dao.observeAll()
 
-    suspend fun generate(type: StoryType, topic: String, onStep: suspend (String) -> Unit): StoryProject {
+    suspend fun generate(type: StoryType, topic: String, language: AudioLanguage, onStep: suspend (String) -> Unit): StoryProject {
         val key = settings.getApiKey() ?: throw IllegalStateException("Gemini API key missing. Open Settings and add your key.")
         onStep("Writing story")
-        val story = gemini.writeStory(key, type, topic)
+        val story = gemini.writeStory(key, type, topic, language)
         onStep("Creating scenes")
         val (title, draftScenes) = try {
-            gemini.createScenes(key, story)
+            gemini.createScenes(key, story, language)
         } catch (error: org.json.JSONException) {
-            gemini.createScenes(key, "Return corrected valid JSON only. Original story:\n$story\nPrevious JSON parsing error: ${error.message}")
+            gemini.createScenes(key, "Return corrected valid JSON only. Original story:\n$story\nPrevious JSON parsing error: ${error.message}", language)
         } catch (error: IllegalArgumentException) {
-            gemini.createScenes(key, "Correct this storyboard. It must contain 5 or 6 scenes totaling exactly 30 seconds. Original story:\n$story\nValidation error: ${error.message}")
+            gemini.createScenes(key, "Correct this storyboard. It must contain 5 or 6 scenes totaling exactly 30 seconds. Original story:\n$story\nValidation error: ${error.message}", language)
         }
 
         onStep("Generating images")
