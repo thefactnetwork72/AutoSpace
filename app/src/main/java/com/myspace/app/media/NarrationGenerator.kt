@@ -67,3 +67,4 @@ class NarrationGenerator @Inject constructor() {
             continuation.invokeOnCancellation { engine?.shutdown() }
         }
         }
+}
