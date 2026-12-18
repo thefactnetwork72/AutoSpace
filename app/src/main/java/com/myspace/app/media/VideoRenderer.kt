@@ -17,6 +17,10 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import com.myspace.app.domain.Scene
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import android.os.Handler
+import android.os.Looper
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -59,7 +63,8 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             EditedMediaItemSequence.withAudioFrom(listOf(EditedMediaItem.Builder(audioItem).build()))
         ).build()
         output.parentFile?.mkdirs()
-        return suspendCancellableCoroutine { continuation ->
+        return withContext(Dispatchers.Main.immediate) {
+        suspendCancellableCoroutine { continuation ->
             val transformer = Transformer.Builder(context)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
@@ -71,8 +76,11 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                         if (continuation.isActive) continuation.resumeWithException(exportException)
                     }
                 }).build()
-            continuation.invokeOnCancellation { transformer.cancel() }
+            continuation.invokeOnCancellation {
+                Handler(Looper.getMainLooper()).post { transformer.cancel() }
+            }
             transformer.start(composition, output.absolutePath)
+        }
         }
     }
 }
