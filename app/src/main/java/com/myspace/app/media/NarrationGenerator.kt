@@ -115,14 +115,14 @@ class NarrationGenerator @Inject constructor() {
 
                             if (attempt >= maxAttempts) {
                                 // Do not fail the whole video when device TTS cannot hit the target rate.
-                                finalizeTake(temp, output, tts)
+                                finishWithFile(temp, tts)
                                 return
                             }
 
                             val adjusted = (speechRate.toDouble() * duration / targetSeconds).toFloat().coerceIn(0.35f, 1.15f)
                             if (abs(adjusted - speechRate) < 0.015f) {
                                 // The TTS engine reached its rate limit; fit the final PCM take during finalization.
-                                finalizeTake(temp, output, tts)
+                                finishWithFile(temp, tts)
                             } else {
                                 speechRate = adjusted
                                 synthesize()
