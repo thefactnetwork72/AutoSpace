@@ -12,6 +12,7 @@ import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.UserSettings
 import com.myspace.app.media.GalleryExporter
 import com.myspace.app.media.SceneFallbackImageGenerator
+import com.myspace.app.media.SceneImageLabeler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
