@@ -78,7 +78,7 @@ class SceneFallbackImageGenerator {
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setShadowLayer(5f, 0f, 2f, 0x99000000.toInt())
         }
-        canvas.drawText("MY SPACE   •   SCENE ${scene.id.toString().padStart(2, '0')}", 74f, 130f, marker)
+        canvas.drawText("AUTOSPACE   •   SCENE ${scene.id.toString().padStart(2, '0')}", 74f, 130f, marker)
 
         FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
@@ -102,7 +102,7 @@ class SceneFallbackImageGenerator {
             shader = LinearGradient(0f, 1120f, 0f, 1920f, color, 0xFF071D35.toInt(), Shader.TileMode.CLAMP)
         }
         canvas.drawRect(0f, 1120f, 1080f, 1920f, water)
-        val wave = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x88DDF8FF.toInt(); style = Paint.Style.STROKE; strokeWidth = 5f }
+        val wave = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0x88DDF8FF.toInt(); style = Paint.Style.STROKE; strokeWidth = 5f }
         for (i in 0 until 12) {
             val y = 1190f + i * 58f
             val path = Path().apply {
@@ -116,7 +116,7 @@ class SceneFallbackImageGenerator {
 
     private fun drawCity(canvas: Canvas, color: Int, seed: Int) {
         val building = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        val windows = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFD88A.toInt() }
+        val windows = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0xFFFFD88A.toInt() }
         var x = -20f
         for (i in 0 until 11) {
             val w = 70f + ((seed shr (i % 12)) and 63)
@@ -156,13 +156,13 @@ class SceneFallbackImageGenerator {
     private fun drawRoom(canvas: Canvas, color: Int) {
         val wall = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
         canvas.drawRect(0f, 900f, 1080f, 1920f, wall)
-        val window = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99FFE9B0.toInt() }
+        val window = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0x99FFE9B0.toInt() }
         canvas.drawRoundRect(RectF(130f, 520f, 540f, 1130f), 18f, 18f, window)
-        val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3B2D2A.toInt(); style = Paint.Style.STROKE; strokeWidth = 24f }
+        val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0xFF3B2D2A.toInt(); style = Paint.Style.STROKE; strokeWidth = 24f }
         canvas.drawRect(130f, 520f, 540f, 1130f, frame)
         canvas.drawLine(335f, 520f, 335f, 1130f, frame)
         canvas.drawLine(130f, 820f, 540f, 820f, frame)
-        val furniture = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF342B3B.toInt() }
+        val furniture = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0xFF342B3B.toInt() }
         canvas.drawRoundRect(RectF(180f, 1350f, 900f, 1730f), 65f, 65f, furniture)
     }
 
