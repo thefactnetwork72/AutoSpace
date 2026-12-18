@@ -50,7 +50,7 @@ class StoryRepository @Inject constructor(
         val ratio = settings.firstRatio()
         val directory = File(context.filesDir, "projects/${System.currentTimeMillis()}").apply { mkdirs() }
         val fallbackGenerator = SceneFallbackImageGenerator()
-        val imageLabel = settings.sceneImageLabel.first()
+        val customLogo = settings.customLogoPath.first()?.let(::File)
         var useFallback = false
         var fallbackCount = 0
         val scenes = draftScenes.map { scene ->
@@ -70,7 +70,7 @@ class StoryRepository @Inject constructor(
                 fallbackCount++
                 fallbackGenerator.create(scene, image)
             }
-            SceneImageLabeler.apply(image, imageLabel)
+            SceneImageLabeler.apply(image, scene.narration, customLogo)
             scene.copy(imagePath = image.absolutePath, isFallbackImage = useFallback)
         }
         if (fallbackCount > 0) onStep("AI image limit reached — used related photos or local visuals for $fallbackCount scene(s)")
