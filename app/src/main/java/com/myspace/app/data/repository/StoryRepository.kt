@@ -101,7 +101,7 @@ class StoryRepository @Inject constructor(
         dao.delete(id)
     }
     suspend fun saveApiKey(key: String) = settings.saveApiKey(key)
-    suspend fun validateApiKey(key: String): String = gemini.writeStory(key, StoryType.EDUCATIONAL, "Write one sentence about learning.")
+    suspend fun validateApiKey(key: String): String = gemini.writeStory(key, StoryType.EDUCATIONAL, "Write one sentence about learning.", AudioLanguage.HINDI)
     suspend fun saveDefaultType(type: StoryType) = settings.saveStoryType(type)
     suspend fun saveRatio(ratio: VideoRatio) = settings.saveRatio(ratio)
 
