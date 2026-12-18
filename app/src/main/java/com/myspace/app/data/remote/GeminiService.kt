@@ -134,7 +134,14 @@ Do not include markdown fences or any text outside the JSON object.
             .addHeader("x-goog-api-key", apiKey)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        client.newCall(request).execute().use { response ->
+        val httpResponse = try {
+            client.newCall(request).execute()
+        } catch (error: java.net.UnknownHostException) {
+            throw IOException("No internet connection. Connect to the internet and try again.", error)
+        } catch (error: java.net.SocketTimeoutException) {
+            throw IOException("Gemini took too long to respond. Please try again.", error)
+        }
+        httpResponse.use { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 val message = runCatching { JSONObject(text).getJSONObject("error").optString("message") }.getOrDefault(text)
