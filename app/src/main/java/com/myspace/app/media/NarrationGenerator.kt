@@ -42,6 +42,18 @@ class NarrationGenerator @Inject constructor() {
                     }
                 }
 
+                fun finishWithFile(source: File, tts: TextToSpeech) {
+                    try {
+                        source.copyTo(output, overwrite = true)
+                        fitWavTo30Seconds(output)
+                        source.delete()
+                        tts.shutdown()
+                        if (continuation.isActive) continuation.resume(output)
+                    } catch (error: Exception) {
+                        finishWithError(error.message ?: "Could not finalize narration audio.")
+                    }
+                }
+
                 lateinit var synthesize: () -> Unit
                 synthesize = {
                     if (!continuation.isActive) {
@@ -97,7 +109,7 @@ class NarrationGenerator @Inject constructor() {
                             }
 
                             if (duration in 29.0..30.0) {
-                                finalizeTake(temp, output, tts)
+                                finishWithFile(temp, tts)
                                 return
                             }
 
@@ -150,18 +162,6 @@ class NarrationGenerator @Inject constructor() {
                 if (byteRate <= 0L) null else (file.length() - 44L).toDouble() / byteRate
             }
         }.getOrNull()
-    }
-
-    private fun finalizeTake(source: File, output: File, tts: TextToSpeech) {
-        try {
-            source.copyTo(output, overwrite = true)
-            fitWavTo30Seconds(output)
-            source.delete()
-            tts.shutdown()
-            if (continuation.isActive) continuation.resume(output)
-        } catch (error: Exception) {
-            finishWithError(error.message ?: "Could not finalize narration audio.")
-        }
     }
 
     /**
