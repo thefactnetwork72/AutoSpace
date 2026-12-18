@@ -126,6 +126,7 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GenerateScreen(
     state: MainUiState,
