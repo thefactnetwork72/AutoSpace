@@ -1,0 +1,140 @@
+package com.myspace.app.data.remote
+
+import android.util.Base64
+import com.myspace.app.domain.Scene
+import com.myspace.app.domain.StoryType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class GeminiService @Inject constructor() {
+    companion object {
+        const val STORY_SYSTEM_PROMPT = """
+You are a professional short-form storyteller. Write one complete, emotionally engaging story suitable for a 30-second vertical video.
+Use the requested genre and optional topic. The story must have a clear beginning, development, and satisfying ending.
+Write natural, vivid narration in the requested language. Avoid filler, headings, hashtags, and unsupported factual claims.
+Return only the story text, not markdown or commentary.
+"""
+        const val SCENE_SYSTEM_PROMPT = """
+Convert the supplied complete story into a production-ready video storyboard.
+Return ONLY valid JSON with this exact shape:
+{"title":"short title","story":"complete story","scenes":[{"id":1,"narration":"spoken line","visualPrompt":"detailed cinematic image prompt","durationSec":6}]}
+Create exactly 5 or 6 scenes. Each scene narration must cover a consecutive part of the story without omissions.
+Every visualPrompt must describe one coherent, photorealistic cinematic frame, no text, no watermark, 9:16 composition.
+All durationSec values must be positive integers and sum to exactly 30. Prefer 5-6 seconds per scene.
+Do not include markdown fences or any text outside the JSON object.
+"""
+        private const val TEXT_MODEL = "gemini-3-flash-preview"
+        private const val IMAGE_MODEL = "gemini-2.5-flash-image"
+        private const val ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
+    }
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .callTimeout(180, TimeUnit.SECONDS)
+        .build()
+
+    suspend fun writeStory(apiKey: String, type: StoryType, topic: String): String =
+        generateText(apiKey, TEXT_MODEL, "$STORY_SYSTEM_PROMPT\nGenre: ${type.name.lowercase()}.\nTopic/idea: ${topic.ifBlank { "Choose an original inspiring idea." }}")
+
+    suspend fun createScenes(apiKey: String, story: String): Pair<String, List<Scene>> {
+        val prompt = "$SCENE_SYSTEM_PROMPT\nStory to storyboard:\n$story"
+        val raw = generateText(apiKey, TEXT_MODEL, prompt)
+        val cleaned = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val json = JSONObject(cleaned)
+        val array = json.getJSONArray("scenes")
+        val scenes = buildList {
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                add(Scene(
+                    id = item.optInt("id", i + 1),
+                    narration = item.getString("narration"),
+                    visualPrompt = item.getString("visualPrompt"),
+                    durationSec = item.getInt("durationSec")
+                ))
+            }
+        }
+        require(scenes.size in 5..6) { "Gemini must return 5 or 6 scenes." }
+        require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() }) {
+            "Gemini returned incomplete scene data."
+        }
+        require(scenes.sumOf { it.durationSec } == 30) { "Scene durations must total exactly 30 seconds." }
+        return json.optString("title", "My Space Story") to scenes
+    }
+
+    suspend fun generateSceneImage(apiKey: String, prompt: String, output: File, ratio: String = "9:16") {
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().apply {
+                put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(
+                    JSONObject().put("text", "Create a cinematic, high-quality $ratio aspect-ratio image. $prompt")
+                ))))
+                put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("IMAGE")))
+            }
+            val response = execute(apiKey, IMAGE_MODEL, body)
+            val candidates = response.optJSONArray("candidates") ?: throw IOException("Image response had no candidates.")
+            val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+                ?: throw IOException("Image response was empty.")
+            var saved = false
+            for (i in 0 until parts.length()) {
+                val inline = parts.optJSONObject(i)?.optJSONObject("inlineData")
+                    ?: parts.optJSONObject(i)?.optJSONObject("inline_data")
+                val encoded = inline?.optString("data").orEmpty()
+                if (encoded.isNotBlank()) {
+                    output.parentFile?.mkdirs()
+                    output.writeBytes(Base64.decode(encoded, Base64.DEFAULT))
+                    saved = true
+                    break
+                }
+            }
+            if (!saved) throw IOException("Gemini did not return an image. Check model access and API quota.")
+        }
+    }
+
+    private suspend fun generateText(apiKey: String, model: String, prompt: String): String =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().apply {
+                put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Follow the instructions exactly. Produce only the requested output."))))
+                put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+                put("generationConfig", JSONObject().put("temperature", 0.8).put("responseMimeType", "text/plain"))
+            }
+            val response = execute(apiKey, model, body)
+            val candidates = response.optJSONArray("candidates") ?: throw IOException("Gemini returned no candidates.")
+            val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+                ?: throw IOException("Gemini returned an empty response.")
+            buildString {
+                for (i in 0 until parts.length()) append(parts.optJSONObject(i)?.optString("text").orEmpty())
+            }.trim().also { if (it.isBlank()) throw IOException("Gemini returned empty text.") }
+        }
+
+    private fun execute(apiKey: String, model: String, body: JSONObject): JSONObject {
+        require(apiKey.isNotBlank()) { "Gemini API key is missing. Open Settings to add it." }
+        val request = Request.Builder()
+            .url("$ENDPOINT/$model:generateContent?key=$apiKey")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val message = runCatching { JSONObject(text).getJSONObject("error").optString("message") }.getOrDefault(text)
+                when (response.code) {
+                    400, 401, 403 -> throw IOException("API key invalid or request rejected: $message")
+                    429 -> throw IOException("Gemini quota exceeded or rate limited. Try again later.")
+                    else -> throw IOException("Gemini error (${response.code}): $message")
+                }
+            }
+            return JSONObject(text)
+        }
+    }
+}
