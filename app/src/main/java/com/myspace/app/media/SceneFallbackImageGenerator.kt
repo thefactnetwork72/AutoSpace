@@ -141,21 +141,6 @@ class SceneFallbackImageGenerator {
         }
     }
 
-    private companion object {
-        val PHOTO_CLIENT: OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(18, TimeUnit.SECONDS)
-            .callTimeout(35, TimeUnit.SECONDS)
-            .build()
-
-        val COMMON_PROMPT_WORDS = setOf(
-            "photorealistic", "cinematic", "photo", "image", "frame", "detailed",
-            "high", "quality", "lighting", "camera", "angle", "composition",
-            "foreground", "background", "realistic", "professional", "shot",
-            "wide", "close", "view", "scene", "visual", "beautiful"
-        )
-    }
-
     private fun drawHill(canvas: Canvas, color: Int, base: Float, peak: Float, spread: Float) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
         val path = Path().apply {
@@ -262,6 +247,19 @@ class SceneFallbackImageGenerator {
     }
 
     companion object {
+        private val PHOTO_CLIENT: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(18, TimeUnit.SECONDS)
+            .callTimeout(35, TimeUnit.SECONDS)
+            .build()
+
+        private val COMMON_PROMPT_WORDS = setOf(
+            "photorealistic", "cinematic", "photo", "image", "frame", "detailed",
+            "high", "quality", "lighting", "camera", "angle", "composition",
+            "foreground", "background", "realistic", "professional", "shot",
+            "wide", "close", "view", "scene", "visual", "beautiful"
+        )
+
         private val PALETTES = arrayOf(
             intArrayOf(0xFF102B4E.toInt(), 0xFF397B91.toInt(), 0xFF416A7B.toInt(), 0xFF1D465B.toInt(), 0xFF092A3A.toInt()),
             intArrayOf(0xFF3A1F54.toInt(), 0xFFB05C82.toInt(), 0xFF71436F.toInt(), 0xFF422B55.toInt(), 0xFF20152F.toInt()),
