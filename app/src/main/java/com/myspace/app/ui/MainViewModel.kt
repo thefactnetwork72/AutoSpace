@@ -10,6 +10,7 @@ import com.myspace.app.data.local.StoryEntity
 import com.myspace.app.data.repository.StoryRepository
 import com.myspace.app.data.settings.UserSettings
 import com.myspace.app.domain.GenerationStep
+import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.Scene
 import com.myspace.app.domain.StoryProject
 import com.myspace.app.domain.StoryType
@@ -37,6 +38,7 @@ data class MainUiState(
     val apiKeyValidated: Boolean = false,
     val apiKeyDraft: String = "",
     val ratio: VideoRatio = VideoRatio.PORTRAIT,
+    val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
     val validatingKey: Boolean = false,
     val rendering: Boolean = false
 )
@@ -56,6 +58,7 @@ class MainViewModel @Inject constructor(
         }
         viewModelScope.launch { settings.defaultType.collectLatest { _state.value = _state.value.copy(storyType = it) } }
         viewModelScope.launch { settings.videoRatio.collectLatest { _state.value = _state.value.copy(ratio = it) } }
+        viewModelScope.launch { settings.audioLanguage.collectLatest { _state.value = _state.value.copy(audioLanguage = it) } }
         viewModelScope.launch { _state.value = _state.value.copy(apiKeyConfigured = settings.getApiKey() != null) }
     }
 
@@ -63,6 +66,7 @@ class MainViewModel @Inject constructor(
     fun setTopic(topic: String) { _state.value = _state.value.copy(topic = topic) }
     fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key, apiKeyValidated = false) }
     fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
+    fun setAudioLanguage(language: AudioLanguage) { viewModelScope.launch { settings.saveAudioLanguage(language) } }
     fun saveDefaultType(type: StoryType) { viewModelScope.launch { repository.saveDefaultType(type) } }
 
     fun saveApiKey() = viewModelScope.launch {
@@ -87,7 +91,7 @@ class MainViewModel @Inject constructor(
         }
         _state.value = _state.value.copy(step = GenerationStep.WRITING, error = null, project = null)
         runCatching {
-            repository.generate(_state.value.storyType, _state.value.topic) { message ->
+            repository.generate(_state.value.storyType, _state.value.topic, _state.value.audioLanguage) { message ->
                 val next = when (message) {
                     "Writing story" -> GenerationStep.WRITING
                     "Creating scenes" -> GenerationStep.SCENES
@@ -111,7 +115,7 @@ class MainViewModel @Inject constructor(
     fun renderVideo() {
         val project = _state.value.project ?: return
         val request = OneTimeWorkRequestBuilder<RenderWorker>()
-            .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).putString(RenderWorker.KEY_RATIO, _state.value.ratio.label).build())
+            .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).putString(RenderWorker.KEY_RATIO, _state.value.ratio.label).putString(RenderWorker.KEY_AUDIO_LANGUAGE, _state.value.audioLanguage.localeTag).build())
             .build()
         WorkManager.getInstance(getApplication()).enqueue(request)
         _state.value = _state.value.copy(rendering = true, step = GenerationStep.RENDERING, progressMessage = "Rendering in background.")
