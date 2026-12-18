@@ -39,6 +39,7 @@ data class MainUiState(
     val apiKeyDraft: String = "",
     val ratio: VideoRatio = VideoRatio.PORTRAIT,
     val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
+    val sceneImageLabel: String = "AutoSpace",
     val validatingKey: Boolean = false,
     val rendering: Boolean = false
 )
@@ -59,6 +60,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { settings.defaultType.collectLatest { _state.value = _state.value.copy(storyType = it) } }
         viewModelScope.launch { settings.videoRatio.collectLatest { _state.value = _state.value.copy(ratio = it) } }
         viewModelScope.launch { settings.audioLanguage.collectLatest { _state.value = _state.value.copy(audioLanguage = it) } }
+        viewModelScope.launch { settings.sceneImageLabel.collectLatest { _state.value = _state.value.copy(sceneImageLabel = it) } }
         viewModelScope.launch { _state.value = _state.value.copy(apiKeyConfigured = settings.getApiKey() != null) }
     }
 
@@ -67,6 +69,7 @@ class MainViewModel @Inject constructor(
     fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key, apiKeyValidated = false) }
     fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
     fun setAudioLanguage(language: AudioLanguage) { viewModelScope.launch { settings.saveAudioLanguage(language) } }
+    fun saveSceneImageLabel(label: String) { viewModelScope.launch { settings.saveSceneImageLabel(label) } }
     fun saveDefaultType(type: StoryType) { viewModelScope.launch { repository.saveDefaultType(type) } }
 
     fun saveApiKey() = viewModelScope.launch {
