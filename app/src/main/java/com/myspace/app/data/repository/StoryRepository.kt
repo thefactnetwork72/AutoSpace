@@ -69,7 +69,7 @@ class StoryRepository @Inject constructor(
                 fallbackCount++
                 fallbackGenerator.create(scene, image)
             }
-            SceneImageLabeler.apply(image, imageLabel, scene.id)
+            SceneImageLabeler.apply(image, imageLabel)
             scene.copy(imagePath = image.absolutePath, isFallbackImage = useFallback)
         }
         if (fallbackCount > 0) onStep("AI image limit reached — created local visuals for $fallbackCount scene(s)")
