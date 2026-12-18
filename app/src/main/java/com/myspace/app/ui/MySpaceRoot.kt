@@ -228,6 +228,14 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
         return
     }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
+        if (state.rendering) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Narration → Rendering video", style = MaterialTheme.typography.titleSmall)
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
+        }
         androidx.compose.foundation.lazy.LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(12.dp)
