@@ -9,7 +9,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 object SceneImageLabeler {
-    fun apply(file: File, label: String, sceneId: Int) {
+    fun apply(file: File, label: String) {
         val cleanLabel = label.trim().take(32)
         if (cleanLabel.isEmpty() || !file.exists()) return
         val source = android.graphics.BitmapFactory.decodeFile(file.absolutePath) ?: return
@@ -17,7 +17,7 @@ object SceneImageLabeler {
         source.recycle()
         val canvas = Canvas(bitmap)
         val scale = bitmap.width / 1080f
-        val text = cleanLabel + "  •  SCENE " + sceneId.toString()
+        val text = cleanLabel
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFFFFFFF.toInt()
             textSize = 30f * scale
