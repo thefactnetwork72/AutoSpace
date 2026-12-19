@@ -344,6 +344,10 @@ class NarrationGenerator @Inject constructor() {
                     ((raf.read() and 0xff).toLong() shl 16) or
                     ((raf.read() and 0xff).toLong() shl 24)
             }
+            fun readLeShort(offset: Long): Int {
+                raf.seek(offset)
+                return (raf.read() and 0xff) or ((raf.read() and 0xff) shl 8)
+            }
             fun tag(offset: Long): String {
                 raf.seek(offset)
                 return buildString { repeat(4) { append(raf.read().toChar()) } }
@@ -361,8 +365,11 @@ class NarrationGenerator @Inject constructor() {
                 cursor += 8L + chunkSize + (chunkSize and 1L)
             }
             require(formatOffset >= 0L && dataSize > 0L) { "Narration WAV has no audio data." }
-            require(readLeInt(formatOffset) == 1L && readLeInt(formatOffset + 14L) == 16L) {
-                "Narration audio normalization failed."
+            // Read WORD fields as 16-bit values. Reading four bytes here
+            // accidentally included the adjacent channel/byte-rate fields,
+            // causing valid PCM16 WAV files to fail normalization.
+            require(readLeShort(formatOffset) == 1 && readLeShort(formatOffset + 14L) == 16) {
+                "Narration audio normalization failed: expected PCM 16-bit WAV."
             }
             val blockAlign = readLeInt(formatOffset + 12L)
             require(blockAlign > 0L) { "Invalid narration WAV format." }
