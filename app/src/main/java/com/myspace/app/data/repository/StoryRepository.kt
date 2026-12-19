@@ -54,7 +54,7 @@ class StoryRepository @Inject constructor(
             val image = File(directory, "scene_${scene.id}.png")
             val searchedImage = imageSearch.create(scene, image)
             // Keep scene visuals clean: no narration or captions burned into the image.
-            SceneImageLabeler.apply(image, "", customLogo)
+            SceneImageLabeler.applyLogo(image, customLogo)
             scene.copy(imagePath = image.absolutePath, isFallbackImage = !searchedImage)
         }
         return StoryProject(title, story, scenes)
