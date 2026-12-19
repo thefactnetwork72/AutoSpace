@@ -44,7 +44,7 @@ class SceneFallbackImageGenerator {
             val results = json.optJSONArray("results") ?: return@fetchJson false
             val urls = (0 until results.length()).mapNotNull { i ->
                 val item = results.optJSONObject(i) ?: return@mapNotNull null
-                item.optString("thumbnail").takeIf(String::isNotBlank) ?: item.optString("url").takeIf(String::isNotBlank)
+                item.optString("url").takeIf(String::isNotBlank) ?: item.optString("thumbnail").takeIf(String::isNotBlank)
             }
             downloadFirstValid(urls, output)
         }
@@ -109,7 +109,7 @@ class SceneFallbackImageGenerator {
     }
 
     private fun fetchJson(url: String, consume: (JSONObject) -> Boolean): Boolean {
-        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).get().build()
+        val secureUrl = url.replaceFirst("http://", "https://")\n            val request = Request.Builder().url(secureUrl).header("User-Agent", USER_AGENT).get().build()
         return runCatching {
             CLIENT.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use false
@@ -125,7 +125,7 @@ class SceneFallbackImageGenerator {
                 CLIENT.newCall(request).execute().use { response -> if (response.isSuccessful) response.body?.bytes() else null }
             }.getOrNull() ?: continue
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: continue
-            val valid = bitmap.width >= 480 && bitmap.height >= 480
+            // Search providers often return portrait/landscape photos whose short edge is below 480px.\n            // Validate usable resolution by the long edge, not by requiring a square image.\n            val valid = maxOf(bitmap.width, bitmap.height) >= 480 && minOf(bitmap.width, bitmap.height) >= 200
             if (valid) {
                 FileOutputStream(output).use { stream -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream) }
                 bitmap.recycle()
