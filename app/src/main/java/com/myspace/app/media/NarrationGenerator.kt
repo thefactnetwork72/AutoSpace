@@ -419,24 +419,43 @@ class NarrationGenerator @Inject constructor() {
             require(targetDataSize <= Int.MAX_VALUE.toLong() - 44L) {
                 "Narration audio is too large to fit the 30-second video."
             }
-            val retainedBytes = minOf(dataSize, targetDataSize)
-            val finalLength = 44L + targetDataSize
-
-            // Preserve original PCM samples and append space for the music bed if short.
-            // If speech exceeds 30s, trim only the excess at the end.
-            if (retainedBytes < targetDataSize) {
-                raf.setLength(finalLength)
-                raf.seek(44L + retainedBytes)
-                var remaining = targetDataSize - retainedBytes
-                val silence = ByteArray(16 * 1024)
-                while (remaining > 0L) {
-                    val count = minOf(remaining, silence.size.toLong()).toInt()
-                    raf.write(silence, 0, count)
-                    remaining -= count
-                }
-            } else if (dataSize > targetDataSize) {
-                raf.setLength(finalLength)
+            require(dataSize > 0L && dataSize <= targetDataSize) {
+                "Narration duration is outside the supported 30-second range. No silent or substitute audio will be added."
             }
+            val sourceBytes = ByteArray(dataSize.toInt())
+            raf.seek(44L)
+            raf.readFully(sourceBytes)
+            val sourceFrames = dataSize / blockAlign
+            val targetFrames = targetDataSize / blockAlign
+            require(sourceFrames > 0L && targetFrames > 0L) {
+                "Narration contains no audio samples."
+            }
+            // Stretch the complete generated narration very slightly to exactly 30 seconds.
+            // This preserves speech content without inserting silence or substitute audio.
+            val pcm = ByteArray(targetDataSize.toInt())
+            for (frame in 0 until targetFrames.toInt()) {
+                val position = if (targetFrames <= 1L) 0.0 else
+                    frame.toDouble() * (sourceFrames - 1L).toDouble() / (targetFrames - 1L).toDouble()
+                val first = position.toInt().coerceIn(0, sourceFrames.toInt() - 1)
+                val second = (first + 1).coerceAtMost(sourceFrames.toInt() - 1)
+                val fraction = position - first
+                for (channel in 0 until channels) {
+                    fun sample(sourceFrame: Int): Double {
+                        val offset = sourceFrame * blockAlign + channel * 2
+                        val value = (sourceBytes[offset].toInt() and 0xff) or
+                            ((sourceBytes[offset + 1].toInt() and 0xff) shl 8)
+                        return value.toShort().toDouble()
+                    }
+                    val value = (sample(first) * (1.0 - fraction) + sample(second) * fraction)
+                        .toInt().coerceIn(-32768, 32767)
+                    val offset = frame * blockAlign + channel * 2
+                    pcm[offset] = (value and 0xff).toByte()
+                    pcm[offset + 1] = ((value ushr 8) and 0xff).toByte()
+                }
+            }
+            raf.setLength(44L + targetDataSize)
+            writeLe32(4, 36L + targetDataSize)
+            writeLe32(40, targetDataSize)
 
             writeLe32(4, 36L + targetDataSize)
             writeLe32(40, targetDataSize)
