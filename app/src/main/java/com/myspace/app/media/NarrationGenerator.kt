@@ -331,59 +331,92 @@ class NarrationGenerator @Inject constructor() {
     }
 
     /**
-     * The input is normalized to canonical PCM-16 above. Adjusting its playback
-     * sample rate is retained as the final fallback when device TTS cannot hit 30s.
+     * Keeps the original sample rate and pitch. The narration is padded with
+     * silence or safely trimmed to exactly 30 seconds instead of changing WAV
+     * sample-rate metadata (which changes playback speed and pitch).
      */
     private fun fitWavTo30Seconds(file: File) {
         RandomAccessFile(file, "rw").use { raf ->
             require(raf.length() >= 44L) { "Generated narration WAV is incomplete." }
-            fun readLeInt(offset: Long): Long {
+            fun readLe16(offset: Long): Int {
                 raf.seek(offset)
-                return (raf.read() and 0xff).toLong() or
-                    ((raf.read() and 0xff).toLong() shl 8) or
-                    ((raf.read() and 0xff).toLong() shl 16) or
-                    ((raf.read() and 0xff).toLong() shl 24)
+                val lo = raf.read()
+                val hi = raf.read()
+                require(lo >= 0 && hi >= 0) { "Narration WAV header is incomplete." }
+                return lo or (hi shl 8)
             }
-            fun readLeShort(offset: Long): Int {
+            fun readLe32(offset: Long): Long {
                 raf.seek(offset)
-                return (raf.read() and 0xff) or ((raf.read() and 0xff) shl 8)
+                var value = 0L
+                repeat(4) { shift ->
+                    val byte = raf.read()
+                    require(byte >= 0) { "Narration WAV header is incomplete." }
+                    value = value or (byte.toLong() shl (8 * shift))
+                }
+                return value
+            }
+            fun writeLe32(offset: Long, value: Long) {
+                raf.seek(offset)
+                repeat(4) { shift ->
+                    raf.write(((value ushr (8 * shift)) and 0xffL).toInt())
+                }
             }
             fun tag(offset: Long): String {
                 raf.seek(offset)
-                return buildString { repeat(4) { append(raf.read().toChar()) } }
+                return buildString {
+                    repeat(4) {
+                        val byte = raf.read()
+                        require(byte >= 0) { "Narration WAV header is incomplete." }
+                        append(byte.toChar())
+                    }
+                }
             }
-            require(tag(0) == "RIFF" && tag(8) == "WAVE") { "Unsupported narration audio format." }
-            var cursor = 12L
-            var formatOffset = -1L
-            var dataSize = -1L
-            while (cursor + 8L <= raf.length()) {
-                val chunkTag = tag(cursor)
-                val chunkSize = readLeInt(cursor + 4L)
-                if (chunkSize < 0L || cursor + 8L + chunkSize > raf.length()) break
-                if (chunkTag == "fmt " && chunkSize >= 16L) formatOffset = cursor + 8L
-                if (chunkTag == "data") { dataSize = chunkSize; break }
-                cursor += 8L + chunkSize + (chunkSize and 1L)
+
+            require(tag(0) == "RIFF" && tag(8) == "WAVE") {
+                "Unsupported narration audio format. Expected WAV."
             }
-            require(formatOffset >= 0L && dataSize > 0L) { "Narration WAV has no audio data." }
-            // Read WORD fields as 16-bit values. Reading four bytes here
-            // accidentally included the adjacent channel/byte-rate fields,
-            // causing valid PCM16 WAV files to fail normalization.
-            require(readLeShort(formatOffset) == 1 && readLeShort(formatOffset + 14L) == 16) {
+            // normalizeWavToPcm16() writes a canonical 44-byte PCM WAV.
+            require(tag(12) == "fmt " && readLe32(16) == 16L && tag(36) == "data") {
+                "Narration audio normalization failed: invalid PCM WAV header."
+            }
+            require(readLe16(20) == 1 && readLe16(34) == 16) {
                 "Narration audio normalization failed: expected PCM 16-bit WAV."
             }
-            val blockAlign = readLeInt(formatOffset + 12L)
-            require(blockAlign > 0L) { "Invalid narration WAV format." }
-            val newSampleRate = (dataSize.toDouble() / 30.0 / blockAlign).toLong()
-            require(newSampleRate in 8_000L..96_000L) {
-                "Narration length is too far from 30 seconds. Please regenerate the story."
+            val channels = readLe16(22)
+            val sampleRate = readLe32(24)
+            val blockAlign = readLe16(32)
+            val dataSize = readLe32(40)
+            require(channels in 1..2 && sampleRate in 8_000L..192_000L &&
+                blockAlign == channels * 2 && dataSize >= 0L &&
+                dataSize % blockAlign == 0L && 44L + dataSize <= raf.length()
+            ) { "Narration audio has an invalid PCM format or data length." }
+
+            val targetDataSize = sampleRate * 30L * blockAlign
+            require(targetDataSize <= Int.MAX_VALUE.toLong() - 44L) {
+                "Narration audio is too large to fit the 30-second video."
             }
-            val newByteRate = newSampleRate * blockAlign
-            fun writeLeInt(offset: Long, value: Long) {
-                raf.seek(offset)
-                repeat(4) { shift -> raf.write(((value ushr (8 * shift)) and 0xffL).toInt()) }
+            val retainedBytes = minOf(dataSize, targetDataSize)
+            val finalLength = 44L + targetDataSize
+
+            // Preserve original PCM samples and append digital silence if short.
+            // If speech exceeds 30s, trim only the excess at the end.
+            if (retainedBytes < targetDataSize) {
+                raf.setLength(finalLength)
+                raf.seek(44L + retainedBytes)
+                var remaining = targetDataSize - retainedBytes
+                val silence = ByteArray(16 * 1024)
+                while (remaining > 0L) {
+                    val count = minOf(remaining, silence.size.toLong()).toInt()
+                    raf.write(silence, 0, count)
+                    remaining -= count
+                }
+            } else if (dataSize > targetDataSize) {
+                raf.setLength(finalLength)
             }
-            writeLeInt(formatOffset + 4L, newSampleRate)
-            writeLeInt(formatOffset + 8L, newByteRate)
+
+            writeLe32(4, 36L + targetDataSize)
+            writeLe32(40, targetDataSize)
         }
     }
+
 }
