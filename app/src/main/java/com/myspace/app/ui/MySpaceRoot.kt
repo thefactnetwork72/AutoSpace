@@ -416,14 +416,6 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             OutlinedButton(onClick = viewModel::removeCustomLogo, enabled = !state.customLogoPath.isNullOrBlank()) { Text("Remove") }
         }
         HorizontalDivider()
-        Text("Audio Language", style = MaterialTheme.typography.titleMedium)
-        Text("Choose the language used for your video voice-over.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        AudioLanguage.entries.forEach { language ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = state.audioLanguage == language, onClick = { viewModel.setAudioLanguage(language) })
-                Text(language.label)
-            }
-        }
         HorizontalDivider()
         Text("Narration Engine", style = MaterialTheme.typography.titleMedium)
         Text("The selected engine is used exclusively. AutoSpace will show an error if it is unavailable; it will not switch to another voice engine.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
