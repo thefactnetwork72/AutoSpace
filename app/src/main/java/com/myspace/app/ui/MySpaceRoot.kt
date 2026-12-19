@@ -24,6 +24,7 @@ import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.Scene
 import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
+import com.myspace.app.data.settings.SceneImageSource
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -391,6 +392,17 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             }
         }
         HorizontalDivider()
+        Text("Scene image source", style = MaterialTheme.typography.titleMedium)
+        Text("Choose how visuals are selected for each scene.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SceneImageSource.entries.forEach { source ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = state.sceneImageSource == source, onClick = { viewModel.setSceneImageSource(source) })
+                Column(Modifier.weight(1f)) {
+                    Text(source.label)
+                    Text(source.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         HorizontalDivider()
         Text("Custom Logo", style = MaterialTheme.typography.titleMedium)
         Text("Choose a PNG or JPG logo. It will appear on the left side of every scene in your rendered video.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
