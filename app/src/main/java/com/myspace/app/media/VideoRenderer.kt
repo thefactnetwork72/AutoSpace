@@ -2,6 +2,7 @@ package com.myspace.app.media
 
 import android.content.Context
 import android.graphics.Matrix
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -33,7 +34,15 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
     suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", audioLanguage: String = "hi-IN"): File {
         require(scenes.isNotEmpty()) { "No scenes to render." }
         require(scenes.sumOf { it.durationSec } == 30) { "The video must be exactly 30 seconds." }
-        require(scenes.all { !it.imagePath.isNullOrBlank() && File(it.imagePath).exists() }) { "One or more scene images are missing." }
+        scenes.forEach { scene ->
+            val imagePath = scene.imagePath
+            require(!imagePath.isNullOrBlank()) { "Scene ${scene.id} has no image path." }
+            val imageFile = File(imagePath)
+            require(imageFile.exists() && imageFile.length() > 0L) { "Scene ${scene.id} image file is missing or empty." }
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(imageFile.absolutePath, bounds)
+            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Scene ${scene.id} image is invalid; regenerate the scene visuals." }
+        }
         val audio = File(context.cacheDir, "my_space_narration_${System.currentTimeMillis()}.wav")
         narrationGenerator.create(context, scenes.joinToString(". ") { it.narration }, audio, audioLanguage)
         val (width, height) = when (ratio) {
@@ -44,7 +53,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         val images = scenes.map { scene ->
             val item = MediaItem.Builder().setUri(Uri.fromFile(File(requireNotNull(scene.imagePath))))
                 .setImageDurationMs(scene.durationSec * 1_000L).build()
-            val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
+            val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
             val kenBurns = object : MatrixTransformation {
                 override fun getMatrix(presentationTimeUs: Long): Matrix {
                     val progress = (presentationTimeUs.toFloat() / (scene.durationSec * 1_000_000L))
