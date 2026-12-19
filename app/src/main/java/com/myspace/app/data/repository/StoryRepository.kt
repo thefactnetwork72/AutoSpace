@@ -15,7 +15,6 @@ import com.myspace.app.media.GalleryExporter
 import com.myspace.app.media.SceneFallbackImageGenerator
 import com.myspace.app.media.SceneImageLabeler
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
