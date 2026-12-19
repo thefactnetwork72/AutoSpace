@@ -14,7 +14,8 @@ import kotlin.math.min
 object SceneImageLabeler {
     fun apply(file: File, narration: String, logoFile: File? = null) {
         if (!file.exists()) return
-        val decoded = BitmapFactory.decodeFile(file.absolutePath) ?: return
+        val decoded = BitmapFactory.decodeFile(file.absolutePath)
+            ?: throw IllegalStateException("Scene image is invalid or could not be decoded: ${file.name}")
         val bitmap = decoded.copy(Bitmap.Config.ARGB_8888, true)
         decoded.recycle()
         val canvas = Canvas(bitmap)
