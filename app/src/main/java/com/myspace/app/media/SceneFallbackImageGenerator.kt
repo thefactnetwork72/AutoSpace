@@ -15,10 +15,10 @@ import java.util.concurrent.TimeUnit
 
 /** Searches public image catalogues using each scene's visual description. No image-search API keys. */
 class SceneFallbackImageGenerator {
-    suspend fun create(scene: Scene, output: File) = withContext(Dispatchers.IO) {
+    suspend fun create(scene: Scene, output: File): Boolean = withContext(Dispatchers.IO) {
         output.parentFile?.mkdirs()
         val query = buildSearchQuery(scene.visualPrompt)
-        if (query.isBlank()) { createLastResortImage(scene, output); return@withContext }
+        if (query.isBlank()) { createLastResortImage(scene, output); return@withContext false }
         val providers = listOf(
             ::downloadOpenverse,
             ::downloadWikimedia,
@@ -29,6 +29,7 @@ class SceneFallbackImageGenerator {
         )
         val downloaded = providers.any { search -> runCatching { search(query, output) }.getOrDefault(false) }
         if (!downloaded) createLastResortImage(scene, output)
+        downloaded
     }
 
     private fun createLastResortImage(scene: Scene, output: File) {
@@ -51,13 +52,14 @@ class SceneFallbackImageGenerator {
     }
 
     private fun buildSearchQuery(prompt: String): String = prompt.lowercase()
-        .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+        .replace(Regex("[^a-z0-9 ]"), " ")
         .split(Regex("\\s+"))
         .filter { it.length > 2 && it !in COMMON_WORDS }
+        .take(10)
         .distinct().take(12).joinToString(" ").take(140)
 
     private fun downloadOpenverse(query: String, output: File): Boolean {
-        val url = "https://api.openverse.org/v1/images/?q=${enc(query)}&page_size=15&license=cc0%2Cpdm"
+        val url = "https://api.openverse.org/v1/images/?q=${enc(query)}&page_size=15&license=cc0%2Cpdm%2Cby%2Cby-sa"
         return fetchJson(url) { json ->
             val results = json.optJSONArray("results") ?: return@fetchJson false
             val urls = (0 until results.length()).mapNotNull { i ->
@@ -76,7 +78,8 @@ class SceneFallbackImageGenerator {
                 for (i in 0 until pages.length()) {
                     val info = pages.optJSONObject(i)?.optJSONArray("imageinfo")?.optJSONObject(0) ?: continue
                     val license = info.optJSONObject("extmetadata")?.optJSONObject("LicenseShortName")?.optString("value").orEmpty()
-                    if (!license.contains("CC0", true) && !license.contains("public domain", true)) continue
+                    if (!license.contains("CC0", true) && !license.contains("public domain", true) &&
+                        !license.contains("CC BY", true) && !license.contains("CC BY-SA", true)) continue
                     (info.optString("thumburl").takeIf(String::isNotBlank) ?: info.optString("url").takeIf(String::isNotBlank))?.let(::add)
                 }
             }
