@@ -120,7 +120,8 @@ class SceneFallbackImageGenerator {
 
     private fun downloadFirstValid(urls: List<String>, output: File): Boolean {
         for (url in urls) {
-            val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).get().build()
+            val secureUrl = url.replaceFirst("http://", "https://")
+            val request = Request.Builder().url(secureUrl).header("User-Agent", USER_AGENT).get().build()
             val bytes = runCatching {
                 CLIENT.newCall(request).execute().use { response -> if (response.isSuccessful) response.body?.bytes() else null }
             }.getOrNull() ?: continue
