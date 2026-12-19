@@ -25,7 +25,7 @@ import kotlin.math.sin
  */
 @Singleton
 class NarrationGenerator @Inject constructor() {
-    suspend fun create(context: Context, text: String, output: File, languageTag: String): File =
+    suspend fun create(context: Context, text: String, output: File, languageTag: String, engineId: String): File =
         withContext(Dispatchers.Main.immediate) {
             suspendCancellableCoroutine { continuation ->
                 var engine: TextToSpeech? = null
@@ -83,7 +83,7 @@ class NarrationGenerator @Inject constructor() {
                     }
                 }
 
-                engine = TextToSpeech(context) { status ->
+                engine = TextToSpeech(context, { status ->
                     if (!continuation.isActive) {
                         engine?.shutdown()
                         return@TextToSpeech
@@ -102,16 +102,26 @@ class NarrationGenerator @Inject constructor() {
                         return@TextToSpeech
                     }
 
-                    // Prefer a network-backed voice when the installed Android TTS provider offers one.
-                    // No app API key is required; the selected provider performs synthesis.
+                    // Never silently switch engines: only use a voice belonging to the selected provider.
                     val matchingVoices = tts.voices.orEmpty()
                         .filter { it.locale.language.equals(locale.language, ignoreCase = true) }
-                        .sortedWith(
-                            compareByDescending<android.speech.tts.Voice> { it.isNetworkConnectionRequired }
-                                .thenByDescending { it.quality }
-                        )
-                    matchingVoices.firstOrNull()?.let { voice ->
-                        runCatching { tts.setVoice(voice) }
+                    val selectedVoice = if (engineId == "android_network") {
+                        matchingVoices.filter { it.isNetworkConnectionRequired }.maxByOrNull { it.quality }
+                            ?: run {
+                                finishWithError("No online ${locale.language} voice is available in the selected Android TTS engine. Enable/download its network voice or choose Kokoro.")
+                                return@TextToSpeech
+                            }
+                    } else {
+                        matchingVoices.filterNot { it.isNetworkConnectionRequired }.maxByOrNull { it.quality }
+                            ?: run {
+                                finishWithError("SC Kokoro has no ready ${locale.language} voice. Install SC Kokoro, complete its model download, and enable its voice.")
+                                return@TextToSpeech
+                            }
+                    }
+                    val voiceResult = tts.setVoice(selectedVoice)
+                    if (voiceResult == TextToSpeech.ERROR) {
+                        finishWithError("The selected narration voice could not be activated.")
+                        return@TextToSpeech
                     }
 
                     tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -162,7 +172,7 @@ class NarrationGenerator @Inject constructor() {
                     })
                     output.parentFile?.mkdirs()
                     synthesize()
-                }
+                }, if (engineId == "kokoro") KOKORO_ENGINE_PACKAGE else null)
 
                 continuation.invokeOnCancellation {
                     engine?.shutdown()
@@ -493,6 +503,10 @@ class NarrationGenerator @Inject constructor() {
             raf.seek(44L)
             raf.write(pcm)
         }
+    }
+
+    companion object {
+        private const val KOKORO_ENGINE_PACKAGE = "com.labsii.voices"
     }
 
 }
