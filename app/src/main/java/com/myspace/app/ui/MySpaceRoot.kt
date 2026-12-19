@@ -402,22 +402,8 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
                     Text(source.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (source.requiresApiKey) {
-                OutlinedTextField(
-                    value = state.imageSearchApiKeyDrafts[source].orEmpty(),
-                    onValueChange = { viewModel.setImageSearchApiKeyDraft(source, it) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("${source.label} API key") },
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()
-                )
-                OutlinedButton(
-                    onClick = { viewModel.saveImageSearchApiKey(source) },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Save ${source.label} key") }
-            }
         }
-        Text("Openverse and Wikimedia Commons work without a key. Pixabay, Pexels and Unsplash need their own free developer key. Keys are encrypted on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("All five image search providers work without an image API key. Gemini API key is still required to write the story and create scene descriptions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         HorizontalDivider()
         Text("Custom Logo", style = MaterialTheme.typography.titleMedium)
         Text("Choose a PNG or JPG logo. It will appear on the left side of every scene in your rendered video.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
