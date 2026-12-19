@@ -59,10 +59,13 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         }
         val audioItem = MediaItem.Builder().setUri(Uri.fromFile(audio))
             .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(30_000L).build()).build()
-        val videoSequence = EditedMediaItemSequence.Builder(images).build()
-        val audioSequence = EditedMediaItemSequence.Builder(
+        // Explicitly declare the tracks for each sequence. The deprecated list
+        // constructor enables both audio and video; the audio-only sequence would
+        // then synthesize a blank video track and cover the scene images.
+        val videoSequence = EditedMediaItemSequence.withVideoFrom(images)
+        val audioSequence = EditedMediaItemSequence.withAudioFrom(
             listOf(EditedMediaItem.Builder(audioItem).build())
-        ).build()
+        )
         val composition = Composition.Builder(videoSequence, audioSequence).build()
         output.parentFile?.mkdirs()
         return withContext(Dispatchers.Main.immediate) {
