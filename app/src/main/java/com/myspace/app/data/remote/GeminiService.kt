@@ -32,7 +32,7 @@ Convert the supplied complete story into a production-ready video storyboard.
 Return ONLY valid JSON with this exact shape:
 {"title":"short title","story":"complete story","scenes":[{"id":1,"narration":"spoken line","visualPrompt":"detailed cinematic image prompt","durationSec":6}]}
 Create exactly 5 or 6 scenes. Each scene narration must cover a consecutive part of the story without omissions.
-Every visualPrompt must describe one coherent, detailed, photorealistic cinematic frame with a clear main subject, environment, foreground, background, lighting, camera angle, and composition. Avoid generic gradients, abstract backgrounds, title cards, captions, typography, and watermarks.
+Every visualPrompt must describe one coherent, detailed, photorealistic cinematic frame with a clear main subject, environment, foreground, background, lighting, camera angle, and composition. The picture itself must contain NO written words, English text, Hindi text, letters, captions, subtitles, labels, logos, or watermarks. Show the story visually through people, actions, objects, and setting only. Avoid generic gradients, abstract backgrounds, and title cards.
 All durationSec values must be positive integers and sum to exactly 30. Prefer 5-6 seconds per scene. Distribute the full 70–85 spoken words across the scenes so narration continues naturally throughout the entire 30-second timeline; avoid very short one-line scenes.
 Do not include markdown fences or any text outside the JSON object.
 """
