@@ -10,7 +10,6 @@ import com.myspace.app.domain.StoryProject
 import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.UserSettings
-import com.myspace.app.data.settings.SceneImageSource
 import com.myspace.app.media.GalleryExporter
 import com.myspace.app.media.SceneFallbackImageGenerator
 import com.myspace.app.media.SceneImageLabeler
@@ -46,15 +45,14 @@ class StoryRepository @Inject constructor(
             gemini.createScenes(key, "Correct this storyboard. It must contain 5 or 6 scenes totaling exactly 30 seconds. Original story:\n$story\nValidation error: ${error.message}", language)
         }
 
-        val imageSource = settings.sceneImageSource.first()
-        onStep("Searching scene photos with ${imageSource.label}")
+        onStep("Automatically searching free image providers for every scene")
         val directory = File(context.filesDir, "projects/${System.currentTimeMillis()}").apply { mkdirs() }
         val imageSearch = SceneFallbackImageGenerator()
         val customLogo = settings.customLogoPath.first()?.let(::File)
         val scenes = draftScenes.mapIndexed { index, scene ->
-            onStep("${imageSource.label}: scene ${index + 1} of ${draftScenes.size}")
+            onStep("Searching scene ${index + 1} of ${draftScenes.size} across available providers")
             val image = File(directory, "scene_${scene.id}.png")
-            imageSearch.create(scene, image, imageSource)
+            imageSearch.create(scene, image)
             // Keep scene visuals clean: no narration or captions burned into the image.
             SceneImageLabeler.apply(image, "", customLogo)
             scene.copy(imagePath = image.absolutePath, isFallbackImage = true)
