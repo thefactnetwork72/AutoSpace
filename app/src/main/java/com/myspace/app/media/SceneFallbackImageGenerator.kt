@@ -14,30 +14,27 @@ import java.io.FileOutputStream
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-/** Scene-aware photo search using one of five selectable providers. */
+/** Searches public image catalogues using each scene's visual description. No image-search API keys. */
 class SceneFallbackImageGenerator {
-    suspend fun create(scene: Scene, output: File, source: SceneImageSource, apiKey: String?) = withContext(Dispatchers.IO) {
+    suspend fun create(scene: Scene, output: File, source: SceneImageSource) = withContext(Dispatchers.IO) {
         output.parentFile?.mkdirs()
         val query = buildSearchQuery(scene.visualPrompt)
         if (query.isBlank()) throw IllegalStateException("Could not create a search query for scene ${scene.id}.")
-        if (source.requiresApiKey && apiKey.isNullOrBlank()) {
-            throw IllegalStateException("Add the free ${source.label} API key in Settings, or select Openverse/Wikimedia Commons.")
-        }
         val downloaded = when (source) {
             SceneImageSource.OPENVERSE -> downloadOpenverse(query, output)
             SceneImageSource.WIKIMEDIA -> downloadWikimedia(query, output)
-            SceneImageSource.PIXABAY -> downloadPixabay(query, apiKey!!, output)
-            SceneImageSource.PEXELS -> downloadPexels(query, apiKey!!, output)
-            SceneImageSource.UNSPLASH -> downloadUnsplash(query, apiKey!!, output)
+            SceneImageSource.FLICKR -> downloadFlickr(query, output)
+            SceneImageSource.NASA -> downloadNasa(query, output)
+            SceneImageSource.LIBRARY_OF_CONGRESS -> downloadLoc(query, output)
         }
-        if (!downloaded) throw IllegalStateException("${source.label} could not find/download a suitable image for scene ${scene.id}. Try another image source in Settings.")
+        if (!downloaded) throw IllegalStateException("${source.label} could not find/download an image for scene ${scene.id}. Try another provider in Settings.")
     }
 
     private fun buildSearchQuery(prompt: String): String = prompt.lowercase()
         .replace(Regex("[^a-z0-9 ]"), " ")
         .split(Regex("\\s+"))
         .filter { it.length > 2 && it !in COMMON_WORDS }
-        .distinct().take(8).joinToString(" ").take(120)
+        .distinct().take(12).joinToString(" ").take(140)
 
     private fun downloadOpenverse(query: String, output: File): Boolean {
         val url = "https://api.openverse.org/v1/images/?q=${enc(query)}&page_size=15&license=cc0%2Cpdm"
@@ -67,46 +64,45 @@ class SceneFallbackImageGenerator {
         }
     }
 
-    private fun downloadPixabay(query: String, key: String, output: File): Boolean {
-        val url = "https://pixabay.com/api/?key=${enc(key)}&q=${enc(query)}&image_type=photo&orientation=vertical&safesearch=true&per_page=15"
+    private fun downloadFlickr(query: String, output: File): Boolean {
+        val tags = query.split(" ").take(8).joinToString(",")
+        val url = "https://www.flickr.com/services/feeds/photos_public.gne?tags=${enc(tags)}&tagmode=all&format=json&nojsoncallback=1"
         return fetchJson(url) { json ->
-            val hits = json.optJSONArray("hits") ?: return@fetchJson false
-            val urls = (0 until hits.length()).mapNotNull { i ->
-                val item = hits.optJSONObject(i) ?: return@mapNotNull null
-                item.optString("largeImageURL").takeIf(String::isNotBlank) ?: item.optString("webformatURL").takeIf(String::isNotBlank)
+            val items = json.optJSONArray("items") ?: return@fetchJson false
+            val urls = (0 until items.length()).mapNotNull { i ->
+                items.optJSONObject(i)?.optJSONObject("media")?.optString("m")?.takeIf(String::isNotBlank)
             }
             downloadFirstValid(urls, output)
         }
     }
 
-    private fun downloadPexels(query: String, key: String, output: File): Boolean {
-        val request = Request.Builder().url("https://api.pexels.com/v1/search?query=${enc(query)}&orientation=portrait&per_page=15")
-            .header("Authorization", key).header("User-Agent", USER_AGENT).get().build()
-        return runCatching {
-            CLIENT.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use false
-                val photos = JSONObject(response.body?.string().orEmpty()).optJSONArray("photos") ?: return@use false
-                val urls = (0 until photos.length()).mapNotNull { i ->
-                    photos.optJSONObject(i)?.optJSONObject("src")?.optString("large2x")?.takeIf(String::isNotBlank)
-                }
-                downloadFirstValid(urls, output)
+    private fun downloadNasa(query: String, output: File): Boolean {
+        val url = "https://images-api.nasa.gov/search?q=${enc(query)}&media_type=image&page_size=20"
+        return fetchJson(url) { json ->
+            val items = json.optJSONObject("collection")?.optJSONArray("items") ?: return@fetchJson false
+            val urls = (0 until items.length()).mapNotNull { i ->
+                val item = items.optJSONObject(i) ?: return@mapNotNull null
+                val links = item.optJSONArray("links") ?: return@mapNotNull null
+                (0 until links.length()).mapNotNull { j ->
+                    links.optJSONObject(j)?.optString("href")?.takeIf(String::isNotBlank)
+                }.firstOrNull { it.contains("~thumb") || it.contains("~small") || it.endsWith(".jpg", true) || it.endsWith(".png", true) }
             }
-        }.getOrDefault(false)
+            downloadFirstValid(urls, output)
+        }
     }
 
-    private fun downloadUnsplash(query: String, key: String, output: File): Boolean {
-        val request = Request.Builder().url("https://api.unsplash.com/search/photos?query=${enc(query)}&orientation=portrait&per_page=15")
-            .header("Authorization", "Client-ID $key").header("User-Agent", USER_AGENT).get().build()
-        return runCatching {
-            CLIENT.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use false
-                val results = JSONObject(response.body?.string().orEmpty()).optJSONArray("results") ?: return@use false
-                val urls = (0 until results.length()).mapNotNull { i ->
-                    results.optJSONObject(i)?.optJSONObject("urls")?.optString("regular")?.takeIf(String::isNotBlank)
-                }
-                downloadFirstValid(urls, output)
+    private fun downloadLoc(query: String, output: File): Boolean {
+        val url = "https://www.loc.gov/photos/?q=${enc(query)}&fo=json&c=30"
+        return fetchJson(url) { json ->
+            val results = json.optJSONArray("results") ?: return@fetchJson false
+            val urls = (0 until results.length()).mapNotNull { i ->
+                val item = results.optJSONObject(i) ?: return@mapNotNull null
+                val image = item.optJSONArray("image")
+                image?.optString(0)?.takeIf(String::isNotBlank)
+                    ?: item.optString("image_url").takeIf(String::isNotBlank)
             }
-        }.getOrDefault(false)
+            downloadFirstValid(urls, output)
+        }
     }
 
     private fun fetchJson(url: String, consume: (JSONObject) -> Boolean): Boolean {
@@ -147,7 +143,7 @@ class SceneFallbackImageGenerator {
             "lighting", "camera", "angle", "composition", "foreground", "background", "realistic",
             "professional", "shot", "wide", "close", "view", "scene", "visual", "beautiful", "with",
             "from", "that", "this", "their", "there", "they", "into", "over", "under", "person",
-            "people", "man", "woman", "boy", "girl"
+            "people", "man", "woman", "boy", "girl", "portrait", "vertical", "resolution", "style"
         )
     }
 }
