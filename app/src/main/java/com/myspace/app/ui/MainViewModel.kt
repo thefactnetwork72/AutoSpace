@@ -46,7 +46,6 @@ data class MainUiState(
     val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
     val customLogoPath: String? = null,
     val sceneImageSource: SceneImageSource = SceneImageSource.OPENVERSE,
-    val imageSearchApiKeyDrafts: Map<SceneImageSource, String> = emptyMap(),
     val validatingKey: Boolean = false,
     val rendering: Boolean = false
 )
@@ -69,10 +68,6 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { settings.audioLanguage.collectLatest { _state.value = _state.value.copy(audioLanguage = it) } }
         viewModelScope.launch { settings.customLogoPath.collectLatest { _state.value = _state.value.copy(customLogoPath = it) } }
         viewModelScope.launch { settings.sceneImageSource.collectLatest { _state.value = _state.value.copy(sceneImageSource = it) } }
-        viewModelScope.launch {
-            val drafts = SceneImageSource.entries.associateWith { settings.getImageSearchApiKey(it).orEmpty() }
-            _state.value = _state.value.copy(imageSearchApiKeyDrafts = drafts)
-        }
         viewModelScope.launch { _state.value = _state.value.copy(apiKeyConfigured = settings.getApiKey() != null) }
     }
 
@@ -82,15 +77,6 @@ class MainViewModel @Inject constructor(
     fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
     fun setAudioLanguage(language: AudioLanguage) { viewModelScope.launch { settings.saveAudioLanguage(language) } }
     fun setSceneImageSource(source: SceneImageSource) { viewModelScope.launch { settings.saveSceneImageSource(source) } }
-    fun setImageSearchApiKeyDraft(source: SceneImageSource, value: String) {
-        _state.value = _state.value.copy(imageSearchApiKeyDrafts = _state.value.imageSearchApiKeyDrafts + (source to value))
-    }
-    fun saveImageSearchApiKey(source: SceneImageSource) = viewModelScope.launch {
-        val value = _state.value.imageSearchApiKeyDrafts[source].orEmpty()
-        runCatching { settings.saveImageSearchApiKey(source, value) }
-            .onSuccess { _state.value = _state.value.copy(error = null) }
-            .onFailure { _state.value = _state.value.copy(error = it.message ?: "Could not save image search key.") }
-    }
     fun saveCustomLogo(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
         runCatching {
             val app = getApplication<Application>()
