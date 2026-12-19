@@ -4,6 +4,7 @@ import android.content.Context
 import com.myspace.app.data.local.StoryDao
 import com.myspace.app.data.local.StoryEntity
 import com.myspace.app.data.remote.GeminiService
+import com.myspace.app.data.remote.AiHordeImageService
 import com.myspace.app.domain.Scene
 import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.StoryProject
@@ -28,6 +29,7 @@ import javax.inject.Singleton
 class StoryRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val gemini: GeminiService,
+    private val aiHorde: AiHordeImageService,
     private val dao: StoryDao,
     private val settings: UserSettings
 ) {
@@ -46,18 +48,19 @@ class StoryRepository @Inject constructor(
             gemini.createScenes(key, "Correct this storyboard. It must contain 5 or 6 scenes totaling exactly 30 seconds. Original story:\n$story\nValidation error: ${error.message}", language)
         }
 
-        onStep("Generating images")
+        onStep("Generating scene images with AI Horde")
         val ratio = settings.firstRatio()
         val directory = File(context.filesDir, "projects/${System.currentTimeMillis()}").apply { mkdirs() }
         val fallbackGenerator = SceneFallbackImageGenerator()
         val customLogo = settings.customLogoPath.first()?.let(::File)
         var useFallback = false
         var fallbackCount = 0
-        val scenes = draftScenes.map { scene ->
+        val scenes = draftScenes.mapIndexed { index, scene ->
+            onStep("AI Horde image ${index + 1} of ${draftScenes.size}")
             val image = File(directory, "scene_${scene.id}.png")
             if (!useFallback) {
                 try {
-                    gemini.generateSceneImage(key, scene.visualPrompt, image, ratio)
+                    aiHorde.generateSceneImage(scene.visualPrompt, image, ratio)
                     // Validate and prepare the image before it reaches the video encoder.
                     // Pass empty narration so the video contains clean visuals, not burned-in captions.
                     SceneImageLabeler.apply(image, "", customLogo)
@@ -77,7 +80,7 @@ class StoryRepository @Inject constructor(
             }
             scene.copy(imagePath = image.absolutePath, isFallbackImage = useFallback)
         }
-        if (fallbackCount > 0) onStep("AI image limit reached — used related photos or local visuals for $fallbackCount scene(s)")
+        if (fallbackCount > 0) onStep("AI Horde queue unavailable — used related photos or local visuals for $fallbackCount scene(s)")
         return StoryProject(title, story, scenes)
     }
 
