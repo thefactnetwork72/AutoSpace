@@ -278,7 +278,6 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = viewModel::saveStory, modifier = Modifier.weight(1f)) { Text("Save story") }
             TextButton(onClick = viewModel::generate, enabled = !state.rendering) { Text("Regenerate") }
             Button(onClick = viewModel::renderVideo, enabled = !state.rendering && project.videoPath == null, modifier = Modifier.weight(1f)) {
                 Text(if (state.rendering) "Rendering…" else "Render 30s video")
@@ -287,7 +286,10 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
         project.videoPath?.let { path ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onShare(path) }, modifier = Modifier.weight(1f)) { Icon(Icons.Default.Share, null); Text(" Share") }
-                OutlinedButton(onClick = viewModel::saveStory, modifier = Modifier.weight(1f)) { Text("Save to Saved") }
+                val isSaved = state.saved.any { it.videoPath == path }
+                Button(onClick = viewModel::saveVideo, enabled = !isSaved && !state.saving, modifier = Modifier.weight(1f)) {
+                    Text(if (isSaved) "Saved" else if (state.saving) "Saving…" else "Save")
+                }
             }
         }
     }
