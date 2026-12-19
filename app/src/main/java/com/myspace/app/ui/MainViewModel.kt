@@ -141,9 +141,7 @@ class MainViewModel @Inject constructor(
                 _state.value = _state.value.copy(step = next, progressMessage = message)
             }
         }.onSuccess { project ->
-            // Once all scene images have been saved, always start the 30-second
-            // video render. Previously this only happened for fallback images,
-            // leaving successful AI Horde image generations without a video.
+            // Once all selected-provider scene photos have been saved, automatically render the 30-second video.
             _state.value = _state.value.copy(
                 project = project,
                 step = GenerationStep.COMPLETE,
