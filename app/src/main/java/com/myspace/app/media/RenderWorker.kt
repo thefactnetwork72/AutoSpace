@@ -29,8 +29,7 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
                 ?: File(applicationContext.filesDir, "Movies")
             val output = File(movieDirectory, "MySpace_${System.currentTimeMillis()}.mp4")
             VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio, audioLanguage)
-            val galleryUri = GalleryExporter.publish(applicationContext, output)
-            Result.success(androidx.work.workDataOf(KEY_OUTPUT to output.absolutePath, KEY_GALLERY_URI to galleryUri))
+            Result.success(androidx.work.workDataOf(KEY_OUTPUT to output.absolutePath))
         } catch (error: Exception) {
             Result.failure(androidx.work.workDataOf(KEY_ERROR to (error.message ?: "Video rendering failed.")))
         }
@@ -62,7 +61,6 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         const val KEY_RATIO = "video_ratio"
         const val KEY_AUDIO_LANGUAGE = "audio_language"
         const val KEY_OUTPUT = "output_path"
-        const val KEY_GALLERY_URI = "gallery_uri"
         const val KEY_ERROR = "error"
     }
 }
