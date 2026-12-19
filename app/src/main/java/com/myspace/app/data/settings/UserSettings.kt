@@ -10,16 +10,15 @@ import com.myspace.app.domain.VideoRatio
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class SceneImageSource(val label: String, val description: String, val requiresApiKey: Boolean = false) {
-    OPENVERSE("Openverse", "Free openly licensed photos; no API key required."),
-    WIKIMEDIA("Wikimedia Commons", "CC0 and public-domain photos; no API key required."),
-    PIXABAY("Pixabay", "Free stock photos matched to each scene; requires a free Pixabay API key.", true),
-    PEXELS("Pexels", "Free stock photos matched to each scene; requires a free Pexels API key.", true),
-    UNSPLASH("Unsplash", "Free photo search matched to each scene; requires an Unsplash access key.", true)
+enum class SceneImageSource(val label: String, val description: String) {
+    OPENVERSE("Openverse", "Openly licensed image search; no API key."),
+    WIKIMEDIA("Wikimedia Commons", "Public-domain and Creative Commons media; no API key."),
+    FLICKR("Flickr Public Photos", "Public photo feed search; no API key."),
+    NASA("NASA Image Library", "NASA image archive search; no API key."),
+    LIBRARY_OF_CONGRESS("Library of Congress", "Historical and public photo collections; no API key.")
 }
 
 private val Context.settingsStore by preferencesDataStore(name = "my_space_settings")
@@ -35,11 +34,6 @@ class UserSettings @Inject constructor(
     private val audioLanguageKey = stringPreferencesKey("audio_language")
     private val customLogoPathKey = stringPreferencesKey("custom_logo_path")
     private val sceneImageSourceKey = stringPreferencesKey("scene_image_source")
-    private val openverseKey = stringPreferencesKey("encrypted_openverse_key")
-    private val wikimediaKey = stringPreferencesKey("encrypted_wikimedia_key")
-    private val pixabayKey = stringPreferencesKey("encrypted_pixabay_key")
-    private val pexelsKey = stringPreferencesKey("encrypted_pexels_key")
-    private val unsplashKey = stringPreferencesKey("encrypted_unsplash_key")
 
     val defaultType: Flow<StoryType> = context.settingsStore.data.map {
         runCatching { StoryType.valueOf(it[storyType] ?: StoryType.MOTIVATIONAL.name) }.getOrDefault(StoryType.MOTIVATIONAL)
@@ -56,35 +50,13 @@ class UserSettings @Inject constructor(
         runCatching { AudioLanguage.valueOf(it[audioLanguageKey] ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
     }
 
-    suspend fun saveApiKey(value: String) = saveEncrypted(apiKey, value)
-    suspend fun getApiKey(): String? = getDecrypted(apiKey)
-    suspend fun saveImageSearchApiKey(source: SceneImageSource, value: String) {
-        val key = when (source) {
-            SceneImageSource.OPENVERSE -> openverseKey
-            SceneImageSource.WIKIMEDIA -> wikimediaKey
-            SceneImageSource.PIXABAY -> pixabayKey
-            SceneImageSource.PEXELS -> pexelsKey
-            SceneImageSource.UNSPLASH -> unsplashKey
-        }
-        saveEncrypted(key, value)
-    }
-    suspend fun getImageSearchApiKey(source: SceneImageSource): String? {
-        val key = when (source) {
-            SceneImageSource.OPENVERSE -> openverseKey
-            SceneImageSource.WIKIMEDIA -> wikimediaKey
-            SceneImageSource.PIXABAY -> pixabayKey
-            SceneImageSource.PEXELS -> pexelsKey
-            SceneImageSource.UNSPLASH -> unsplashKey
-        }
-        return getDecrypted(key)
-    }
-    private suspend fun saveEncrypted(key: androidx.datastore.preferences.core.Preferences.Key<String>, value: String) {
+    suspend fun saveApiKey(value: String) {
         context.settingsStore.edit { prefs ->
-            if (value.isBlank()) prefs.remove(key) else prefs[key] = secureKeyStore.encrypt(value.trim())
+            if (value.isBlank()) prefs.remove(apiKey) else prefs[apiKey] = secureKeyStore.encrypt(value.trim())
         }
     }
-    private suspend fun getDecrypted(key: androidx.datastore.preferences.core.Preferences.Key<String>): String? {
-        val encrypted = context.settingsStore.data.first()[key] ?: return null
+    suspend fun getApiKey(): String? {
+        val encrypted = context.settingsStore.data.first()[apiKey] ?: return null
         return runCatching { secureKeyStore.decrypt(encrypted) }.getOrNull()
     }
     suspend fun saveStoryType(value: StoryType) { context.settingsStore.edit { it[storyType] = value.name } }
