@@ -52,10 +52,10 @@ class StoryRepository @Inject constructor(
         val scenes = draftScenes.mapIndexed { index, scene ->
             onStep("Searching scene ${index + 1} of ${draftScenes.size} across available providers")
             val image = File(directory, "scene_${scene.id}.png")
-            imageSearch.create(scene, image)
+            val searchedImage = imageSearch.create(scene, image)
             // Keep scene visuals clean: no narration or captions burned into the image.
             SceneImageLabeler.apply(image, "", customLogo)
-            scene.copy(imagePath = image.absolutePath, isFallbackImage = true)
+            scene.copy(imagePath = image.absolutePath, isFallbackImage = !searchedImage)
         }
         return StoryProject(title, story, scenes)
     }
