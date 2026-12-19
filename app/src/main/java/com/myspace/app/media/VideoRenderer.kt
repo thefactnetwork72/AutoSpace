@@ -41,8 +41,9 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             BitmapFactory.decodeFile(imageFile.absolutePath, bounds)
             require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Scene ${scene.id} image is invalid; regenerate the scene visuals." }
         }
+        val music = WebAudioMusicGenerator().generate(context)
         val audio = File(context.cacheDir, "my_space_narration_${System.currentTimeMillis()}.wav")
-        narrationGenerator.create(context, scenes.joinToString(". ") { it.narration }, audio, audioLanguage, narrationEngine)
+        narrationGenerator.create(context, scenes.joinToString(". ") { it.narration }, audio, audioLanguage, narrationEngine, music)
         val (width, height) = when (ratio) {
             "1:1" -> 1080 to 1080
             "16:9" -> 1920 to 1080

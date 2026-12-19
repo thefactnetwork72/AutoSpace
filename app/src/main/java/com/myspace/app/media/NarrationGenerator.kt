@@ -16,8 +16,6 @@ import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
-import kotlin.math.PI
-import kotlin.math.sin
 
 /**
  * Synthesizes the complete narration and adaptively adjusts TTS speech rate so
@@ -25,7 +23,7 @@ import kotlin.math.sin
  */
 @Singleton
 class NarrationGenerator @Inject constructor() {
-    suspend fun create(context: Context, text: String, output: File, languageTag: String, engineId: String): File =
+    suspend fun create(context: Context, text: String, output: File, languageTag: String, engineId: String, musicFile: File): File =
         withContext(Dispatchers.Main.immediate) {
             suspendCancellableCoroutine { continuation ->
                 var engine: TextToSpeech? = null
@@ -51,7 +49,7 @@ class NarrationGenerator @Inject constructor() {
                             "Could not fit the complete narration to 30 seconds. Please retry or shorten the story slightly."
                         }
                         source.copyTo(output, overwrite = true)
-                        fitWavTo30Seconds(output)
+                        fitWavTo30Seconds(output, musicFile)
                         source.delete()
                         tts.shutdown()
                         if (continuation.isActive) continuation.resume(output)
@@ -361,7 +359,7 @@ class NarrationGenerator @Inject constructor() {
      * silence or safely trimmed to exactly 30 seconds instead of changing WAV
      * sample-rate metadata (which changes playback speed and pitch).
      */
-    private fun fitWavTo30Seconds(file: File) {
+    private fun fitWavTo30Seconds(file: File, musicFile: File) {
         RandomAccessFile(file, "rw").use { raf ->
             require(raf.length() >= 44L) { "Generated narration WAV is incomplete." }
             fun readLe16(offset: Long): Int {
@@ -443,57 +441,51 @@ class NarrationGenerator @Inject constructor() {
             writeLe32(4, 36L + targetDataSize)
             writeLe32(40, targetDataSize)
 
-            // Mix an original, lightweight ambient instrumental bed into the
-            // narration WAV. No external music file or download is required.
-            // Music fades in/out over 30 ms and stays quiet beneath speech.
+            // Mix a 30-second Web Audio API track generated in an isolated WebView.
+            require(musicFile.exists() && musicFile.length() >= 44L) {
+                "Web Audio background music was not generated."
+            }
+            val musicBytes = musicFile.readBytes()
+            fun musicU16(offset: Int): Int =
+                (musicBytes[offset].toInt() and 0xff) or ((musicBytes[offset + 1].toInt() and 0xff) shl 8)
+            fun musicU32(offset: Int): Long =
+                (musicBytes[offset].toLong() and 0xff) or
+                    ((musicBytes[offset + 1].toLong() and 0xff) shl 8) or
+                    ((musicBytes[offset + 2].toLong() and 0xff) shl 16) or
+                    ((musicBytes[offset + 3].toLong() and 0xff) shl 24)
+            require(String(musicBytes, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+                String(musicBytes, 8, 4, Charsets.US_ASCII) == "WAVE" &&
+                musicU16(20) == 1 && musicU16(22) == 1 && musicU16(34) == 16
+            ) { "Web Audio music must be mono PCM-16 WAV." }
+            val musicRate = musicU32(24).toInt()
+            val musicSize = musicU32(40).toInt()
+            require(musicRate in 8_000..48_000 && musicSize > 0 && 44L + musicSize <= musicBytes.size) {
+                "Web Audio music file is invalid."
+            }
             raf.seek(44L)
             val pcm = ByteArray(targetDataSize.toInt())
             raf.readFully(pcm)
             val frames = targetDataSize / blockAlign
-            val fadeFrames = (sampleRate * 0.03).toLong().coerceAtLeast(1L)
-            val chordNotes = arrayOf(
-                doubleArrayOf(130.81, 164.81, 196.00), // C major
-                doubleArrayOf(110.00, 130.81, 164.81), // A minor
-                doubleArrayOf(87.31, 110.00, 130.81),  // F major
-                doubleArrayOf(98.00, 123.47, 146.83)   // G major
-            )
-            val melody = doubleArrayOf(
-                261.63, 329.63, 392.00, 329.63,
-                293.66, 349.23, 440.00, 349.23,
-                261.63, 329.63, 392.00, 329.63,
-                246.94, 293.66, 392.00, 293.66
-            )
+            val musicFrames = musicSize / 2
             for (frame in 0 until frames.toInt()) {
-                val time = frame.toDouble() / sampleRate.toDouble()
-                val chord = chordNotes[((time / 7.5).toInt()).coerceIn(0, 3)]
-                val pad = (
-                    sin(2.0 * PI * chord[0] * time) +
-                    0.72 * sin(2.0 * PI * chord[1] * time) +
-                    0.55 * sin(2.0 * PI * chord[2] * time)
-                ) / 2.27
-                val beatPosition = time % 2.0
-                val noteIndex = ((time / 0.5).toInt() % melody.size)
-                val noteEnvelope = if (beatPosition < 0.32) {
-                    val local = beatPosition / 0.32
-                    sin(PI * local).coerceAtLeast(0.0)
-                } else 0.0
-                val pluck = sin(2.0 * PI * melody[noteIndex] * time) * noteEnvelope
-                var fade = 1.0
-                if (frame.toLong() < fadeFrames) {
-                    fade = frame.toDouble() / fadeFrames.toDouble()
+                val sourcePosition = frame.toDouble() * musicRate.toDouble() / sampleRate.toDouble()
+                val sourceIndex = sourcePosition.toInt().coerceIn(0, musicFrames - 1)
+                val nextIndex = (sourceIndex + 1).coerceAtMost(musicFrames - 1)
+                fun musicSample(index: Int): Double {
+                    val offset = 44 + index * 2
+                    val value = (musicBytes[offset].toInt() and 0xff) or
+                        ((musicBytes[offset + 1].toInt() and 0xff) shl 8)
+                    return value.toShort().toDouble() / 32768.0
                 }
-                val remaining = frames - 1L - frame.toLong()
-                if (remaining < fadeFrames) {
-                    fade = minOf(fade, remaining.coerceAtLeast(0L).toDouble() / fadeFrames.toDouble())
-                }
-                val music = ((pad * 0.035) + (pluck * 0.012)) * fade
+                val fraction = sourcePosition - sourceIndex
+                val music = (musicSample(sourceIndex) * (1.0 - fraction) +
+                    musicSample(nextIndex) * fraction) * 0.16
                 for (channel in 0 until channels) {
                     val offset = frame * blockAlign + channel * 2
                     val original = (pcm[offset].toInt() and 0xff) or
                         ((pcm[offset + 1].toInt() and 0xff) shl 8)
                     val narration = original.toShort().toDouble() / 32768.0
-                    // Gentle automatic ducking keeps the melody behind speech.
-                    val duck = if (kotlin.math.abs(narration) > 0.018) 0.55 else 1.0
+                    val duck = if (kotlin.math.abs(narration) > 0.018) 0.45 else 1.0
                     val mixed = (narration + music * duck).coerceIn(-1.0, 1.0)
                     val value = (mixed * 32767.0).toInt().coerceIn(-32768, 32767)
                     pcm[offset] = (value and 0xff).toByte()
