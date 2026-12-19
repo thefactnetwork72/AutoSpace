@@ -347,6 +347,7 @@ private fun SavedScreen(state: MainUiState, viewModel: MainViewModel, onPlay: (S
 
 @Composable
 private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack: () -> Unit) {
+    val context = LocalContext.current
     var showKey by remember { mutableStateOf(false) }
     var defaultType by remember(state.storyType) { mutableStateOf(state.storyType) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
