@@ -40,7 +40,7 @@ class SceneFallbackImageGenerator {
             textSize = 38f
             textAlign = android.graphics.Paint.Align.CENTER
         }
-        val words = scene.visualPrompt.split(Regex("\\s+")).filter { it.isNotBlank() }.take(18)
+        val words = scene.narration.split(Regex("\\s+")).filter { it.isNotBlank() }.take(18)
         var y = 590f
         words.chunked(4).forEach { line ->
             canvas.drawText(line.joinToString(" "), 360f, y, paint)
