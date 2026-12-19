@@ -18,37 +18,17 @@ class SceneFallbackImageGenerator {
     suspend fun create(scene: Scene, output: File): Boolean = withContext(Dispatchers.IO) {
         output.parentFile?.mkdirs()
         val query = buildSearchQuery(scene.visualPrompt)
-        if (query.isBlank()) { createLastResortImage(scene, output); return@withContext false }
+        require(query.isNotBlank()) { "Scene ${scene.id} has no usable English image-search query. Please regenerate the scene." }
         val providers = listOf(
             ::downloadOpenverse,
             ::downloadWikimedia,
             ::downloadFlickr,
             ::downloadNasa,
-            ::downloadLoc,
-            ::downloadLoremFlickr
+            ::downloadLoc
         )
         val downloaded = providers.any { search -> runCatching { search(query, output) }.getOrDefault(false) }
-        if (!downloaded) createLastResortImage(scene, output)
+        require(downloaded) { "No relevant image-search result was found for scene ${scene.id}. No fallback image was used; please retry." }
         downloaded
-    }
-
-    private fun createLastResortImage(scene: Scene, output: File) {
-        val bitmap = Bitmap.createBitmap(720, 1280, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(bitmap)
-        canvas.drawColor(android.graphics.Color.rgb(24, 36, 52))
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = 38f
-            textAlign = android.graphics.Paint.Align.CENTER
-        }
-        val words = scene.narration.split(Regex("\\s+")).filter { it.isNotBlank() }.take(18)
-        var y = 590f
-        words.chunked(4).forEach { line ->
-            canvas.drawText(line.joinToString(" "), 360f, y, paint)
-            y += 54f
-        }
-        FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        bitmap.recycle()
     }
 
     private fun buildSearchQuery(prompt: String): String = prompt.lowercase()
@@ -126,25 +106,6 @@ class SceneFallbackImageGenerator {
             }
             downloadFirstValid(urls, output)
         }
-    }
-
-    /** Last network fallback: query-driven real photos, no API key required. */
-    private fun downloadLoremFlickr(query: String, output: File): Boolean {
-        val words = query.split(Regex("\\s+")).filter(String::isNotBlank)
-        if (words.isEmpty()) return false
-        // Exact long prompts often return no match. Retry with shorter subject-focused
-        // queries before giving up and using the emergency placeholder.
-        val tagQueries = listOf(
-            words.take(8).joinToString(","),
-            words.take(5).joinToString(","),
-            words.take(3).joinToString(","),
-            words.take(2).joinToString(",")
-        ).distinct()
-        for (tags in tagQueries) {
-            val url = "https://loremflickr.com/1080/1920/${enc(tags).replace("+", "%20")}"
-            if (downloadFirstValid(listOf(url), output)) return true
-        }
-        return false
     }
 
     private fun fetchJson(url: String, consume: (JSONObject) -> Boolean): Boolean {

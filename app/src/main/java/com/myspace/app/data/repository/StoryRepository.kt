@@ -53,9 +53,12 @@ class StoryRepository @Inject constructor(
             onStep("Searching scene ${index + 1} of ${draftScenes.size} across available providers")
             val image = File(directory, "scene_${scene.id}.png")
             val searchedImage = imageSearch.create(scene, image)
+            check(searchedImage && image.exists() && image.length() > 0L) {
+                "Scene ${index + 1}: image search failed. No fallback image was used; video generation stopped."
+            }
             // Keep scene visuals clean: no narration or captions burned into the image.
             SceneImageLabeler.applyLogo(image, customLogo)
-            scene.copy(imagePath = image.absolutePath, isFallbackImage = !searchedImage)
+            scene.copy(imagePath = image.absolutePath, isFallbackImage = false)
         }
         return StoryProject(title, story, scenes)
     }
