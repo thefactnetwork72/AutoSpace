@@ -45,7 +45,8 @@ data class MainUiState(
     val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
     val customLogoPath: String? = null,
     val validatingKey: Boolean = false,
-    val rendering: Boolean = false
+    val rendering: Boolean = false,
+    val saving: Boolean = false
 )
 
 @HiltViewModel
@@ -149,7 +150,6 @@ class MainViewModel @Inject constructor(
                     val error = info.outputData.getString(RenderWorker.KEY_ERROR)
                     if (path != null) {
                         _state.value.project?.let { p -> _state.value = _state.value.copy(project = p.copy(videoPath = path)) }
-                        _state.value.project?.let { repository.save(it, path) }
                         _state.value = _state.value.copy(rendering = false, step = GenerationStep.COMPLETE, progressMessage = "Video ready.")
                     } else {
                         _state.value = _state.value.copy(rendering = false, step = GenerationStep.IDLE, error = error ?: "Video rendering failed.")
@@ -159,7 +159,15 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun saveStory() = viewModelScope.launch { _state.value.project?.let { repository.save(it) } }
+    fun saveVideo() = viewModelScope.launch {
+        val project = _state.value.project ?: return@launch
+        val path = project.videoPath ?: return@launch
+        if (_state.value.saved.any { it.videoPath == path } || _state.value.saving) return@launch
+        _state.value = _state.value.copy(saving = true, error = null)
+        runCatching { repository.saveToSaved(project) }
+            .onFailure { _state.value = _state.value.copy(error = it.message ?: "Could not save video.") }
+        _state.value = _state.value.copy(saving = false)
+    }
     fun deleteStory(id: Long) = viewModelScope.launch { repository.delete(id) }
     fun clearError() { _state.value = _state.value.copy(error = null) }
 }
