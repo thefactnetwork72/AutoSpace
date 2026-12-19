@@ -24,7 +24,6 @@ import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.Scene
 import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
-import com.myspace.app.data.settings.SceneImageSource
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -210,7 +209,7 @@ private fun GenerateScreen(
                     Text("Story ready: ${it.title}", style = MaterialTheme.typography.titleMedium)
                     Text("${it.scenes.size} scenes · ${it.scenes.sumOf { scene -> scene.durationSec }} seconds")
                     if (it.scenes.any { scene -> scene.isFallbackImage }) {
-                        Text("Scene photos were downloaded from your selected image search provider.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                        Text("Scene visuals were prepared automatically using available image sources.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                     }
                     TextButton(onClick = onResult) { Text("View result") }
                 }
@@ -251,7 +250,7 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                 Text(project.title, style = MaterialTheme.typography.headlineSmall)
                 Text(project.story, style = MaterialTheme.typography.bodyLarge)
                 if (project.scenes.any { it.isFallbackImage }) {
-                    Text("Scene photos were downloaded from your selected image search provider.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                    Text("Scene visuals were prepared automatically using available image sources.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                 }
                 Text("Scenes", style = MaterialTheme.typography.titleLarge)
             }
@@ -391,19 +390,6 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
                 Text(type.name.lowercase().replaceFirstChar { it.uppercase() })
             }
         }
-        HorizontalDivider()
-        Text("Scene image search provider", style = MaterialTheme.typography.titleMedium)
-        Text("Select one of five providers. Each scene's visual description is used as its search query.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SceneImageSource.entries.forEach { source ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = state.sceneImageSource == source, onClick = { viewModel.setSceneImageSource(source) })
-                Column(Modifier.weight(1f)) {
-                    Text(source.label)
-                    Text(source.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        Text("All five image search providers work without an image API key. Gemini API key is still required to write the story and create scene descriptions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         HorizontalDivider()
         Text("Custom Logo", style = MaterialTheme.typography.titleMedium)
         Text("Choose a PNG or JPG logo. It will appear on the left side of every scene in your rendered video.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
