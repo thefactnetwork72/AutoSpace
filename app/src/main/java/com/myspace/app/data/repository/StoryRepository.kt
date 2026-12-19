@@ -16,6 +16,7 @@ import com.myspace.app.media.SceneFallbackImageGenerator
 import com.myspace.app.media.SceneImageLabeler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
@@ -55,11 +56,17 @@ class StoryRepository @Inject constructor(
         val customLogo = settings.customLogoPath.first()?.let(::File)
         var useFallback = false
         var fallbackCount = 0
+        var aiHordeImageRequested = false
         val scenes = draftScenes.mapIndexed { index, scene ->
             onStep("AI Horde image ${index + 1} of ${draftScenes.size}")
             val image = File(directory, "scene_${scene.id}.png")
             if (!useFallback) {
                 try {
+                    if (aiHordeImageRequested) {
+                        onStep("Waiting 30 seconds before generating the next scene image")
+                        delay(30_000L)
+                    }
+                    aiHordeImageRequested = true
                     aiHorde.generateSceneImage(scene.visualPrompt, image, ratio)
                     // Validate and prepare the image before it reaches the video encoder.
                     // Pass empty narration so the video contains clean visuals, not burned-in captions.
