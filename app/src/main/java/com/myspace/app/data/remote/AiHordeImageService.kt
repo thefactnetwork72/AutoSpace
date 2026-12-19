@@ -1,6 +1,8 @@
 package com.myspace.app.data.remote
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -84,12 +86,12 @@ class AiHordeImageService @Inject constructor() {
                     )
                     val generations = status.optJSONArray("generations")
                         ?: throw IOException("AI Horde finished without returning an image.")
-                    val imageUrl = (0 until generations.length())
+                    val imagePayload = (0 until generations.length())
                         .asSequence()
                         .mapNotNull { generations.optJSONObject(it)?.optString("img") }
-                        .firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
-                        ?: throw IOException("AI Horde returned no downloadable scene image.")
-                    downloadAndValidate(imageUrl, output)
+                        .firstOrNull { it.isNotBlank() && it != "null" }
+                        ?: throw IOException("AI Horde returned no scene image.")
+                    saveImagePayload(imagePayload, output)
                     completed = true
                     return
                 }
@@ -132,21 +134,38 @@ class AiHordeImageService @Inject constructor() {
         .header("Accept", "application/json")
         .build()
 
-    private suspend fun downloadAndValidate(url: String, output: File) = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(url).get().build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("AI Horde image download failed (${response.code}).")
-            val bytes = response.body?.bytes() ?: throw IOException("AI Horde returned an empty image.")
-            if (bytes.isEmpty() || bytes.size > MAX_IMAGE_BYTES) {
-                throw IOException("AI Horde returned an invalid or oversized image.")
+    private suspend fun saveImagePayload(payload: String, output: File) = withContext(Dispatchers.IO) {
+        val bytes = if (payload.startsWith("https://") || payload.startsWith("http://")) {
+            val request = Request.Builder().url(payload).get().build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("AI Horde image download failed (${response.code}).")
+                response.body?.bytes() ?: throw IOException("AI Horde returned an empty image.")
             }
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            if (bounds.outWidth < 256 || bounds.outHeight < 256) {
-                throw IOException("AI Horde returned an image that is too small or unreadable.")
+        } else {
+            // AI Horde native image status returns a Base64-encoded WebP payload.
+            val encoded = payload.substringAfter("base64,", payload).replace(Regex("\\s"), "")
+            try {
+                Base64.decode(encoded, Base64.DEFAULT)
+            } catch (error: IllegalArgumentException) {
+                throw IOException("AI Horde returned an unreadable Base64 image.", error)
             }
-            output.parentFile?.mkdirs()
-            output.writeBytes(bytes)
         }
+        if (bytes.isEmpty() || bytes.size > MAX_IMAGE_BYTES) {
+            throw IOException("AI Horde returned an invalid or oversized image.")
+        }
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?: throw IOException("AI Horde returned an image that Android could not decode.")
+        if (bitmap.width < 256 || bitmap.height < 256) {
+            bitmap.recycle()
+            throw IOException("AI Horde returned an image that is too small.")
+        }
+        output.parentFile?.mkdirs()
+        output.outputStream().use { stream ->
+            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                bitmap.recycle()
+                throw IOException("Could not save the AI Horde scene image.")
+            }
+        }
+        bitmap.recycle()
     }
 }
