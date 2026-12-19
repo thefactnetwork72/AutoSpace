@@ -70,6 +70,20 @@ class StoryRepository @Inject constructor(
         ))
     }
 
+    suspend fun saveToSaved(project: StoryProject): Long {
+        val videoPath = project.videoPath ?: throw IllegalStateException("Render the video before saving.")
+        val videoFile = File(videoPath)
+        if (!videoFile.exists()) throw IllegalStateException("Rendered video file is missing.")
+        GalleryExporter.publish(context, videoFile)
+        return dao.insert(StoryEntity(
+            title = project.title,
+            story = project.story,
+            scenesJson = Json.encodeToString(project.scenes),
+            videoPath = videoPath,
+            createdAt = project.createdAt
+        ))
+    }
+
     suspend fun delete(id: Long) {
         val entity = dao.getById(id)
         if (entity != null) {
