@@ -2,7 +2,6 @@ package com.myspace.app.media
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import com.myspace.app.data.settings.SceneImageSource
 import com.myspace.app.domain.Scene
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,18 +15,38 @@ import java.util.concurrent.TimeUnit
 
 /** Searches public image catalogues using each scene's visual description. No image-search API keys. */
 class SceneFallbackImageGenerator {
-    suspend fun create(scene: Scene, output: File, source: SceneImageSource) = withContext(Dispatchers.IO) {
+    suspend fun create(scene: Scene, output: File) = withContext(Dispatchers.IO) {
         output.parentFile?.mkdirs()
         val query = buildSearchQuery(scene.visualPrompt)
         if (query.isBlank()) throw IllegalStateException("Could not create a search query for scene ${scene.id}.")
-        val downloaded = when (source) {
-            SceneImageSource.OPENVERSE -> downloadOpenverse(query, output)
-            SceneImageSource.WIKIMEDIA -> downloadWikimedia(query, output)
-            SceneImageSource.FLICKR -> downloadFlickr(query, output)
-            SceneImageSource.NASA -> downloadNasa(query, output)
-            SceneImageSource.LIBRARY_OF_CONGRESS -> downloadLoc(query, output)
+        val providers = listOf(
+            ::downloadOpenverse,
+            ::downloadWikimedia,
+            ::downloadFlickr,
+            ::downloadNasa,
+            ::downloadLoc
+        )
+        val downloaded = providers.any { search -> runCatching { search(query, output) }.getOrDefault(false) }
+        if (!downloaded) createLastResortImage(scene, output)
+    }
+
+    private fun createLastResortImage(scene: Scene, output: File) {
+        val bitmap = Bitmap.createBitmap(720, 1280, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.rgb(24, 36, 52))
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 38f
+            textAlign = android.graphics.Paint.Align.CENTER
         }
-        if (!downloaded) throw IllegalStateException("${source.label} could not find/download an image for scene ${scene.id}. Try another provider in Settings.")
+        val words = scene.visualPrompt.split(Regex("\\s+")).filter { it.isNotBlank() }.take(18)
+        var y = 590f
+        words.chunked(4).forEach { line ->
+            canvas.drawText(line.joinToString(" "), 360f, y, paint)
+            y += 54f
+        }
+        FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
     }
 
     private fun buildSearchQuery(prompt: String): String = prompt.lowercase()
