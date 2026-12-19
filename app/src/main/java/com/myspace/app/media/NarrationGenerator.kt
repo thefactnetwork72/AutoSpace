@@ -102,6 +102,18 @@ class NarrationGenerator @Inject constructor() {
                         return@TextToSpeech
                     }
 
+                    // Prefer a network-backed voice when the installed Android TTS provider offers one.
+                    // No app API key is required; the selected provider performs synthesis.
+                    val matchingVoices = tts.voices.orEmpty()
+                        .filter { it.locale.language.equals(locale.language, ignoreCase = true) }
+                        .sortedWith(
+                            compareByDescending<android.speech.tts.Voice> { it.isNetworkConnectionRequired }
+                                .thenByDescending { it.quality }
+                        )
+                    matchingVoices.firstOrNull()?.let { voice ->
+                        runCatching { tts.setVoice(voice) }
+                    }
+
                     tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(id: String?) = Unit
 
