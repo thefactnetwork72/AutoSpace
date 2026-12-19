@@ -1,14 +1,12 @@
 package com.myspace.app.media
 
 import android.content.Context
-import android.graphics.Matrix
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
-import androidx.media3.effect.MatrixTransformation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -54,22 +52,10 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             val item = MediaItem.Builder().setUri(Uri.fromFile(File(requireNotNull(scene.imagePath))))
                 .setImageDurationMs(scene.durationSec * 1_000L).build()
             val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
-            val kenBurns = object : MatrixTransformation {
-                override fun getMatrix(presentationTimeUs: Long): Matrix {
-                    val progress = (presentationTimeUs.toFloat() / (scene.durationSec * 1_000_000L))
-                        .coerceIn(0f, 1f)
-                    val scale = 1.04f + (0.10f * progress)
-                    val direction = if (scene.id % 2 == 0) 1f else -1f
-                    val panX = direction * (progress - 0.5f) * 34f
-                    val panY = (0.5f - progress) * 24f
-                    return Matrix().apply {
-                        setScale(scale, scale)
-                        postTranslate(panX, panY)
-                    }
-                }
-            }
+            // Keep each still image visible for its complete scene duration.
+            // Avoid per-frame matrix transforms that can cause blank output on some devices.
             EditedMediaItem.Builder(item).setFrameRate(30)
-                .setEffects(Effects(emptyList(), listOf(presentation, kenBurns))).build()
+                .setEffects(Effects(emptyList(), listOf(presentation))).build()
         }
         val audioItem = MediaItem.Builder().setUri(Uri.fromFile(audio))
             .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(30_000L).build()).build()
