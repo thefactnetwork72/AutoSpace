@@ -127,13 +127,15 @@ class MainViewModel @Inject constructor(
                 _state.value = _state.value.copy(step = next, progressMessage = message)
             }
         }.onSuccess { project ->
-            val needsFallbackRender = project.scenes.any { it.isFallbackImage }
+            // Once all scene images have been saved, always start the 30-second
+            // video render. Previously this only happened for fallback images,
+            // leaving successful AI Horde image generations without a video.
             _state.value = _state.value.copy(
                 project = project,
                 step = GenerationStep.COMPLETE,
-                progressMessage = if (needsFallbackRender) "Scene visuals are ready; starting video render automatically." else "Images ready. Render your video below."
+                progressMessage = "Scene visuals ready; starting video render automatically."
             )
-            if (needsFallbackRender) renderVideo()
+            renderVideo()
         }.onFailure {
             _state.value = _state.value.copy(step = GenerationStep.IDLE, error = it.message ?: "Generation failed.")
         }
