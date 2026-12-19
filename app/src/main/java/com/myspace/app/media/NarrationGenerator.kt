@@ -29,12 +29,12 @@ class NarrationGenerator @Inject constructor() {
         withContext(Dispatchers.Main.immediate) {
             suspendCancellableCoroutine { continuation ->
                 var engine: TextToSpeech? = null
-                var speechRate = 0.9f
+                var speechRate = 0.85f
                 var attempt = 0
                 var activeId = ""
                 var activeFile: File? = null
                 val targetSeconds = 29.65
-                val maxAttempts = 5
+                val maxAttempts = 10
 
                 fun finishWithError(message: String) {
                     engine?.shutdown()
@@ -46,6 +46,10 @@ class NarrationGenerator @Inject constructor() {
 
                 fun finishWithFile(source: File, tts: TextToSpeech) {
                     try {
+                        val sourceDuration = wavDurationSeconds(source)
+                        require(sourceDuration != null && sourceDuration <= 30.05) {
+                            "Narration exceeds the 30-second video duration; refusing to cut off the final words."
+                        }
                         source.copyTo(output, overwrite = true)
                         fitWavTo30Seconds(output)
                         source.delete()
@@ -122,12 +126,16 @@ class NarrationGenerator @Inject constructor() {
                             }
 
                             if (attempt >= maxAttempts) {
-                                // Do not fail the whole video when device TTS cannot hit the target rate.
-                                finishWithFile(temp, tts)
+                                // Never silently cut the end of the narration to fit the video.
+                                if (duration > 30.05) {
+                                    finishWithError("The complete narration is longer than 30 seconds on this device. Please shorten the story or use a faster installed TTS voice.")
+                                } else {
+                                    finishWithFile(temp, tts)
+                                }
                                 return
                             }
 
-                            val adjusted = (speechRate.toDouble() * duration / targetSeconds).toFloat().coerceIn(0.35f, 1.15f)
+                            val adjusted = (speechRate.toDouble() * duration / targetSeconds).toFloat().coerceIn(0.25f, 2.0f)
                             if (abs(adjusted - speechRate) < 0.015f) {
                                 // The TTS engine reached its rate limit; fit the final PCM take during finalization.
                                 finishWithFile(temp, tts)
