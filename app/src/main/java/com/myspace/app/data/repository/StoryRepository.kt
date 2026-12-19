@@ -16,7 +16,6 @@ import com.myspace.app.media.SceneImageLabeler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.delay
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -51,10 +50,6 @@ class StoryRepository @Inject constructor(
         val imageSearch = SceneFallbackImageGenerator()
         val customLogo = settings.customLogoPath.first()?.let(::File)
         val scenes = draftScenes.mapIndexed { index, scene ->
-            if (index > 0) {
-                onStep("Waiting 30 seconds before searching the next scene image")
-                delay(30_000L)
-            }
             onStep("Searching scene ${index + 1} of ${draftScenes.size} across available providers")
             val image = File(directory, "scene_${scene.id}.png")
             imageSearch.create(scene, image)
