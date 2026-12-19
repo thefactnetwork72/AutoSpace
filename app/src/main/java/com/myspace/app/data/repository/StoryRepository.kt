@@ -58,19 +58,23 @@ class StoryRepository @Inject constructor(
             if (!useFallback) {
                 try {
                     gemini.generateSceneImage(key, scene.visualPrompt, image, ratio)
+                    // Validate and prepare the image before it reaches the video encoder.
+                    // Pass empty narration so the video contains clean visuals, not burned-in captions.
+                    SceneImageLabeler.apply(image, "", customLogo)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (imageError: Exception) {
-                    // Stop calling the rate-limited image endpoint; finish every remaining scene locally.
+                    // Stop calling a failed/rate-limited image endpoint and use a valid scene visual.
                     useFallback = true
                     fallbackCount++
                     fallbackGenerator.create(scene, image)
+                    SceneImageLabeler.apply(image, "", customLogo)
                 }
             } else {
                 fallbackCount++
                 fallbackGenerator.create(scene, image)
+                SceneImageLabeler.apply(image, "", customLogo)
             }
-            SceneImageLabeler.apply(image, scene.narration, customLogo)
             scene.copy(imagePath = image.absolutePath, isFallbackImage = useFallback)
         }
         if (fallbackCount > 0) onStep("AI image limit reached — used related photos or local visuals for $fallbackCount scene(s)")
