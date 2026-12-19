@@ -24,7 +24,8 @@ class SceneFallbackImageGenerator {
             ::downloadWikimedia,
             ::downloadFlickr,
             ::downloadNasa,
-            ::downloadLoc
+            ::downloadLoc,
+            ::downloadLoremFlickr
         )
         val downloaded = providers.any { search -> runCatching { search(query, output) }.getOrDefault(false) }
         if (!downloaded) createLastResortImage(scene, output)
@@ -122,6 +123,14 @@ class SceneFallbackImageGenerator {
             }
             downloadFirstValid(urls, output)
         }
+    }
+
+    /** Last network fallback: query-driven real photos, no API key required. */
+    private fun downloadLoremFlickr(query: String, output: File): Boolean {
+        val tags = query.split(Regex("\\s+")).filter(String::isNotBlank).take(8).joinToString(",")
+        if (tags.isBlank()) return false
+        val url = "https://loremflickr.com/1080/1920/${enc(tags).replace("+", "%20")}"
+        return downloadFirstValid(listOf(url), output)
     }
 
     private fun fetchJson(url: String, consume: (JSONObject) -> Boolean): Boolean {
