@@ -478,9 +478,9 @@ class NarrationGenerator @Inject constructor() {
             require(musicRate in 8_000..48_000 && musicSize > 0 && 44L + musicSize <= musicBytes.size) {
                 "Web Audio music file is invalid."
             }
-            raf.seek(44L)
-            val pcm = ByteArray(targetDataSize.toInt())
-            raf.readFully(pcm)
+            // Mix directly into the stretched PCM buffer created above.
+            // Re-reading the file here would discard the stretched samples because
+            // they have not yet been written to disk.
             val frames = targetDataSize / blockAlign
             val musicFrames = musicSize / 2
             for (frame in 0 until frames.toInt()) {
