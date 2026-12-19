@@ -51,7 +51,7 @@ class SceneFallbackImageGenerator {
     }
 
     private fun buildSearchQuery(prompt: String): String = prompt.lowercase()
-        .replace(Regex("[^a-z0-9 ]"), " ")
+        .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
         .split(Regex("\\s+"))
         .filter { it.length > 2 && it !in COMMON_WORDS }
         .distinct().take(12).joinToString(" ").take(140)
