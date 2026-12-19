@@ -33,8 +33,8 @@ class NarrationGenerator @Inject constructor() {
                 var attempt = 0
                 var activeId = ""
                 var activeFile: File? = null
-                val targetSeconds = 29.65
-                val maxAttempts = 10
+                val targetSeconds = 29.75
+                val maxAttempts = 16
 
                 fun finishWithError(message: String) {
                     engine?.shutdown()
@@ -47,8 +47,8 @@ class NarrationGenerator @Inject constructor() {
                 fun finishWithFile(source: File, tts: TextToSpeech) {
                     try {
                         val sourceDuration = wavDurationSeconds(source)
-                        require(sourceDuration != null && sourceDuration <= 30.05) {
-                            "Narration exceeds the 30-second video duration; refusing to cut off the final words."
+                        require(sourceDuration != null && sourceDuration in 29.5..30.0) {
+                            "Could not fit the complete narration to 30 seconds. Please retry or shorten the story slightly."
                         }
                         source.copyTo(output, overwrite = true)
                         fitWavTo30Seconds(output)
@@ -120,7 +120,7 @@ class NarrationGenerator @Inject constructor() {
                                 return
                             }
 
-                            if (duration in 29.0..30.0) {
+                            if (duration in 29.5..30.0) {
                                 finishWithFile(temp, tts)
                                 return
                             }
