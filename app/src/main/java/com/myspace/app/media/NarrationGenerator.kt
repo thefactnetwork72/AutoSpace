@@ -126,19 +126,13 @@ class NarrationGenerator @Inject constructor() {
                             }
 
                             if (attempt >= maxAttempts) {
-                                // Never silently cut the end of the narration to fit the video.
-                                if (duration > 30.05) {
-                                    finishWithError("The complete narration is longer than 30 seconds on this device. Please shorten the story or use a faster installed TTS voice.")
-                                } else {
-                                    finishWithFile(temp, tts)
-                                }
+                                finishWithError("The complete narration could not be adjusted to the 30-second timeline. Please retry or shorten the story slightly.")
                                 return
                             }
 
                             val adjusted = (speechRate.toDouble() * duration / targetSeconds).toFloat().coerceIn(0.25f, 2.0f)
-                            if (abs(adjusted - speechRate) < 0.015f) {
-                                // The TTS engine reached its rate limit; fit the final PCM take during finalization.
-                                finishWithFile(temp, tts)
+                            if (abs(adjusted - speechRate) < 0.005f) {
+                                finishWithError("This device voice cannot match the narration to 30 seconds. Try another installed Hindi/English TTS voice.")
                             } else {
                                 speechRate = adjusted
                                 synthesize()
