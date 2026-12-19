@@ -4,7 +4,6 @@ import android.content.Context
 import com.myspace.app.data.local.StoryDao
 import com.myspace.app.data.local.StoryEntity
 import com.myspace.app.data.remote.GeminiService
-import com.myspace.app.data.remote.AiHordeImageService
 import com.myspace.app.domain.Scene
 import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.StoryProject
@@ -17,7 +16,6 @@ import com.myspace.app.media.SceneFallbackImageGenerator
 import com.myspace.app.media.SceneImageLabeler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
@@ -31,7 +29,6 @@ import javax.inject.Singleton
 class StoryRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val gemini: GeminiService,
-    private val aiHorde: AiHordeImageService,
     private val dao: StoryDao,
     private val settings: UserSettings
 ) {
@@ -51,55 +48,19 @@ class StoryRepository @Inject constructor(
         }
 
         val imageSource = settings.sceneImageSource.first()
-        onStep(if (imageSource == SceneImageSource.FREE_IMAGE_SEARCH) "Searching free scene images" else "Generating scene images with AI Horde")
-        val ratio = settings.firstRatio()
+        val providerKey = settings.getImageSearchApiKey(imageSource)
+        onStep("Searching scene photos with ${imageSource.label}")
         val directory = File(context.filesDir, "projects/${System.currentTimeMillis()}").apply { mkdirs() }
-        val fallbackGenerator = SceneFallbackImageGenerator()
+        val imageSearch = SceneFallbackImageGenerator()
         val customLogo = settings.customLogoPath.first()?.let(::File)
-        var useFallback = false
-        var fallbackCount = 0
-        var aiHordeImageRequested = false
         val scenes = draftScenes.mapIndexed { index, scene ->
+            onStep("${imageSource.label}: scene ${index + 1} of ${draftScenes.size}")
             val image = File(directory, "scene_${scene.id}.png")
-            var usedFallback = false
-            if (imageSource == SceneImageSource.FREE_IMAGE_SEARCH) {
-                onStep("Free image search: scene ${index + 1} of ${draftScenes.size}")
-                fallbackGenerator.create(scene, image)
-                SceneImageLabeler.apply(image, "", customLogo)
-                usedFallback = true
-                fallbackCount++
-            } else if (!useFallback) {
-                try {
-                    if (aiHordeImageRequested) {
-                        onStep("Waiting 30 seconds before generating the next scene image")
-                        delay(30_000L)
-                    }
-                    aiHordeImageRequested = true
-                    onStep("AI Horde image ${index + 1} of ${draftScenes.size}")
-                    aiHorde.generateSceneImage(scene.visualPrompt, image, ratio)
-                    // Keep scene visuals clean: no narration or captions burned into the image.
-                    SceneImageLabeler.apply(image, "", customLogo)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (imageError: Exception) {
-                    // If AI Horde is unavailable, switch to real free photos for this and later scenes.
-                    useFallback = true
-                    usedFallback = true
-                    fallbackCount++
-                    onStep("AI image unavailable; searching free photos for scene ${index + 1}")
-                    fallbackGenerator.create(scene, image)
-                    SceneImageLabeler.apply(image, "", customLogo)
-                }
-            } else {
-                usedFallback = true
-                fallbackCount++
-                onStep("Free image search: scene ${index + 1} of ${draftScenes.size}")
-                fallbackGenerator.create(scene, image)
-                SceneImageLabeler.apply(image, "", customLogo)
-            }
-            scene.copy(imagePath = image.absolutePath, isFallbackImage = usedFallback)
+            imageSearch.create(scene, image, imageSource, providerKey)
+            // Keep scene visuals clean: no narration or captions burned into the image.
+            SceneImageLabeler.apply(image, "", customLogo)
+            scene.copy(imagePath = image.absolutePath, isFallbackImage = true)
         }
-        if (fallbackCount > 0) onStep("Free image search supplied real scene photos for $fallbackCount scene(s)")
         return StoryProject(title, story, scenes)
     }
 
