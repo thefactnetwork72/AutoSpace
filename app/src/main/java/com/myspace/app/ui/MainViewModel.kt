@@ -127,7 +127,7 @@ class MainViewModel @Inject constructor(
             _state.value = _state.value.copy(
                 project = project,
                 step = GenerationStep.COMPLETE,
-                progressMessage = if (needsFallbackRender) "AI image quota unavailable. Local visuals are ready; starting video render automatically." else "Images ready. Render your video below."
+                progressMessage = if (needsFallbackRender) "AI Horde free queue unavailable. Fallback visuals are ready; starting video render automatically." else "Images ready. Render your video below."
             )
             if (needsFallbackRender) renderVideo()
         }.onFailure {
