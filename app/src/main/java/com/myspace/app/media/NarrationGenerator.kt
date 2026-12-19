@@ -457,9 +457,6 @@ class NarrationGenerator @Inject constructor() {
             writeLe32(4, 36L + targetDataSize)
             writeLe32(40, targetDataSize)
 
-            writeLe32(4, 36L + targetDataSize)
-            writeLe32(40, targetDataSize)
-
             // Mix a 30-second Web Audio API track generated in an isolated WebView.
             require(musicFile.exists() && musicFile.length() >= 44L) {
                 "Web Audio background music was not generated."
