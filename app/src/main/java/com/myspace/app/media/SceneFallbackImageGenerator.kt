@@ -127,10 +127,21 @@ class SceneFallbackImageGenerator {
 
     /** Last network fallback: query-driven real photos, no API key required. */
     private fun downloadLoremFlickr(query: String, output: File): Boolean {
-        val tags = query.split(Regex("\\s+")).filter(String::isNotBlank).take(8).joinToString(",")
-        if (tags.isBlank()) return false
-        val url = "https://loremflickr.com/1080/1920/${enc(tags).replace("+", "%20")}"
-        return downloadFirstValid(listOf(url), output)
+        val words = query.split(Regex("\\s+")).filter(String::isNotBlank)
+        if (words.isEmpty()) return false
+        // Exact long prompts often return no match. Retry with shorter subject-focused
+        // queries before giving up and using the emergency placeholder.
+        val tagQueries = listOf(
+            words.take(8).joinToString(","),
+            words.take(5).joinToString(","),
+            words.take(3).joinToString(","),
+            words.take(2).joinToString(",")
+        ).distinct()
+        for (tags in tagQueries) {
+            val url = "https://loremflickr.com/1080/1920/${enc(tags).replace("+", "%20")}"
+            if (downloadFirstValid(listOf(url), output)) return true
+        }
+        return false
     }
 
     private fun fetchJson(url: String, consume: (JSONObject) -> Boolean): Boolean {
