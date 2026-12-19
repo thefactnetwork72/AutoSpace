@@ -210,7 +210,7 @@ private fun GenerateScreen(
                     Text("Story ready: ${it.title}", style = MaterialTheme.typography.titleMedium)
                     Text("${it.scenes.size} scenes · ${it.scenes.sumOf { scene -> scene.durationSec }} seconds")
                     if (it.scenes.any { scene -> scene.isFallbackImage }) {
-                        Text("Free, openly licensed scene photos are selected when Free Image Search is enabled or AI image generation is unavailable.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                        Text("Scene photos were downloaded from your selected image search provider.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                     }
                     TextButton(onClick = onResult) { Text("View result") }
                 }
@@ -251,7 +251,7 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                 Text(project.title, style = MaterialTheme.typography.headlineSmall)
                 Text(project.story, style = MaterialTheme.typography.bodyLarge)
                 if (project.scenes.any { it.isFallbackImage }) {
-                    Text("Some scenes use free, openly licensed photos because Free Image Search is selected or AI image generation is unavailable.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                    Text("Scene photos were downloaded from your selected image search provider.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                 }
                 Text("Scenes", style = MaterialTheme.typography.titleLarge)
             }
