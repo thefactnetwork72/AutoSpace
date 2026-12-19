@@ -47,7 +47,6 @@ class StoryRepository @Inject constructor(
         }
 
         val imageSource = settings.sceneImageSource.first()
-        val providerKey = settings.getImageSearchApiKey(imageSource)
         onStep("Searching scene photos with ${imageSource.label}")
         val directory = File(context.filesDir, "projects/${System.currentTimeMillis()}").apply { mkdirs() }
         val imageSearch = SceneFallbackImageGenerator()
@@ -55,7 +54,7 @@ class StoryRepository @Inject constructor(
         val scenes = draftScenes.mapIndexed { index, scene ->
             onStep("${imageSource.label}: scene ${index + 1} of ${draftScenes.size}")
             val image = File(directory, "scene_${scene.id}.png")
-            imageSearch.create(scene, image, imageSource, providerKey)
+            imageSearch.create(scene, image, imageSource)
             // Keep scene visuals clean: no narration or captions burned into the image.
             SceneImageLabeler.apply(image, "", customLogo)
             scene.copy(imagePath = image.absolutePath, isFallbackImage = true)
