@@ -14,6 +14,11 @@ import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
+enum class SceneImageSource(val label: String, val description: String) {
+    AI_HORDE("AI Horde", "Generate original scene images with the free community AI queue. Free image search is used if it fails."),
+    FREE_IMAGE_SEARCH("Free Image Search", "Find real, openly licensed photos using Openverse and Wikimedia Commons. No API key required.")
+}
+
 private val Context.settingsStore by preferencesDataStore(name = "my_space_settings")
 
 @Singleton
@@ -26,6 +31,7 @@ class UserSettings @Inject constructor(
     private val ratio = stringPreferencesKey("video_ratio")
     private val audioLanguageKey = stringPreferencesKey("audio_language")
     private val customLogoPathKey = stringPreferencesKey("custom_logo_path")
+    private val sceneImageSourceKey = stringPreferencesKey("scene_image_source")
 
     val defaultType: Flow<StoryType> = context.settingsStore.data.map {
         runCatching { StoryType.valueOf(it[storyType] ?: StoryType.MOTIVATIONAL.name) }
@@ -37,6 +43,11 @@ class UserSettings @Inject constructor(
     }
 
     val customLogoPath: Flow<String?> = context.settingsStore.data.map { it[customLogoPathKey] }
+
+    val sceneImageSource: Flow<SceneImageSource> = context.settingsStore.data.map {
+        runCatching { SceneImageSource.valueOf(it[sceneImageSourceKey] ?: SceneImageSource.AI_HORDE.name) }
+            .getOrDefault(SceneImageSource.AI_HORDE)
+    }
 
     val audioLanguage: Flow<AudioLanguage> = context.settingsStore.data.map {
         runCatching { AudioLanguage.valueOf(it[audioLanguageKey] ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
@@ -59,6 +70,10 @@ class UserSettings @Inject constructor(
 
     suspend fun saveRatio(value: VideoRatio) {
         context.settingsStore.edit { it[ratio] = value.name }
+    }
+
+    suspend fun saveSceneImageSource(value: SceneImageSource) {
+        context.settingsStore.edit { it[sceneImageSourceKey] = value.name }
     }
 
     suspend fun saveCustomLogoPath(value: String?) {
