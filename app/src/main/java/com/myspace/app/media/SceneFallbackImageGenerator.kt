@@ -109,7 +109,8 @@ class SceneFallbackImageGenerator {
     }
 
     private fun fetchJson(url: String, consume: (JSONObject) -> Boolean): Boolean {
-        val secureUrl = url.replaceFirst("http://", "https://")\n            val request = Request.Builder().url(secureUrl).header("User-Agent", USER_AGENT).get().build()
+        val secureUrl = url.replaceFirst("http://", "https://")
+        val request = Request.Builder().url(secureUrl).header("User-Agent", USER_AGENT).get().build()
         return runCatching {
             CLIENT.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use false
@@ -126,7 +127,9 @@ class SceneFallbackImageGenerator {
                 CLIENT.newCall(request).execute().use { response -> if (response.isSuccessful) response.body?.bytes() else null }
             }.getOrNull() ?: continue
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: continue
-            // Search providers often return portrait/landscape photos whose short edge is below 480px.\n            // Validate usable resolution by the long edge, not by requiring a square image.\n            val valid = maxOf(bitmap.width, bitmap.height) >= 480 && minOf(bitmap.width, bitmap.height) >= 200
+            // Search providers often return portrait/landscape photos whose short edge is below 480px.
+            // Validate usable resolution by the long edge, not by requiring a square image.
+            val valid = maxOf(bitmap.width, bitmap.height) >= 480 && minOf(bitmap.width, bitmap.height) >= 200
             if (valid) {
                 FileOutputStream(output).use { stream -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream) }
                 bitmap.recycle()
