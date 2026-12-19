@@ -18,7 +18,7 @@ class SceneFallbackImageGenerator {
     suspend fun create(scene: Scene, output: File) = withContext(Dispatchers.IO) {
         output.parentFile?.mkdirs()
         val query = buildSearchQuery(scene.visualPrompt)
-        if (query.isBlank()) throw IllegalStateException("Could not create a search query for scene ${scene.id}.")
+        if (query.isBlank()) { createLastResortImage(scene, output); return@withContext }
         val providers = listOf(
             ::downloadOpenverse,
             ::downloadWikimedia,
