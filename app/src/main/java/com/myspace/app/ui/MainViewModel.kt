@@ -66,7 +66,6 @@ class MainViewModel @Inject constructor(
         }
         viewModelScope.launch { settings.defaultType.collectLatest { _state.value = _state.value.copy(storyType = it) } }
         viewModelScope.launch { settings.videoRatio.collectLatest { _state.value = _state.value.copy(ratio = it) } }
-        viewModelScope.launch { settings.audioLanguage.collectLatest { _state.value = _state.value.copy(audioLanguage = it) } }
         viewModelScope.launch { settings.narrationEngine.collectLatest { _state.value = _state.value.copy(narrationEngine = it) } }
         viewModelScope.launch { settings.customLogoPath.collectLatest { _state.value = _state.value.copy(customLogoPath = it) } }
         viewModelScope.launch { _state.value = _state.value.copy(apiKeyConfigured = settings.getApiKey() != null) }
@@ -76,7 +75,6 @@ class MainViewModel @Inject constructor(
     fun setTopic(topic: String) { _state.value = _state.value.copy(topic = topic) }
     fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key, apiKeyValidated = false) }
     fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
-    fun setAudioLanguage(language: AudioLanguage) { viewModelScope.launch { settings.saveAudioLanguage(language) } }
     fun setNarrationEngine(engine: NarrationEngine) { viewModelScope.launch { settings.saveNarrationEngine(engine) } }
     fun saveCustomLogo(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
         runCatching {
@@ -119,7 +117,7 @@ class MainViewModel @Inject constructor(
         }
         _state.value = _state.value.copy(step = GenerationStep.WRITING, error = null, project = null)
         runCatching {
-            repository.generate(_state.value.storyType, _state.value.topic, _state.value.audioLanguage) { message ->
+            repository.generate(_state.value.storyType, _state.value.topic, AudioLanguage.HINDI) { message ->
                 val next = when (message) {
                     "Writing story" -> GenerationStep.WRITING
                     "Creating scenes" -> GenerationStep.SCENES
@@ -143,7 +141,7 @@ class MainViewModel @Inject constructor(
     fun renderVideo() {
         val project = _state.value.project ?: return
         val request = OneTimeWorkRequestBuilder<RenderWorker>()
-            .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).putString(RenderWorker.KEY_RATIO, _state.value.ratio.label).putString(RenderWorker.KEY_AUDIO_LANGUAGE, _state.value.audioLanguage.localeTag).putString(RenderWorker.KEY_NARRATION_ENGINE, _state.value.narrationEngine.id).build())
+            .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).putString(RenderWorker.KEY_RATIO, _state.value.ratio.label).putString(RenderWorker.KEY_AUDIO_LANGUAGE, AudioLanguage.HINDI.localeTag).putString(RenderWorker.KEY_NARRATION_ENGINE, _state.value.narrationEngine.id).build())
             .build()
         WorkManager.getInstance(getApplication()).enqueue(request)
         _state.value = _state.value.copy(rendering = true, step = GenerationStep.RENDERING, progressMessage = "Rendering in background.")
