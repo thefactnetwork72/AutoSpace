@@ -6,6 +6,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.Bundle
+import com.myspace.app.domain.Scene
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,7 @@ class NarrationGenerator @Inject constructor() {
                 duration = wavDurationSeconds(output)
                     ?: error("The Android speech engine returned an unreadable WAV file.")
                 if (duration in 27.0..30.0) break
-                if (attempt < 5) {
+                if (attempt < 7) {
                     require(duration in 5.0..65.0) {
                         "The generated narration is outside a usable length. Regenerate the story with more narration."
                     }
@@ -53,6 +54,92 @@ class NarrationGenerator @Inject constructor() {
             fitWavTo30Seconds(output, musicFile)
             output
         }
+
+    /**
+     * Builds a scene-aligned voice track. Each scene gets its own TTS clip;
+     * any unused part of that scene's slot is filled with actual digital silence.
+     * This keeps scene changes synchronized and guarantees a 30-second timeline.
+     */
+    suspend fun createSceneTimeline(
+        context: Context,
+        scenes: List<Scene>,
+        output: File,
+        musicFile: File
+    ): File = withContext(Dispatchers.IO) {
+        require(scenes.isNotEmpty()) { "No narration scenes were provided." }
+        require(scenes.sumOf { it.durationSec } == 30) { "Scene durations must total exactly 30 seconds." }
+        val timeline = ByteArrayOutputStream()
+        var commonSampleRate = 0
+        var commonChannels = 0
+        scenes.forEach { scene ->
+            require(scene.narration.isNotBlank()) { "Scene ${scene.id} narration is empty." }
+            val clip = File(context.cacheDir, "scene_voice_${scene.id}_${UUID.randomUUID()}.wav")
+            try {
+                var rate = 1.0f
+                var duration = 0.0
+                val slotSeconds = scene.durationSec.toDouble()
+                var fitted = false
+                for (attempt in 0..5) {
+                    synthesizeWithSystemTts(context, scene.narration, clip, rate)
+                    normalizeOrDecodeToPcm16(clip)
+                    duration = wavDurationSeconds(clip)
+                        ?: error("Scene ${scene.id} narration audio is unreadable.")
+                    if (duration <= slotSeconds) {
+                        fitted = true
+                        break
+                    }
+                    if (attempt < 5) {
+                        rate = (rate.toDouble() * duration / slotSeconds).coerceIn(0.25, 2.0).toFloat()
+                    }
+                }
+                require(fitted) {
+                    "Scene ${scene.id} narration is longer than its ${scene.durationSec}-second slot. Shorten that scene's narration."
+                }
+                val bytes = clip.readBytes()
+                require(bytes.size > 44 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF") {
+                    "Scene ${scene.id} narration WAV is invalid."
+                }
+                fun u16(offset: Int) = (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
+                fun u32(offset: Int) =
+                    (bytes[offset].toLong() and 0xff) or ((bytes[offset + 1].toLong() and 0xff) shl 8) or
+                    ((bytes[offset + 2].toLong() and 0xff) shl 16) or ((bytes[offset + 3].toLong() and 0xff) shl 24)
+                val channels = u16(22)
+                val sampleRate = u32(24).toInt()
+                val blockAlign = u16(32)
+                val dataSize = u32(40).toInt()
+                require(channels in 1..2 && sampleRate in 8_000..192_000 && blockAlign == channels * 2 &&
+                    dataSize > 0 && 44L + dataSize <= bytes.size) {
+                    "Scene ${scene.id} narration has an unsupported PCM format."
+                }
+                if (commonSampleRate == 0) {
+                    commonSampleRate = sampleRate
+                    commonChannels = channels
+                }
+                require(sampleRate == commonSampleRate && channels == commonChannels) {
+                    "The phone's speech engine changed audio format between scenes. Try rendering again."
+                }
+                val slotBytes = sampleRate.toLong() * scene.durationSec * blockAlign
+                require(slotBytes <= Int.MAX_VALUE && dataSize <= slotBytes) {
+                    "Scene ${scene.id} narration does not fit its audio slot."
+                }
+                timeline.write(bytes, 44, dataSize)
+                // Fill the remaining duration of this scene with zero-valued PCM samples.
+                var silenceBytes = slotBytes.toInt() - dataSize
+                val silence = ByteArray(minOf(silenceBytes, 64 * 1024))
+                while (silenceBytes > 0) {
+                    val count = minOf(silenceBytes, silence.size)
+                    timeline.write(silence, 0, count)
+                    silenceBytes -= count
+                }
+            } finally {
+                clip.delete()
+            }
+        }
+        output.parentFile?.mkdirs()
+        writePcm16Wav(output, timeline.toByteArray(), commonSampleRate, commonChannels)
+        fitWavTo30Seconds(output, musicFile)
+        output
+    }
 
     private suspend fun synthesizeWithSystemTts(context: Context, text: String, output: File, rate: Float) {
         var instance: TextToSpeech? = null
