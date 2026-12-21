@@ -14,7 +14,7 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 /** Searches public image catalogues using each scene's visual description. No image-search API keys. */
-class SceneFallbackImageGenerator {
+class SceneImageSearch {
     suspend fun create(scene: Scene, output: File): Boolean = withContext(Dispatchers.IO) {
         output.parentFile?.mkdirs()
         val query = buildSearchQuery(scene.visualPrompt)

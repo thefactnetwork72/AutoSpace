@@ -8,10 +8,9 @@ import com.myspace.app.domain.Scene
 import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.StoryProject
 import com.myspace.app.domain.StoryType
-import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.UserSettings
 import com.myspace.app.media.GalleryExporter
-import com.myspace.app.media.SceneFallbackImageGenerator
+import com.myspace.app.media.SceneImageSearch
 import com.myspace.app.media.SceneImageLabeler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -47,7 +46,7 @@ class StoryRepository @Inject constructor(
 
         onStep("Automatically searching free image providers for every scene")
         val directory = File(context.filesDir, "projects/${System.currentTimeMillis()}").apply { mkdirs() }
-        val imageSearch = SceneFallbackImageGenerator()
+        val imageSearch = SceneImageSearch()
         val customLogo = settings.customLogoPath.first()?.let(::File)
         val scenes = draftScenes.mapIndexed { index, scene ->
             onStep("Searching scene ${index + 1} of ${draftScenes.size} across available providers")
@@ -108,5 +107,4 @@ class StoryRepository @Inject constructor(
     suspend fun saveDefaultType(type: StoryType) = settings.saveStoryType(type)
     suspend fun saveRatio(ratio: VideoRatio) = settings.saveRatio(ratio)
 
-    private suspend fun UserSettings.firstRatio(): String = videoRatio.first().label
 }

@@ -1,18 +1,14 @@
 package com.myspace.app.data.remote
 
-import android.util.Base64
 import com.myspace.app.domain.Scene
 import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.StoryType
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -37,7 +33,6 @@ All durationSec values must be positive integers and sum to exactly 30. Prefer 5
 Do not include markdown fences or any text outside the JSON object.
 """
         private const val TEXT_MODEL = "gemini-3.5-flash-lite"
-        private const val IMAGE_MODEL = "gemini-3.1-flash-lite-image"
         private const val ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
     }
 
@@ -69,36 +64,6 @@ Do not include markdown fences or any text outside the JSON object.
         require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() }) { "Gemini returned incomplete scene data." }
         require(scenes.sumOf { it.durationSec } == 30) { "Scene durations must total exactly 30 seconds." }
         return json.optString("title", "My Space Story") to scenes
-    }
-
-    suspend fun generateSceneImage(apiKey: String, prompt: String, output: File, ratio: String = "9:16") {
-        withContext(Dispatchers.IO) {
-            val body = JSONObject().apply {
-                put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(
-                    JSONObject().put("text", "Create a cinematic, high-quality $ratio aspect-ratio image. $prompt")
-                ))))
-                put("generationConfig", JSONObject()
-                    .put("responseModalities", JSONArray().put("IMAGE"))
-                    .put("imageConfig", JSONObject().put("aspectRatio", ratio)))
-            }
-            val response = execute(apiKey, IMAGE_MODEL, body)
-            val candidates = response.optJSONArray("candidates") ?: throw IOException("Image response had no candidates.")
-            val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
-                ?: throw IOException("Image response was empty.")
-            var saved = false
-            for (i in 0 until parts.length()) {
-                val part = parts.optJSONObject(i)
-                val inline = part?.optJSONObject("inlineData") ?: part?.optJSONObject("inline_data")
-                val encoded = inline?.optString("data").orEmpty()
-                if (encoded.isNotBlank()) {
-                    output.parentFile?.mkdirs()
-                    output.writeBytes(Base64.decode(encoded, Base64.DEFAULT))
-                    saved = true
-                    break
-                }
-            }
-            if (!saved) throw IOException("Gemini did not return an image. Check image model access and API quota.")
-        }
     }
 
     private suspend fun generateText(
