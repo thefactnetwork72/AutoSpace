@@ -25,21 +25,23 @@ class NarrationGenerator @Inject constructor() {
             output.parentFile?.mkdirs()
             var rate = 1.0f
             var duration = 0.0
-            for (attempt in 0..2) {
+            for (attempt in 0..5) {
                 synthesizeWithSystemTts(context, text, output, rate)
                 normalizeWavToPcm16(output)
                 duration = wavDurationSeconds(output)
                     ?: error("The Android speech engine returned an unreadable WAV file.")
-                if (duration in 29.0..30.0) break
-                if (attempt < 2) {
-                    require(duration in 12.0..58.0) {
-                        "The device voice produced audio too short or long for a 30-second video."
+                if (duration in 25.0..30.0) break
+                if (attempt < 5) {
+                    require(duration in 15.0..58.0) {
+                        "The generated narration is outside a usable length. Regenerate the story with more narration."
                     }
-                    rate = (rate.toDouble() * duration / 29.75).coerceIn(0.75, 1.5).toFloat()
+                    // Recalculate the Android TTS rate from the measured duration.
+                    // A lower rate lengthens short narration; a higher rate shortens long narration.
+                    rate = (rate.toDouble() * duration / 29.5).coerceIn(0.45, 1.5).toFloat()
                 }
             }
-            require(duration in 29.0..30.0) {
-                "The device's Hindi voice could not fit the narration into 30 seconds. Adjust the story length and try again."
+            require(duration in 18.0..30.0) {
+                "Narration is still too short or too long after adjusting the voice speed. Regenerate the scenes and try again."
             }
             fitWavTo30Seconds(output, musicFile)
             output
@@ -342,9 +344,9 @@ class NarrationGenerator @Inject constructor() {
             require(targetDataSize <= Int.MAX_VALUE.toLong() - 44L) {
                 "Narration audio is too large to fit the 30-second video."
             }
-            val minimumDataSize = sampleRate * 29L * blockAlign
+            val minimumDataSize = sampleRate * 18L * blockAlign
             require(dataSize >= minimumDataSize && dataSize <= targetDataSize) {
-                "Narration duration is outside the supported 29–30 second range. No silence or substitute audio will be added."
+                "Narration duration is outside the supported 18–30 second range. Regenerate the narration and try again."
             }
             val sourceBytes = ByteArray(dataSize.toInt())
             raf.seek(44L)

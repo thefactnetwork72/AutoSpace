@@ -22,16 +22,17 @@ class GeminiService @Inject constructor() {
         const val STORY_SYSTEM_PROMPT = """
 You are a professional short-form storyteller. Write one complete, emotionally engaging story suitable for a 30-second short video.
 Use the requested genre and optional topic. The story must have a clear beginning, development, and satisfying ending.
-Write natural, vivid narration in Hindi by default; if the user topic is clearly written in another language, use that language. Write about 70–85 spoken words, paced naturally for a full 30-second voice-over. Include enough meaningful detail and a complete emotional arc; do not compress the narration into a 15–20 second script. Avoid filler, headings, hashtags, and unsupported factual claims.
+Write natural, vivid narration in Hindi by default; if the user topic is clearly written in another language, use that language. Write about 95–110 spoken words, paced naturally for a full 30-second voice-over. Include enough meaningful detail and a complete emotional arc; do not compress the narration into a 15–20 second script. Avoid filler, headings, hashtags, and unsupported factual claims.
 Return only the story text, not markdown or commentary.
 """
         const val SCENE_SYSTEM_PROMPT = """
-Convert the supplied complete story into a production-ready video storyboard.
+Convert the supplied complete story into a concise narration-and-image-keyword storyboard for a 30-second video.
 Return ONLY valid JSON with this exact shape:
-{"title":"short title","story":"complete story","scenes":[{"id":1,"narration":"spoken line","visualPrompt":"detailed cinematic image prompt","durationSec":6}]}
-Create exactly 5 or 6 scenes. Each scene narration must cover a consecutive part of the story without omissions.
-Every visualPrompt MUST be written in ENGLISH ONLY, even when narration is Hindi. Treat visualPrompt as a search-engine query for finding an existing real photograph, not as an artistic image-generation prompt. Use 5–10 specific, concrete, commonly searchable English words or a short natural English phrase naming the exact people/subject, action, place, time/setting, and important story objects. Keep the words tightly related to that scene; prefer specific nouns and action words (for example: "Indian farmer planting rice seedlings monsoon paddy field"), not vague terms such as beautiful, cinematic, realistic, professional, high quality, lighting, camera angle, composition, or detailed. Do not translate narration word-for-word; identify the actual visual subject and search for that. Do not include Hindi/Devanagari words, text overlays, captions, or generic filler in visualPrompt. The searched photograph should visually match the scene and contain no prominent writing, logos, or watermarks where possible. Keep spoken narration in the selected language only.
-All durationSec values must be positive integers and sum to exactly 30. Prefer 5-6 seconds per scene. Distribute the full 70–85 spoken words across the scenes so narration continues naturally throughout the entire 30-second timeline; avoid very short one-line scenes.
+{"title":"short title","scenes":[{"id":1,"narration":"spoken line only","imageKeywords":"specific English image search keywords","durationSec":6}]}
+Create exactly 5 or 6 scenes. Each scene must contain ONLY these content fields: narration, imageKeywords, and durationSec (plus its id). Do not add scene descriptions, camera directions, visualPrompt prose, subtitles, captions, dialogue labels, or explanations.
+The narration fields together must tell the complete supplied story in order, without omissions or added material. Write natural spoken sentences in the selected language only. Each scene narration should be a consecutive part of the story and contain enough words to be spoken naturally during that scene's allocated time.
+For every narration line, create imageKeywords that describe the actual people, objects, action, and setting explicitly mentioned or clearly implied by THAT narration line. imageKeywords MUST be ENGLISH ONLY, 5–10 specific searchable words, suitable for finding an existing real photograph. Use concrete nouns and action words, not abstract emotions alone or generic terms. Never use a visual subject unrelated to its narration. Do not include Hindi/Devanagari, text overlays, captions, camera jargon, artistic style words, or generic filler in imageKeywords.
+All durationSec values must be positive integers and sum to exactly 30. Use 5–6 seconds per scene and distribute narration evenly so the voice naturally covers the full timeline.
 Do not include markdown fences or any text outside the JSON object.
 """
         private const val TEXT_MODEL = "gemini-3.5-flash-lite"
@@ -51,7 +52,7 @@ Do not include markdown fences or any text outside the JSON object.
         )
 
     suspend fun createScenes(apiKey: String, story: String, language: AudioLanguage): Pair<String, List<Scene>> {
-        val languageInstruction = "All spoken narration must be natural ${language.label}. visualPrompt MUST remain ENGLISH ONLY for image search, regardless of narration language. Keep the visuals culturally and contextually consistent with the story. Never mix English words into Hindi narration or Hindi words into English narration."
+        val languageInstruction = "All spoken narration must be natural ${language.label}. imageKeywords MUST remain ENGLISH ONLY for image search, regardless of narration language. Keep the image keywords culturally and contextually consistent with each narration line. Never mix English words into Hindi narration or Hindi words into English narration."
         val raw = generateText(apiKey, TEXT_MODEL, "$SCENE_SYSTEM_PROMPT\n$languageInstruction", "Story to storyboard:\n$story", "application/json")
         val cleaned = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val json = JSONObject(cleaned)
@@ -59,11 +60,11 @@ Do not include markdown fences or any text outside the JSON object.
         val scenes = buildList {
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
-                add(Scene(id = item.optInt("id", i + 1), narration = item.getString("narration"), visualPrompt = item.getString("visualPrompt"), durationSec = item.getInt("durationSec")))
+                add(Scene(id = item.optInt("id", i + 1), narration = item.getString("narration"), visualPrompt = item.optString("imageKeywords", item.optString("visualPrompt")), durationSec = item.getInt("durationSec")))
             }
         }
         require(scenes.size in 5..6) { "Gemini must return 5 or 6 scenes." }
-        require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() }) { "Gemini returned incomplete scene data." }
+        require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() }) { "Gemini returned incomplete narration or image keywords." }
         require(scenes.sumOf { it.durationSec } == 30) { "Scene durations must total exactly 30 seconds." }
         return json.optString("title", "My Space Story") to scenes
     }
