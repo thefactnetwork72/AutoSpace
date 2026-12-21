@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.myspace.app.domain.Scene
+import com.myspace.app.domain.AudioLanguage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.decodeFromString
 import java.io.File
@@ -22,12 +23,13 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         val json = inputData.getString(KEY_SCENES) ?: return Result.failure()
         val scenes = runCatching { Json.decodeFromString<List<Scene>>(json) }.getOrElse { return Result.failure() }
         val ratio = inputData.getString(KEY_RATIO) ?: "9:16"
+        val language = runCatching { AudioLanguage.valueOf(inputData.getString(KEY_AUDIO_LANGUAGE) ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
         return try {
             setForeground(foregroundInfo())
             val movieDirectory = applicationContext.getExternalFilesDir("Movies")
                 ?: File(applicationContext.filesDir, "Movies")
             val output = File(movieDirectory, "MySpace_${System.currentTimeMillis()}.mp4")
-            VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio)
+            VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio, language)
             Result.success(androidx.work.workDataOf(KEY_OUTPUT to output.absolutePath))
         } catch (error: Exception) {
             Result.failure(androidx.work.workDataOf(KEY_ERROR to (error.message ?: "Video rendering failed.")))
@@ -58,6 +60,7 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
     companion object {
         const val KEY_SCENES = "scenes_json"
         const val KEY_RATIO = "video_ratio"
+        const val KEY_AUDIO_LANGUAGE = "audio_language"
         const val KEY_OUTPUT = "output_path"
         const val KEY_ERROR = "error"
     }

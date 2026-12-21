@@ -140,7 +140,7 @@ private fun GenerateScreen(
     onResult: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Create your 30-second story", style = MaterialTheme.typography.headlineSmall)
+        Text("Create your story video", style = MaterialTheme.typography.headlineSmall)
         Text("Choose a mood. Gemini will turn your idea into a short cinematic video.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         var expanded by remember { mutableStateOf(false) }
         ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
@@ -394,8 +394,14 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             }
         }
         HorizontalDivider()
-        Text("Narration Voice", style = MaterialTheme.typography.titleMedium)
-        Text("AutoSpace uses your phone’s default Text-to-Speech engine with its installed Hindi (India) voice. No Azure account, API key, or extra voice model is required. If Hindi voice is unavailable, download Hindi voice data from Android Text-to-Speech settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Narration language", style = MaterialTheme.typography.titleMedium)
+        AudioLanguage.entries.forEach { language ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = state.audioLanguage == language, onClick = { viewModel.setAudioLanguage(language) })
+                Text(language.label)
+            }
+        }
+        Text("Narration uses your phone’s installed Text-to-Speech voice. If the selected language is unavailable, install its voice data in Android Text-to-Speech settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         HorizontalDivider()
         Text("Custom Logo", style = MaterialTheme.typography.titleMedium)
         Text("Choose a PNG or JPG logo. It will appear on the left side of every scene in your rendered video.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

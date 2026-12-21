@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,6 +24,7 @@ class UserSettings @Inject constructor(
     private val apiKey = stringPreferencesKey("encrypted_gemini_api_key")
     private val storyType = stringPreferencesKey("default_story_type")
     private val ratio = stringPreferencesKey("video_ratio")
+    private val audioLanguageKey = stringPreferencesKey("audio_language")
     private val customLogoPathKey = stringPreferencesKey("custom_logo_path")
 
     val defaultType: Flow<StoryType> = context.settingsStore.data.map {
@@ -30,6 +32,9 @@ class UserSettings @Inject constructor(
     }
     val videoRatio: Flow<VideoRatio> = context.settingsStore.data.map {
         runCatching { VideoRatio.valueOf(it[ratio] ?: VideoRatio.PORTRAIT.name) }.getOrDefault(VideoRatio.PORTRAIT)
+    }
+    val audioLanguage: Flow<AudioLanguage> = context.settingsStore.data.map {
+        runCatching { AudioLanguage.valueOf(it[audioLanguageKey] ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
     }
     val customLogoPath: Flow<String?> = context.settingsStore.data.map { it[customLogoPathKey] }
 
@@ -44,6 +49,7 @@ class UserSettings @Inject constructor(
     }
     suspend fun saveStoryType(value: StoryType) { context.settingsStore.edit { it[storyType] = value.name } }
     suspend fun saveRatio(value: VideoRatio) { context.settingsStore.edit { it[ratio] = value.name } }
+    suspend fun saveAudioLanguage(value: AudioLanguage) { context.settingsStore.edit { it[audioLanguageKey] = value.name } }
     suspend fun saveCustomLogoPath(value: String?) {
         context.settingsStore.edit { prefs -> if (value.isNullOrBlank()) prefs.remove(customLogoPathKey) else prefs[customLogoPathKey] = value }
     }

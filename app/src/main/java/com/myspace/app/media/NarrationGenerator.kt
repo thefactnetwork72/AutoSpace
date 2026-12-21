@@ -1,6 +1,7 @@
 package com.myspace.app.media
 
 import com.myspace.app.domain.Scene
+import com.myspace.app.domain.AudioLanguage
 import android.content.Context
 import android.media.AudioFormat
 import android.media.MediaCodec
@@ -47,7 +48,8 @@ class NarrationGenerator @Inject constructor() {
         context: Context,
         scenes: List<Scene>,
         output: File,
-        musicFile: File
+        musicFile: File,
+        language: AudioLanguage = AudioLanguage.HINDI
     ): SceneTimelineResult = withContext(Dispatchers.IO) {
         require(scenes.isNotEmpty()) { "No narration scenes were provided." }
         val timeline = ByteArrayOutputStream()
@@ -58,7 +60,7 @@ class NarrationGenerator @Inject constructor() {
             require(scene.narration.isNotBlank()) { "Scene ${scene.id} narration is empty." }
             val clip = File(context.cacheDir, "scene_voice_${scene.id}_${UUID.randomUUID()}.wav")
             try {
-                synthesizeWithSystemTts(context, scene.narration, clip, 1.0f)
+                synthesizeWithSystemTts(context, scene.narration, clip, 1.0f, language)
                 normalizeOrDecodeToPcm16(clip)
                 val bytes = clip.readBytes()
                 require(bytes.size > 44 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF") {
@@ -108,7 +110,7 @@ class NarrationGenerator @Inject constructor() {
     }
 
 
-    private suspend fun synthesizeWithSystemTts(context: Context, text: String, output: File, rate: Float) {
+    private suspend fun synthesizeWithSystemTts(context: Context, text: String, output: File, rate: Float, language: AudioLanguage = AudioLanguage.HINDI) {
         var instance: TextToSpeech? = null
         val engine = suspendCancellableCoroutine<TextToSpeech> { continuation ->
             instance = TextToSpeech(context.applicationContext) { status ->
@@ -117,18 +119,19 @@ class NarrationGenerator @Inject constructor() {
                 else {
                     tts?.shutdown()
                     continuation.resumeWithException(IllegalStateException(
-                        "Android Text-to-Speech is unavailable. Enable a speech engine and install Hindi voice data in phone settings."
+                        "Android Text-to-Speech is unavailable. Enable a speech engine and install the selected voice in phone settings."
                     ))
                 }
             }
             continuation.invokeOnCancellation { instance?.shutdown() }
         }
         try {
-            require(engine.isLanguageAvailable(Locale("hi", "IN")) >= TextToSpeech.LANG_AVAILABLE) {
-                "Hindi voice data is not installed. Download Hindi (India) voice data in your phone's Text-to-Speech settings."
+            val locale = Locale.forLanguageTag(language.localeTag)
+            require(engine.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) {
+                "${language.label} voice data is not installed. Download a ${language.label} voice in your phone's Text-to-Speech settings."
             }
-            require(engine.setLanguage(Locale("hi", "IN")) >= TextToSpeech.LANG_AVAILABLE) {
-                "The default speech engine does not support Hindi (India). Install a Hindi voice in Android settings."
+            require(engine.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE) {
+                "The default speech engine does not support ${language.label}. Install a compatible voice in Android settings."
             }
             engine.setSpeechRate(rate)
             val utteranceId = UUID.randomUUID().toString()
