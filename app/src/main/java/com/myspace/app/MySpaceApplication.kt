@@ -16,3 +16,4 @@ class MySpaceApplication : Application() {
     private fun deleteRecursively(directory: File) {
         if (directory.exists()) directory.deleteRecursively()
     }
+}
