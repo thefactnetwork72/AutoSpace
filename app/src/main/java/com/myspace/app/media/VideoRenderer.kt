@@ -67,6 +67,13 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         )
         val composition = Composition.Builder(videoSequence, audioSequence).build()
         output.parentFile?.mkdirs()
+        // Media3 muxers require a fresh destination; remove any stale partial export.
+        if (output.exists() && !output.delete()) {
+            throw IllegalStateException("Cannot replace the previous video file. Free storage and try again.")
+        }
+        require(timeline.sceneDurationsMs.size == scenes.size && timeline.sceneDurationsMs.all { it > 0L }) {
+            "Narration timeline does not match the scene count. Generate narration again."
+        }
         return withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine { continuation ->
             val transformer = Transformer.Builder(context)
@@ -77,7 +84,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                         if (continuation.isActive) continuation.resume(output)
                     }
                     override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                        if (continuation.isActive) continuation.resumeWithException(exportException)
+                        if (continuation.isActive) {\n                            val details = generateSequence(exportException as Throwable?) { it.cause }\n                                .mapNotNull { it.message?.takeIf(String::isNotBlank) }\n                                .distinct().take(4).joinToString(" → ")\n                            continuation.resumeWithException(IllegalStateException(\n                                "Video export/muxer failed: ${details.ifBlank { exportException.javaClass.simpleName }}",\n                                exportException\n                            ))\n                        }
                     }
                 }).build()
             continuation.invokeOnCancellation {
