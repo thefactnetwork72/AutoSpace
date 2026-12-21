@@ -52,15 +52,10 @@ class KittenHindiOnnx(
     @Synchronized
     fun synthesizePhonemes(phonemes: String, output: File, keepStartPause: Boolean = true): File {
         require(phonemes.isNotBlank()) { "Hindi phonemizer returned no phonemes." }
-        val tokens = ArrayList<Long>(phonemes.length + 2)
+        val cleanedPhonemes = KittenHindiPhonemizer.normalizeEspeakOutput(phonemes)
+        val tokens = ArrayList<Long>(cleanedPhonemes.length + 2)
         tokens += 0L
-        phonemes.forEach { symbol ->
-            val id = vocabulary[symbol.toString()]
-            if (id != null) tokens += id.toLong()
-            else if (symbol == '(' || symbol == ')') {
-                vocabulary[","]?.let { tokens += it.toLong() }
-            }
-        }
+        KittenHindiPhonemizer.toTokenIds(cleanedPhonemes, vocabulary).forEach { tokens += it.toLong() }
         tokens += END_TOKEN
         tokens += 0L
         require(tokens.size > 3) {
