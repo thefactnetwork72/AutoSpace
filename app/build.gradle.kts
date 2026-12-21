@@ -78,6 +78,9 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
 
+    // CPU ONNX inference for the downloadable Kitten TTS 2 Nano Hindi model.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.0")
+
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
