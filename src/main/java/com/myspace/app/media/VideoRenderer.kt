@@ -43,7 +43,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         }
         val music = WebAudioMusicGenerator().generate(context)
         val audio = File(context.cacheDir, "my_space_narration_${System.currentTimeMillis()}.wav")
-        narrationGenerator.create(context, scenes.joinToString(". ") { it.narration }, audio, music)
+        narrationGenerator.createSceneTimeline(context, scenes, audio, music)
         val (width, height) = when (ratio) {
             "1:1" -> 1080 to 1080
             "16:9" -> 1920 to 1080
