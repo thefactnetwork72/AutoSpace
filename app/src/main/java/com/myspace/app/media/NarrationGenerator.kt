@@ -1,13 +1,20 @@
 package com.myspace.app.media
 
 import android.content.Context
+import android.media.AudioFormat
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.io.RandomAccessFile
 import java.util.Locale
 import java.util.UUID
@@ -27,7 +34,7 @@ class NarrationGenerator @Inject constructor() {
             var duration = 0.0
             for (attempt in 0..5) {
                 synthesizeWithSystemTts(context, text, output, rate)
-                normalizeWavToPcm16(output)
+                normalizeOrDecodeToPcm16(output)
                 duration = wavDurationSeconds(output)
                     ?: error("The Android speech engine returned an unreadable WAV file.")
                 if (duration in 25.0..30.0) break
@@ -245,6 +252,191 @@ class NarrationGenerator @Inject constructor() {
         writeLe32(pcm.size.toLong())
         output.write(pcm)
         file.writeBytes(output.toByteArray())
+    }
+
+
+    /**
+     * Normalize ordinary WAV directly. If its container or codec is not handled
+     * by the lightweight WAV reader, use Android's installed decoder stack.
+     */
+    private fun normalizeOrDecodeToPcm16(file: File) {
+        val directError = runCatching { normalizeWavToPcm16(file) }.exceptionOrNull()
+        if (directError == null) return
+
+        val decoded = File(file.parentFile, "${file.nameWithoutExtension}_decoded.wav")
+        try {
+            decodeWithAndroidCodec(file, decoded)
+            require(decoded.exists() && decoded.length() > 44L) {
+                "Android audio decoder produced an empty narration."
+            }
+            normalizeWavToPcm16(decoded)
+            if (!file.delete()) error("Could not replace the original narration audio.")
+            if (!decoded.renameTo(file)) {
+                decoded.copyTo(file, overwrite = true)
+                decoded.delete()
+            }
+        } catch (error: Exception) {
+            decoded.delete()
+            throw IllegalStateException(
+                "This phone's Android decoder could not convert the narration format. " +
+                    "Use a supported system speech engine. Details: ${error.message ?: directError.message}",
+                error
+            )
+        }
+    }
+
+    /** Decode audio formats supported by the device into signed PCM-16 WAV. */
+    private fun decodeWithAndroidCodec(input: File, output: File) {
+        val extractor = MediaExtractor()
+        var decoder: MediaCodec? = null
+        try {
+            extractor.setDataSource(input.absolutePath)
+            var audioTrack = -1
+            var inputFormat: MediaFormat? = null
+            for (index in 0 until extractor.trackCount) {
+                val candidate = extractor.getTrackFormat(index)
+                if (candidate.getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")) {
+                    audioTrack = index
+                    inputFormat = candidate
+                    break
+                }
+            }
+            require(audioTrack >= 0 && inputFormat != null) { "No decodable audio track was found." }
+            extractor.selectTrack(audioTrack)
+            val formatIn = requireNotNull(inputFormat)
+            val mime = formatIn.getString(MediaFormat.KEY_MIME)
+                ?: error("Audio track has no codec MIME type.")
+            val codec = MediaCodec.createDecoderByType(mime)
+            decoder = codec
+            codec.configure(formatIn, null, null, 0)
+            codec.start()
+
+            val info = MediaCodec.BufferInfo()
+            val decoded = ByteArrayOutputStream()
+            var inputEnded = false
+            var outputEnded = false
+            var outputFormat: MediaFormat? = null
+            var idleLoops = 0
+            while (!outputEnded) {
+                var progressed = false
+                if (!inputEnded) {
+                    val inputIndex = codec.dequeueInputBuffer(10_000L)
+                    if (inputIndex >= 0) {
+                        val buffer = codec.getInputBuffer(inputIndex)
+                            ?: error("Audio decoder input buffer is unavailable.")
+                        buffer.clear()
+                        val size = extractor.readSampleData(buffer, 0)
+                        if (size < 0) {
+                            codec.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputEnded = true
+                        } else {
+                            codec.queueInputBuffer(inputIndex, 0, size, extractor.sampleTime, 0)
+                            extractor.advance()
+                        }
+                        progressed = true
+                    }
+                }
+                when (val outputIndex = codec.dequeueOutputBuffer(info, 10_000L)) {
+                    MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        outputFormat = codec.outputFormat
+                        progressed = true
+                    }
+                    MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
+                    else -> if (outputIndex >= 0) {
+                        val buffer = codec.getOutputBuffer(outputIndex)
+                        if (buffer != null && info.size > 0 &&
+                            (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0
+                        ) {
+                            val chunk = buffer.duplicate()
+                            chunk.position(info.offset)
+                            chunk.limit(info.offset + info.size)
+                            val bytes = ByteArray(chunk.remaining())
+                            chunk.get(bytes)
+                            decoded.write(bytes)
+                        }
+                        outputEnded = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                        codec.releaseOutputBuffer(outputIndex, false)
+                        progressed = true
+                    }
+                }
+                idleLoops = if (progressed) 0 else idleLoops + 1
+                require(idleLoops < 6000) { "Android audio decoding timed out." }
+            }
+
+            val decodedFormat = outputFormat ?: codec.outputFormat
+            val sampleRate = decodedFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            val channels = decodedFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            val encoding = if (decodedFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                decodedFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
+            } else AudioFormat.ENCODING_PCM_16BIT
+            require(sampleRate in 8_000..192_000 && channels in 1..2) {
+                "Decoded narration has an unsupported sample rate or channel count."
+            }
+            val source = decoded.toByteArray()
+            val bytesPerSample = when (encoding) {
+                AudioFormat.ENCODING_PCM_8BIT -> 1
+                AudioFormat.ENCODING_PCM_16BIT -> 2
+                AudioFormat.ENCODING_PCM_FLOAT -> 4
+                21 -> 3 // PCM 24-bit packed
+                22 -> 4 // PCM 32-bit
+                else -> error("Android decoder returned unsupported PCM encoding $encoding.")
+            }
+            val frameBytes = channels * bytesPerSample
+            require(source.isNotEmpty() && source.size % frameBytes == 0) {
+                "Android decoder returned incomplete PCM audio frames."
+            }
+            val pcm = ByteArray((source.size / bytesPerSample) * 2)
+            var sourceOffset = 0
+            var targetOffset = 0
+            while (sourceOffset < source.size) {
+                val sample = when (encoding) {
+                    AudioFormat.ENCODING_PCM_8BIT ->
+                        ((source[sourceOffset].toInt() and 0xff) - 128) / 128.0
+                    AudioFormat.ENCODING_PCM_16BIT -> {
+                        val raw = (source[sourceOffset].toInt() and 0xff) or
+                            ((source[sourceOffset + 1].toInt() and 0xff) shl 8)
+                        raw.toShort().toDouble() / 32768.0
+                    }
+                    AudioFormat.ENCODING_PCM_FLOAT -> ByteBuffer.wrap(source, sourceOffset, 4)
+                        .order(ByteOrder.LITTLE_ENDIAN).float.toDouble()
+                    21 -> {
+                        var raw = (source[sourceOffset].toInt() and 0xff) or
+                            ((source[sourceOffset + 1].toInt() and 0xff) shl 8) or
+                            ((source[sourceOffset + 2].toInt() and 0xff) shl 16)
+                        if ((raw and 0x800000) != 0) raw = raw or -0x1000000
+                        raw / 8388608.0
+                    }
+                    else -> ByteBuffer.wrap(source, sourceOffset, 4)
+                        .order(ByteOrder.LITTLE_ENDIAN).int.toDouble() / 2147483648.0
+                }
+                val safe = if (sample.isFinite()) sample.coerceIn(-1.0, 1.0) else 0.0
+                val value = (safe * if (safe < 0.0) 32768.0 else 32767.0)
+                    .toInt().coerceIn(-32768, 32767)
+                pcm[targetOffset++] = (value and 0xff).toByte()
+                pcm[targetOffset++] = ((value ushr 8) and 0xff).toByte()
+                sourceOffset += bytesPerSample
+            }
+            writePcm16Wav(output, pcm, sampleRate, channels)
+        } finally {
+            runCatching { decoder?.stop() }
+            runCatching { decoder?.release() }
+            runCatching { extractor.release() }
+        }
+    }
+
+    private fun writePcm16Wav(file: File, pcm: ByteArray, sampleRate: Int, channels: Int) {
+        val blockAlign = channels * 2
+        val header = ByteArrayOutputStream(44)
+        fun ascii(value: String) = header.write(value.toByteArray(Charsets.US_ASCII))
+        fun le16(value: Int) { header.write(value and 0xff); header.write((value ushr 8) and 0xff) }
+        fun le32(value: Long) {
+            repeat(4) { shift -> header.write(((value ushr (shift * 8)) and 0xffL).toInt()) }
+        }
+        ascii("RIFF"); le32(36L + pcm.size)
+        ascii("WAVEfmt "); le32(16); le16(1); le16(channels)
+        le32(sampleRate.toLong()); le32(sampleRate.toLong() * blockAlign)
+        le16(blockAlign); le16(16); ascii("data"); le32(pcm.size.toLong())
+        file.writeBytes(header.toByteArray() + pcm)
     }
 
     private fun wavDurationSeconds(file: File): Double? {
