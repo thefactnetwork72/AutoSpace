@@ -416,24 +416,6 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             OutlinedButton(onClick = viewModel::removeCustomLogo, enabled = !state.customLogoPath.isNullOrBlank()) { Text("Remove") }
         }
         HorizontalDivider()
-        HorizontalDivider()
-        Text("Narration Engine", style = MaterialTheme.typography.titleMedium)
-        Text("The selected engine is used exclusively. AutoSpace will show an error if it is unavailable; it will not switch to another voice engine.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        NarrationEngine.entries.forEach { engine ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = state.narrationEngine == engine, onClick = { viewModel.setNarrationEngine(engine) })
-                Text(engine.label)
-            }
-        }
-        if (state.narrationEngine == NarrationEngine.KOKORO) {
-            Text("Kokoro requires the separate SC Kokoro engine app and its Hindi/English voice data to be installed and configured.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onClick = {
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.labsii.voices")))
-                }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Install SC Kokoro engine") }
-        }
-        HorizontalDivider()
         Text("Video ratio", style = MaterialTheme.typography.titleMedium)
         VideoRatio.entries.forEach { ratio ->
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -103,19 +103,13 @@ class NarrationGenerator @Inject constructor() {
                     // Never silently switch engines: only use a voice belonging to the selected provider.
                     val matchingVoices = tts.voices.orEmpty()
                         .filter { it.locale.language.equals(locale.language, ignoreCase = true) }
-                    val selectedVoice = if (engineId == "android_network") {
-                        matchingVoices.filter { it.isNetworkConnectionRequired }.maxByOrNull { it.quality }
-                            ?: run {
-                                finishWithError("No online ${locale.language} voice is available in the selected Android TTS engine. Enable/download its network voice or choose Kokoro.")
-                                return@TextToSpeech
-                            }
-                    } else {
-                        matchingVoices.filterNot { it.isNetworkConnectionRequired }.maxByOrNull { it.quality }
-                            ?: run {
-                                finishWithError("SC Kokoro has no ready ${locale.language} voice. Install SC Kokoro, complete its model download, and enable its voice.")
-                                return@TextToSpeech
-                            }
-                    }
+                    val selectedVoice = matchingVoices
+                        .filter { it.isNetworkConnectionRequired }
+                        .maxByOrNull { it.quality }
+                        ?: run {
+                            finishWithError("No online ${locale.language} voice is available in the Android Text-to-Speech engine. Enable a network voice in Android TTS settings.")
+                            return@TextToSpeech
+                        }
                     val voiceResult = tts.setVoice(selectedVoice)
                     if (voiceResult == TextToSpeech.ERROR) {
                         finishWithError("The selected narration voice could not be activated.")
@@ -152,7 +146,7 @@ class NarrationGenerator @Inject constructor() {
 
                             val adjusted = (speechRate.toDouble() * duration / targetSeconds).toFloat().coerceIn(0.25f, 2.0f)
                             if (abs(adjusted - speechRate) < 0.005f) {
-                                finishWithError("This device voice cannot match the narration to 30 seconds. Try another installed Hindi/English TTS voice.")
+                                finishWithError("This device voice cannot match the narration to 30 seconds. Try another online Hindi TTS voice in Android settings.")
                             } else {
                                 speechRate = adjusted
                                 synthesize()
@@ -170,7 +164,7 @@ class NarrationGenerator @Inject constructor() {
                     })
                     output.parentFile?.mkdirs()
                     synthesize()
-                }, if (engineId == "kokoro") KOKORO_ENGINE_PACKAGE else null)
+                })
 
                 continuation.invokeOnCancellation {
                     engine?.shutdown()

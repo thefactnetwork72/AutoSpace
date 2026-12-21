@@ -15,8 +15,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 enum class NarrationEngine(val id: String, val label: String) {
-    ANDROID_NETWORK("android_network", "Android Network Voice"),
-    KOKORO("kokoro", "Kokoro AI (SC Kokoro)")
+    ANDROID_NETWORK("android_network", "Android Network Voice")
 }
 
 private val Context.settingsStore by preferencesDataStore(name = "my_space_settings")
@@ -41,7 +40,7 @@ class UserSettings @Inject constructor(
     }
     val customLogoPath: Flow<String?> = context.settingsStore.data.map { it[customLogoPathKey] }
     val narrationEngine: Flow<NarrationEngine> = context.settingsStore.data.map {
-        runCatching { NarrationEngine.valueOf(it[narrationEngineKey] ?: NarrationEngine.ANDROID_NETWORK.name) }.getOrDefault(NarrationEngine.ANDROID_NETWORK)
+        NarrationEngine.ANDROID_NETWORK
     }
     val audioLanguage: Flow<AudioLanguage> = context.settingsStore.data.map {
         runCatching { AudioLanguage.valueOf(it[audioLanguageKey] ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
@@ -62,5 +61,7 @@ class UserSettings @Inject constructor(
         context.settingsStore.edit { prefs -> if (value.isNullOrBlank()) prefs.remove(customLogoPathKey) else prefs[customLogoPathKey] = value }
     }
     suspend fun saveAudioLanguage(value: AudioLanguage) { context.settingsStore.edit { it[audioLanguageKey] = value.name } }
-    suspend fun saveNarrationEngine(value: NarrationEngine) { context.settingsStore.edit { it[narrationEngineKey] = value.name } }
+    suspend fun saveNarrationEngine(value: NarrationEngine) {
+        context.settingsStore.edit { it[narrationEngineKey] = NarrationEngine.ANDROID_NETWORK.name }
+    }
 }
