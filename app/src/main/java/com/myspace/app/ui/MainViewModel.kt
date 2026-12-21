@@ -109,6 +109,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun generate() = viewModelScope.launch {
+        if (_state.value.rendering || _state.value.step in listOf(GenerationStep.WRITING, GenerationStep.SCENES, GenerationStep.IMAGES)) return@launch
         if (settings.getApiKey() == null) {
             _state.value = _state.value.copy(error = "Add your Gemini API key in Settings first.")
             return@launch
@@ -137,6 +138,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun renderVideo() {
+        if (_state.value.rendering) return
         val project = _state.value.project ?: return
         val request = OneTimeWorkRequestBuilder<RenderWorker>()
             .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).putString(RenderWorker.KEY_RATIO, _state.value.ratio.label)
