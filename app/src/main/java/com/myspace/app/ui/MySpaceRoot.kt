@@ -25,6 +25,7 @@ import com.myspace.app.domain.Scene
 import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.NarrationEngine
+import com.myspace.app.data.settings.KittenHindiVoice
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -392,6 +393,26 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = defaultType == type, onClick = { defaultType = type; viewModel.saveDefaultType(type) })
                 Text(type.name.lowercase().replaceFirstChar { it.uppercase() })
+            }
+        }
+        HorizontalDivider()
+        Text("Hindi AI Voice", style = MaterialTheme.typography.titleMedium)
+        Text("Choose the Kitten Hindi voice for narration. Your choice is saved on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        var voiceMenuExpanded by remember { mutableStateOf(false) }
+        Box {
+            OutlinedButton(onClick = { voiceMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("${state.kittenHindiVoice.label} (${state.kittenHindiVoice.gender})")
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.Default.ArrowDropDown, contentDescription = "Choose Hindi voice")
+            }
+            DropdownMenu(expanded = voiceMenuExpanded, onDismissRequest = { voiceMenuExpanded = false }) {
+                KittenHindiVoice.entries.forEach { voice ->
+                    DropdownMenuItem(
+                        text = { Text("${voice.label} (${voice.gender})") },
+                        onClick = { viewModel.setKittenHindiVoice(voice); voiceMenuExpanded = false },
+                        trailingIcon = { if (state.kittenHindiVoice == voice) Icon(Icons.Default.Check, contentDescription = "Selected") }
+                    )
+                }
             }
         }
         HorizontalDivider()

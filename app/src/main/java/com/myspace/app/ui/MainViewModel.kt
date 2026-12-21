@@ -14,6 +14,7 @@ import com.myspace.app.data.local.StoryEntity
 import com.myspace.app.data.repository.StoryRepository
 import com.myspace.app.data.settings.UserSettings
 import com.myspace.app.data.settings.NarrationEngine
+import com.myspace.app.data.settings.KittenHindiVoice
 import com.myspace.app.domain.GenerationStep
 import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.Scene
@@ -45,6 +46,7 @@ data class MainUiState(
     val ratio: VideoRatio = VideoRatio.PORTRAIT,
     val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
     val narrationEngine: NarrationEngine = NarrationEngine.ANDROID_NETWORK,
+    val kittenHindiVoice: KittenHindiVoice = KittenHindiVoice.VIKRAM,
     val customLogoPath: String? = null,
     val validatingKey: Boolean = false,
     val rendering: Boolean = false,
@@ -67,6 +69,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { settings.defaultType.collectLatest { _state.value = _state.value.copy(storyType = it) } }
         viewModelScope.launch { settings.videoRatio.collectLatest { _state.value = _state.value.copy(ratio = it) } }
         viewModelScope.launch { settings.narrationEngine.collectLatest { _state.value = _state.value.copy(narrationEngine = it) } }
+        viewModelScope.launch { settings.kittenHindiVoice.collectLatest { _state.value = _state.value.copy(kittenHindiVoice = it) } }
         viewModelScope.launch { settings.customLogoPath.collectLatest { _state.value = _state.value.copy(customLogoPath = it) } }
         viewModelScope.launch { _state.value = _state.value.copy(apiKeyConfigured = settings.getApiKey() != null) }
     }
@@ -76,6 +79,7 @@ class MainViewModel @Inject constructor(
     fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key, apiKeyValidated = false) }
     fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
     fun setNarrationEngine(engine: NarrationEngine) { viewModelScope.launch { settings.saveNarrationEngine(engine) } }
+    fun setKittenHindiVoice(voice: KittenHindiVoice) { viewModelScope.launch { settings.saveKittenHindiVoice(voice) } }
     fun saveCustomLogo(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
         runCatching {
             val app = getApplication<Application>()
