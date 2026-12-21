@@ -164,7 +164,7 @@ class SceneImageSearch {
             val valid = maxOf(bitmap.width, bitmap.height) >= 480 && minOf(bitmap.width, bitmap.height) >= 200
             if (valid) {
                 val written = runCatching {
-                    FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                    FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }.getOrDefault(false)
                 bitmap.recycle()
                 if (written && isUsableImage(output)) return true
