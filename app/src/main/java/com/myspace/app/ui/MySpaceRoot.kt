@@ -253,7 +253,7 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                     Text("Scene visuals were prepared automatically using available image sources.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                 }
                 Text("Scenes", style = MaterialTheme.typography.titleLarge)
-                Text("Automatic cinematic transitions: Fade · Zoom · Slide", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Random cinematic transitions: Fade · Zoom · Horizontal/Vertical Slide · Wipe · Circle Reveal · Diagonal Wipe · Flash", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(project.scenes.size) { index ->
                 val scene = project.scenes[index]
