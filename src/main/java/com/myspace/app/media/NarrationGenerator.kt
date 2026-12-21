@@ -84,7 +84,7 @@ class NarrationGenerator @Inject constructor() {
                 }
                 timeline.write(bytes, 44, dataSize)
                 val byteRate = sampleRate.toLong() * blockAlign
-                sceneDurationsMs += (dataSize.toLong() * 1_000L + byteRate / 2L) / byteRate
+                sceneDurationsMs += dataSize.toLong() * 1_000L / byteRate
             } finally {
                 clip.delete()
             }
@@ -92,6 +92,14 @@ class NarrationGenerator @Inject constructor() {
         require(timeline.size() > 0 && sceneDurationsMs.all { it > 0L }) {
             "Narration audio is empty. Generate the narration again."
         }
+        // Make the final image end on the exact millisecond-rounded audio duration.
+        val totalDurationMs = timeline.size().toLong() * 1_000L /
+            (commonSampleRate.toLong() * commonChannels * 2L)
+        if (sceneDurationsMs.size > 1) {
+            val previousScenesMs = sceneDurationsMs.dropLast(1).sum()
+            sceneDurationsMs[sceneDurationsMs.lastIndex] = totalDurationMs - previousScenesMs
+        }
+        require(sceneDurationsMs.all { it > 0L }) { "A narration scene is too short to render." }
         output.parentFile?.mkdirs()
         writePcm16Wav(output, timeline.toByteArray(), commonSampleRate, commonChannels)
         mixBackgroundMusic(output, musicFile)
