@@ -29,7 +29,7 @@ import kotlin.coroutines.resumeWithException
 @Singleton
 @UnstableApi
 class VideoRenderer @Inject constructor(private val narrationGenerator: NarrationGenerator) {
-    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", audioLanguage: String = "hi-IN", narrationEngine: String = "android_network"): File {
+    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", audioLanguage: String = "hi-IN", narrationEngine: String = "android_network", kittenVoice: String = "vikram"): File {
         require(scenes.isNotEmpty()) { "No scenes to render." }
         require(scenes.sumOf { it.durationSec } == 30) { "The video must be exactly 30 seconds." }
         scenes.forEach { scene ->
@@ -43,7 +43,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         }
         val music = WebAudioMusicGenerator().generate(context)
         val audio = File(context.cacheDir, "my_space_narration_${System.currentTimeMillis()}.wav")
-        narrationGenerator.create(context, scenes.joinToString(". ") { it.narration }, audio, audioLanguage, narrationEngine, music)
+        narrationGenerator.create(context, scenes.joinToString(". ") { it.narration }, audio, audioLanguage, narrationEngine, music, kittenVoice)
         val (width, height) = when (ratio) {
             "1:1" -> 1080 to 1080
             "16:9" -> 1920 to 1080

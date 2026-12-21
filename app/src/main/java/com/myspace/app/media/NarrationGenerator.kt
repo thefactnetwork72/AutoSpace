@@ -23,7 +23,7 @@ import kotlin.math.abs
  */
 @Singleton
 class NarrationGenerator @Inject constructor() {
-    suspend fun create(context: Context, text: String, output: File, languageTag: String, engineId: String, musicFile: File): File =
+    suspend fun create(context: Context, text: String, output: File, languageTag: String, engineId: String, musicFile: File, kittenVoice: String = "vikram"): File =
         withContext(Dispatchers.Main.immediate) {
             suspendCancellableCoroutine { continuation ->
                 var engine: TextToSpeech? = null

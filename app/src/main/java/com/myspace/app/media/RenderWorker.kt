@@ -24,12 +24,13 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         val ratio = inputData.getString(KEY_RATIO) ?: "9:16"
         val audioLanguage = inputData.getString(KEY_AUDIO_LANGUAGE) ?: "hi-IN"
         val narrationEngine = inputData.getString(KEY_NARRATION_ENGINE) ?: "android_network"
+        val kittenVoice = inputData.getString(KEY_KITTEN_VOICE) ?: "vikram"
         return try {
             setForeground(foregroundInfo())
             val movieDirectory = applicationContext.getExternalFilesDir("Movies")
                 ?: File(applicationContext.filesDir, "Movies")
             val output = File(movieDirectory, "MySpace_${System.currentTimeMillis()}.mp4")
-            VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio, audioLanguage, narrationEngine)
+            VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio, audioLanguage, narrationEngine, kittenVoice)
             Result.success(androidx.work.workDataOf(KEY_OUTPUT to output.absolutePath))
         } catch (error: Exception) {
             Result.failure(androidx.work.workDataOf(KEY_ERROR to (error.message ?: "Video rendering failed.")))
@@ -62,6 +63,7 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         const val KEY_RATIO = "video_ratio"
         const val KEY_AUDIO_LANGUAGE = "audio_language"
         const val KEY_NARRATION_ENGINE = "narration_engine"
+        const val KEY_KITTEN_VOICE = "kitten_hindi_voice"
         const val KEY_OUTPUT = "output_path"
         const val KEY_ERROR = "error"
     }
