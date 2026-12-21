@@ -1,7 +1,11 @@
 package com.myspace.app.media
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -22,14 +26,18 @@ import kotlinx.coroutines.withContext
 import android.os.Handler
 import android.os.Looper
 import java.io.File
+import java.io.FileOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.math.max
 
 @Singleton
 @UnstableApi
 class VideoRenderer @Inject constructor(private val narrationGenerator: NarrationGenerator) {
+    private data class VisualClip(val file: File, val durationMs: Long)
+
     suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI): File {
         require(scenes.isNotEmpty()) { "No scenes to render." }
         scenes.forEach { scene ->
@@ -49,9 +57,16 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             "16:9" -> 1920 to 1080
             else -> 1080 to 1920
         }
-        val images = scenes.mapIndexed { index, scene ->
-            val item = MediaItem.Builder().setUri(Uri.fromFile(File(requireNotNull(scene.imagePath))))
-                .setImageDurationMs(timeline.sceneDurationsMs[index]).build()
+        require(timeline.sceneDurationsMs.size == scenes.size && timeline.sceneDurationsMs.all { it > 0L }) {
+            "Narration timeline does not match the scene count. Generate narration again."
+        }
+
+        // Transition frames are inserted into the existing scene timeline, so total video
+        // duration remains exactly equal to the narration duration.
+        val visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height)
+        val images = visualClips.map { clip ->
+            val item = MediaItem.Builder().setUri(Uri.fromFile(clip.file))
+                .setImageDurationMs(clip.durationMs).build()
             val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
             EditedMediaItem.Builder(item).setFrameRate(30)
                 .setEffects(Effects(emptyList(), listOf(presentation))).build()
@@ -65,9 +80,6 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         output.parentFile?.mkdirs()
         if (output.exists() && !output.delete()) {
             throw IllegalStateException("Cannot replace the previous video file. Free storage and try again.")
-        }
-        require(timeline.sceneDurationsMs.size == scenes.size && timeline.sceneDurationsMs.all { it > 0L }) {
-            "Narration timeline does not match the scene count. Generate narration again."
         }
         return withContext(Dispatchers.Main.immediate) {
             suspendCancellableCoroutine { continuation ->
@@ -105,5 +117,99 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 transformer.start(composition, output.absolutePath)
             }
         }
+    }
+
+    private suspend fun createVisualTimeline(
+        context: Context,
+        scenes: List<Scene>,
+        sceneDurationsMs: List<Long>,
+        width: Int,
+        height: Int
+    ): List<VisualClip> = withContext(Dispatchers.IO) {
+        val folder = File(context.cacheDir, "scene_transitions_${System.currentTimeMillis()}").apply { mkdirs() }
+        val clips = mutableListOf<VisualClip>()
+        scenes.forEachIndexed { index, scene ->
+            val source = File(requireNotNull(scene.imagePath))
+            val duration = sceneDurationsMs[index]
+            val transitionDuration = if (index < scenes.lastIndex && duration > 600L) minOf(400L, duration / 4L) else 0L
+            clips += VisualClip(source, duration - transitionDuration)
+
+            if (transitionDuration > 0L) {
+                val next = File(requireNotNull(scenes[index + 1].imagePath))
+                val firstBitmap = decodeCover(source, width, height)
+                val secondBitmap = decodeCover(next, width, height)
+                try {
+                    val frameCount = 10
+                    val frameDuration = transitionDuration / frameCount
+                    val remainder = transitionDuration % frameCount
+                    repeat(frameCount) { frame ->
+                        val progress = (frame + 1f) / (frameCount + 1f)
+                        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                        val canvas = Canvas(bitmap)
+                        when (index % 3) {
+                            0 -> drawFade(canvas, firstBitmap, secondBitmap, progress)
+                            1 -> drawZoom(canvas, firstBitmap, secondBitmap, progress, width, height)
+                            else -> drawSlide(canvas, firstBitmap, secondBitmap, progress, width, height)
+                        }
+                        val frameFile = File(folder, "transition_${index}_${frame}.jpg")
+                        FileOutputStream(frameFile).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                        bitmap.recycle()
+                        clips += VisualClip(frameFile, frameDuration + if (frame == frameCount - 1) remainder else 0L)
+                    }
+                } finally {
+                    firstBitmap.recycle()
+                    secondBitmap.recycle()
+                }
+            }
+        }
+        clips
+    }
+
+    private fun decodeCover(file: File, width: Int, height: Int): Bitmap {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= width && bounds.outHeight / (sample * 2) >= height) sample *= 2
+        val decoded = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: throw IllegalStateException("Could not decode scene image: ${file.name}")
+        val scale = max(width.toFloat() / decoded.width, height.toFloat() / decoded.height)
+        val matrix = Matrix().apply {
+            setScale(scale, scale)
+            postTranslate((width - decoded.width * scale) / 2f, (height - decoded.height * scale) / 2f)
+        }
+        val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        Canvas(result).drawBitmap(decoded, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
+        decoded.recycle()
+        return result
+    }
+
+    private fun drawFade(canvas: Canvas, from: Bitmap, to: Bitmap, progress: Float) {
+        canvas.drawColor(android.graphics.Color.BLACK)
+        canvas.drawBitmap(from, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (255 * (1f - progress)).toInt() })
+        canvas.drawBitmap(to, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (255 * progress).toInt() })
+    }
+
+    private fun drawZoom(canvas: Canvas, from: Bitmap, to: Bitmap, progress: Float, width: Int, height: Int) {
+        val oldScale = 1f + 0.10f * progress
+        val newScale = 1.10f - 0.10f * progress
+        canvas.drawBitmap(from, null, centeredRect(width, height, oldScale), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (255 * (1f - progress)).toInt() })
+        canvas.drawBitmap(to, null, centeredRect(width, height, newScale), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (255 * progress).toInt() })
+    }
+
+    private fun drawSlide(canvas: Canvas, from: Bitmap, to: Bitmap, progress: Float, width: Int, height: Int) {
+        canvas.drawColor(android.graphics.Color.BLACK)
+        canvas.drawBitmap(from, -progress * width, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+        canvas.drawBitmap(to, (1f - progress) * width, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+    }
+
+    private fun centeredRect(width: Int, height: Int, scale: Float): android.graphics.RectF {
+        val scaledWidth = width * scale
+        val scaledHeight = height * scale
+        return android.graphics.RectF(
+            (width - scaledWidth) / 2f,
+            (height - scaledHeight) / 2f,
+            (width + scaledWidth) / 2f,
+            (height + scaledHeight) / 2f
+        )
     }
 }
