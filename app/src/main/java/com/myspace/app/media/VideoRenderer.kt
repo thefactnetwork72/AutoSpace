@@ -15,6 +15,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import com.myspace.app.domain.Scene
+import com.myspace.app.domain.AudioLanguage
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,7 +30,7 @@ import kotlin.coroutines.resumeWithException
 @Singleton
 @UnstableApi
 class VideoRenderer @Inject constructor(private val narrationGenerator: NarrationGenerator) {
-    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16"): File {
+    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI): File {
         require(scenes.isNotEmpty()) { "No scenes to render." }
         scenes.forEach { scene ->
             val imagePath = scene.imagePath
@@ -42,7 +43,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         }
         val music = WebAudioMusicGenerator().generate(context)
         val audio = File(context.cacheDir, "my_space_narration_${System.currentTimeMillis()}.wav")
-        val timeline = narrationGenerator.createSceneTimeline(context, scenes, audio, music)
+        val timeline = narrationGenerator.createSceneTimeline(context, scenes, audio, music, language)
         val (width, height) = when (ratio) {
             "1:1" -> 1080 to 1080
             "16:9" -> 1920 to 1080
