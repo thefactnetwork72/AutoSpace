@@ -1,225 +1,90 @@
 package com.myspace.app.media
 
 import android.content.Context
-import android.os.Bundle
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
-import kotlinx.coroutines.suspendCancellableCoroutine
+import com.myspace.app.data.settings.SecureKeyStore
+import com.myspace.app.data.settings.UserSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.RandomAccessFile
-import java.util.Locale
-import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlin.math.abs
 
-/**
- * Synthesizes the complete narration and adaptively adjusts TTS speech rate so
- * spoken audio fills the 30-second video instead of ending early.
- */
+/** Hindi Neural narration via Azure AI Speech F0. */
 @Singleton
 class NarrationGenerator @Inject constructor() {
-    suspend fun create(context: Context, text: String, output: File, languageTag: String, engineId: String, musicFile: File, kittenVoice: String = "vikram"): File =
-        if (engineId == "kitten_hindi") {
-            withContext(Dispatchers.IO) {
-                val temporary = File(context.cacheDir, "kitten_hindi_${UUID.randomUUID()}.wav")
-                try {
-                    val assets = KittenHindiModelStore().ensureDownloaded(context)
-                    EspeakHindiBridge(context).use { phonemizer ->
-                        phonemizer.initialize()
-                        val phonemes = phonemizer.phonemize(text)
-                        // Probe once, then let Kitten adjust its own speaking rate.
-                        // Resampling a short voice track to 30 seconds would lower pitch
-                        // and make the narration sound unnaturally slow.
-                        KittenHindiOnnx(assets, kittenVoice, speed = 1.0f).use { probe ->
-                            probe.synthesizePhonemes(phonemes, temporary)
-                        }
-                        val probeDuration = wavDurationSeconds(temporary)
-                            ?: error("Could not measure the generated Hindi narration.")
-                        require(probeDuration in 15.0..59.5) {
-                            "This narration cannot naturally fit 30 seconds at Kitten's supported speed. Adjust the story length and try again."
-                        }
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
 
-                        var speed = (probeDuration / 29.75).toFloat().coerceIn(0.5f, 2.0f)
-                        var matched = false
-                        for (attempt in 0 until 3) {
-                            KittenHindiOnnx(assets, kittenVoice, speed = speed).use { model ->
-                                model.synthesizePhonemes(phonemes, temporary)
-                            }
-                            val actualDuration = wavDurationSeconds(temporary)
-                                ?: error("Could not measure the adjusted Hindi narration.")
-                            if (actualDuration in 29.5..30.0) {
-                                matched = true
-                                break
-                            }
-                            speed = (speed * actualDuration / 29.75).toFloat().coerceIn(0.5f, 2.0f)
-                        }
-                        val finalDuration = wavDurationSeconds(temporary)
-                        require(matched || finalDuration != null && finalDuration in 29.5..30.0) {
-                            "Kitten Hindi could not match the narration to 30 seconds without distorting speech. Adjust the story length and try again."
-                        }
+    suspend fun create(context: Context, text: String, output: File, musicFile: File): File =
+        withContext(Dispatchers.IO) {
+            require(text.isNotBlank()) { "Hindi narration is empty." }
+            val settings = UserSettings(context, SecureKeyStore())
+            val key = settings.getAzureSpeechKey()
+                ?: error("Add your Azure AI Speech key in Settings before rendering.")
+            val region = settings.azureSpeechRegionValue.first()
+            require(region.matches(Regex("[a-z0-9-]{3,32}"))) { "Azure Speech region is invalid." }
+            output.parentFile?.mkdirs()
+            var duration = 0.0
+            var rate = 0
+            for (attempt in 0..2) {
+                synthesizeAzure(text, key, region, rate, output)
+                normalizeWavToPcm16(output)
+                duration = wavDurationSeconds(output)
+                    ?: error("Azure Speech returned an unreadable WAV file.")
+                if (duration in 29.0..30.0) break
+                if (attempt < 2) {
+                    require(duration in 12.0..58.0) {
+                        "Narration is too short or long for a 30-second video. Adjust the story length."
                     }
-                    output.parentFile?.mkdirs()
-                    temporary.copyTo(output, overwrite = true)
-                    fitWavTo30Seconds(output, musicFile)
-                    output
-                } finally {
-                    temporary.delete()
+                    val correction = ((duration / 29.75 - 1.0) * 100.0).toInt()
+                    rate = (rate + correction).coerceIn(-50, 50)
                 }
             }
-        } else withContext(Dispatchers.Main.immediate) {
-            suspendCancellableCoroutine { continuation ->
-                var engine: TextToSpeech? = null
-                var speechRate = 0.85f
-                var attempt = 0
-                var activeId = ""
-                var activeFile: File? = null
-                val targetSeconds = 29.75
-                val maxAttempts = 16
-
-                fun finishWithError(message: String) {
-                    engine?.shutdown()
-                    activeFile?.delete()
-                    if (continuation.isActive) {
-                        continuation.resumeWithException(IllegalStateException(message))
-                    }
-                }
-
-                fun finishWithFile(source: File, tts: TextToSpeech) {
-                    try {
-                        val sourceDuration = wavDurationSeconds(source)
-                        require(sourceDuration != null && sourceDuration in 29.5..30.0) {
-                            "Could not fit the complete narration to 30 seconds. Please retry or shorten the story slightly."
-                        }
-                        source.copyTo(output, overwrite = true)
-                        fitWavTo30Seconds(output, musicFile)
-                        source.delete()
-                        tts.shutdown()
-                        if (continuation.isActive) continuation.resume(output)
-                    } catch (error: Exception) {
-                        finishWithError(error.message ?: "Could not finalize narration audio.")
-                    }
-                }
-
-                lateinit var synthesize: () -> Unit
-                synthesize = {
-                    if (!continuation.isActive) {
-                        engine?.shutdown()
-                    } else {
-                        attempt++
-                        activeId = UUID.randomUUID().toString()
-                        val temp = File(context.cacheDir, "my_space_voice_$activeId.wav")
-                        activeFile = temp
-                        temp.delete()
-                        val tts = engine
-                        if (tts == null) {
-                            finishWithError("Text-to-speech engine is unavailable.")
-                        } else {
-                            tts.setSpeechRate(speechRate)
-                            val result = tts.synthesizeToFile(text, Bundle(), temp, activeId)
-                            if (result == TextToSpeech.ERROR) {
-                                finishWithError("Could not synthesize narration audio.")
-                            }
-                        }
-                    }
-                }
-
-                engine = TextToSpeech(context, { status ->
-                    if (!continuation.isActive) {
-                        engine?.shutdown()
-                        return@TextToSpeech
-                    }
-                    if (status != TextToSpeech.SUCCESS) {
-                        finishWithError("Text-to-speech initialization failed.")
-                        return@TextToSpeech
-                    }
-                    val tts = engine ?: return@TextToSpeech
-                    val locale = Locale.forLanguageTag(languageTag)
-                    val languageStatus = tts.setLanguage(locale)
-                    if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
-                        languageStatus == TextToSpeech.LANG_NOT_SUPPORTED
-                    ) {
-                        finishWithError("The selected $languageTag voice is not installed. Install its voice data in Android Text-to-Speech settings.")
-                        return@TextToSpeech
-                    }
-
-                    // Never silently switch engines: only use a voice belonging to the selected provider.
-                    val matchingVoices = tts.voices.orEmpty()
-                        .filter { it.locale.language.equals(locale.language, ignoreCase = true) }
-                    val selectedVoice = matchingVoices
-                        .filter { it.isNetworkConnectionRequired }
-                        .maxByOrNull { it.quality }
-                        ?: run {
-                            finishWithError("No online ${locale.language} voice is available in the Android Text-to-Speech engine. Enable a network voice in Android TTS settings.")
-                            return@TextToSpeech
-                        }
-                    val voiceResult = tts.setVoice(selectedVoice)
-                    if (voiceResult == TextToSpeech.ERROR) {
-                        finishWithError("The selected narration voice could not be activated.")
-                        return@TextToSpeech
-                    }
-
-                    tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                        override fun onStart(id: String?) = Unit
-
-                        override fun onDone(id: String?) {
-                            if (id != activeId || !continuation.isActive) return
-                            val temp = activeFile ?: return
-                            try {
-                                normalizeWavToPcm16(temp)
-                            } catch (error: Exception) {
-                                finishWithError(error.message ?: "Could not convert narration to PCM audio.")
-                                return
-                            }
-                            val duration = wavDurationSeconds(temp)
-                            if (duration == null || duration <= 0.0) {
-                                finishWithError("Could not measure the generated voice-over duration.")
-                                return
-                            }
-
-                            if (duration in 29.5..30.0) {
-                                finishWithFile(temp, tts)
-                                return
-                            }
-
-                            if (attempt >= maxAttempts) {
-                                finishWithError("The complete narration could not be adjusted to the 30-second timeline. Please retry or shorten the story slightly.")
-                                return
-                            }
-
-                            val adjusted = (speechRate.toDouble() * duration / targetSeconds).toFloat().coerceIn(0.25f, 2.0f)
-                            if (abs(adjusted - speechRate) < 0.005f) {
-                                finishWithError("This device voice cannot match the narration to 30 seconds. Try another online Hindi TTS voice in Android settings.")
-                            } else {
-                                speechRate = adjusted
-                                synthesize()
-                            }
-                        }
-
-                        @Deprecated("Deprecated in Android")
-                        override fun onError(id: String?) {
-                            if (id == activeId) finishWithError("Narration generation failed.")
-                        }
-
-                        override fun onError(id: String?, errorCode: Int) {
-                            if (id == activeId) finishWithError("Narration generation failed ($errorCode).")
-                        }
-                    })
-                    output.parentFile?.mkdirs()
-                    synthesize()
-                })
-
-                continuation.invokeOnCancellation {
-                    engine?.shutdown()
-                    activeFile?.delete()
-                }
+            require(duration in 29.0..30.0) {
+                "Azure Hindi narration could not fit the 30-second timeline. Adjust the narration length and try again."
             }
+            fitWavTo30Seconds(output, musicFile)
+            output
         }
 
+    private fun synthesizeAzure(text: String, key: String, region: String, rate: Int, output: File) {
+        val safeText = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        val rateText = when { rate > 0 -> "+${rate}%"; rate < 0 -> "${rate}%"; else -> "0%" }
+        val ssml = """<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="hi-IN"><voice name="hi-IN-SwaraNeural"><prosody rate="$rateText">$safeText</prosody></voice></speak>"""
+        val request = Request.Builder()
+            .url("https://${region}.tts.speech.microsoft.com/cognitiveservices/v1")
+            .header("Ocp-Apim-Subscription-Key", key)
+            .header("X-Microsoft-OutputFormat", "riff-24khz-16bit-mono-pcm")
+            .header("User-Agent", "AutoSpace-Android")
+            .post(ssml.toRequestBody("application/ssml+xml; charset=utf-8".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                val detail = response.body?.string()?.take(400).orEmpty()
+                val message = when (response.code) {
+                    401, 403 -> "Azure Speech rejected the key or region. Check the Speech resource credentials in Settings."
+                    429 -> "Azure Speech free-tier quota or request rate limit reached. Try again later."
+                    else -> "Azure Speech request failed (${response.code}). $detail"
+                }
+                error(message)
+            }
+            val bytes = response.body?.bytes() ?: error("Azure Speech returned an empty audio response.")
+            require(bytes.size > 44 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF") {
+                "Azure Speech did not return PCM WAV audio."
+            }
+            output.writeBytes(bytes)
+        }
+    }
     /**
      * Reads the actual RIFF chunks (TTS engines may add metadata before "data")
      * and converts PCM/IEEE-float WAV variants to a canonical signed PCM-16 WAV.
