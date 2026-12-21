@@ -44,7 +44,7 @@ class SceneImageSearch {
             val results = json.optJSONArray("results") ?: return@fetchJson false
             val urls = (0 until results.length()).mapNotNull { i ->
                 val item = results.optJSONObject(i) ?: return@mapNotNull null
-                item.optString("url").takeIf(String::isNotBlank) ?: item.optString("thumbnail").takeIf(String::isNotBlank)
+                listOf(item.optString("thumbnail"), item.optString("url")).filter(String::isNotBlank)
             }
             downloadFirstValid(urls, output)
         }
@@ -150,7 +150,7 @@ class SceneImageSearch {
             "lighting", "camera", "angle", "composition", "foreground", "background", "realistic",
             "professional", "shot", "wide", "close", "view", "scene", "visual", "beautiful", "with",
             "from", "that", "this", "their", "there", "they", "into", "over", "under", "person",
-            "people", "man", "woman", "boy", "girl", "portrait", "vertical", "resolution", "style"
+            "people", "portrait", "vertical", "resolution", "style", "the", "and", "for", "are",\n            "was", "were", "been", "being", "have", "has", "had", "its", "his", "her", "their",\n            "very", "more", "most", "some", "many", "each", "every", "against", "during", "while"
         )
     }
 }
