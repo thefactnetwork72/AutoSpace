@@ -394,41 +394,8 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             }
         }
         HorizontalDivider()
-        Text("Azure AI Speech — Hindi Neural", style = MaterialTheme.typography.titleMedium)
-        Text("Azure F0 free tier: up to 500,000 characters per month, subject to Microsoft's quota and regional availability.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        var showAzureKey by remember { mutableStateOf(false) }
-        OutlinedTextField(
-            value = state.azureSpeechKeyDraft,
-            onValueChange = viewModel::setAzureSpeechKey,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("Azure Speech subscription key") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            visualTransformation = if (showAzureKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
-            trailingIcon = {
-                IconButton(onClick = { showAzureKey = !showAzureKey }) {
-                    Icon(if (showAzureKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Show or hide Azure key")
-                }
-            }
-        )
-        OutlinedTextField(
-            value = state.azureSpeechRegion,
-            onValueChange = viewModel::setAzureSpeechRegion,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("Azure Speech resource region") },
-            placeholder = { Text("centralindia") }
-        )
-        Text(
-            if (state.azureSpeechKeyConfigured) "Azure Speech key is saved encrypted on this device." else "Add your Azure Speech key and resource region. No offline or fallback voice will be used.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Button(
-            onClick = viewModel::saveAzureSpeechSettings,
-            enabled = state.azureSpeechKeyDraft.isNotBlank() && state.azureSpeechRegion.isNotBlank(),
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Save Azure Speech settings") }
+        Text("Narration Voice", style = MaterialTheme.typography.titleMedium)
+        Text("AutoSpace uses your phone’s default Text-to-Speech engine with its installed Hindi (India) voice. No Azure account, API key, or extra voice model is required. If Hindi voice is unavailable, download Hindi voice data from Android Text-to-Speech settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         HorizontalDivider()
         Text("Custom Logo", style = MaterialTheme.typography.titleMedium)
         Text("Choose a PNG or JPG logo. It will appear on the left side of every scene in your rendered video.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

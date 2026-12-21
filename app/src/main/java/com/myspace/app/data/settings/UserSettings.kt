@@ -24,8 +24,6 @@ class UserSettings @Inject constructor(
     private val storyType = stringPreferencesKey("default_story_type")
     private val ratio = stringPreferencesKey("video_ratio")
     private val customLogoPathKey = stringPreferencesKey("custom_logo_path")
-    private val azureSpeechKey = stringPreferencesKey("encrypted_azure_speech_key")
-    private val azureSpeechRegion = stringPreferencesKey("azure_speech_region")
 
     val defaultType: Flow<StoryType> = context.settingsStore.data.map {
         runCatching { StoryType.valueOf(it[storyType] ?: StoryType.MOTIVATIONAL.name) }.getOrDefault(StoryType.MOTIVATIONAL)
@@ -49,19 +47,5 @@ class UserSettings @Inject constructor(
     suspend fun saveCustomLogoPath(value: String?) {
         context.settingsStore.edit { prefs -> if (value.isNullOrBlank()) prefs.remove(customLogoPathKey) else prefs[customLogoPathKey] = value }
     }
-    val azureSpeechRegionValue: Flow<String> = context.settingsStore.data.map { it[azureSpeechRegion] ?: "centralindia" }
-    val azureSpeechKeyConfigured: Flow<Boolean> = context.settingsStore.data.map { !it[azureSpeechKey].isNullOrBlank() }
 
-    suspend fun saveAzureSpeechCredentials(key: String, region: String) {
-        require(region.matches(Regex("[a-z0-9-]{3,32}"))) { "Enter a valid Azure Speech region, for example centralindia." }
-        context.settingsStore.edit { prefs ->
-            if (key.isNotBlank()) prefs[azureSpeechKey] = secureKeyStore.encrypt(key.trim())
-            prefs[azureSpeechRegion] = region.trim().lowercase()
-        }
-    }
-
-    suspend fun getAzureSpeechKey(): String? {
-        val encrypted = context.settingsStore.data.first()[azureSpeechKey] ?: return null
-        return runCatching { secureKeyStore.decrypt(encrypted) }.getOrNull()
-    }
 }

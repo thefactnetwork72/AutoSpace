@@ -43,9 +43,6 @@ data class MainUiState(
     val apiKeyDraft: String = "",
     val ratio: VideoRatio = VideoRatio.PORTRAIT,
     val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
-    val azureSpeechKeyDraft: String = "",
-    val azureSpeechRegion: String = "centralindia",
-    val azureSpeechKeyConfigured: Boolean = false,
     val customLogoPath: String? = null,
     val validatingKey: Boolean = false,
     val rendering: Boolean = false,
@@ -67,8 +64,6 @@ class MainViewModel @Inject constructor(
         }
         viewModelScope.launch { settings.defaultType.collectLatest { _state.value = _state.value.copy(storyType = it) } }
         viewModelScope.launch { settings.videoRatio.collectLatest { _state.value = _state.value.copy(ratio = it) } }
-        viewModelScope.launch { settings.azureSpeechRegionValue.collectLatest { _state.value = _state.value.copy(azureSpeechRegion = it) } }
-        viewModelScope.launch { settings.azureSpeechKeyConfigured.collectLatest { _state.value = _state.value.copy(azureSpeechKeyConfigured = it) } }
         viewModelScope.launch { settings.customLogoPath.collectLatest { _state.value = _state.value.copy(customLogoPath = it) } }
         viewModelScope.launch { _state.value = _state.value.copy(apiKeyConfigured = settings.getApiKey() != null) }
     }
@@ -77,13 +72,6 @@ class MainViewModel @Inject constructor(
     fun setTopic(topic: String) { _state.value = _state.value.copy(topic = topic) }
     fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key, apiKeyValidated = false) }
     fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
-    fun setAzureSpeechKey(key: String) { _state.value = _state.value.copy(azureSpeechKeyDraft = key) }
-    fun setAzureSpeechRegion(region: String) { _state.value = _state.value.copy(azureSpeechRegion = region) }
-    fun saveAzureSpeechSettings() = viewModelScope.launch {
-        runCatching { settings.saveAzureSpeechCredentials(_state.value.azureSpeechKeyDraft, _state.value.azureSpeechRegion) }
-            .onSuccess { _state.value = _state.value.copy(azureSpeechKeyDraft = "", azureSpeechKeyConfigured = true, error = null) }
-            .onFailure { _state.value = _state.value.copy(error = it.message ?: "Could not save Azure Speech settings.") }
-    }
     fun saveCustomLogo(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
         runCatching {
             val app = getApplication<Application>()

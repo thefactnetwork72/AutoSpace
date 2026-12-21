@@ -1,90 +1,107 @@
 package com.myspace.app.media
 
 import android.content.Context
-import com.myspace.app.data.settings.SecureKeyStore
-import com.myspace.app.data.settings.UserSettings
+import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.RandomAccessFile
-import java.util.concurrent.TimeUnit
+import java.util.Locale
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
-/** Hindi Neural narration via Azure AI Speech F0. */
+/** Uses the Android device's installed/default text-to-speech engine. */
 @Singleton
 class NarrationGenerator @Inject constructor() {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
-        .build()
-
     suspend fun create(context: Context, text: String, output: File, musicFile: File): File =
         withContext(Dispatchers.IO) {
             require(text.isNotBlank()) { "Hindi narration is empty." }
-            val settings = UserSettings(context, SecureKeyStore())
-            val key = settings.getAzureSpeechKey()
-                ?: error("Add your Azure AI Speech key in Settings before rendering.")
-            val region = settings.azureSpeechRegionValue.first()
-            require(region.matches(Regex("[a-z0-9-]{3,32}"))) { "Azure Speech region is invalid." }
             output.parentFile?.mkdirs()
+            var rate = 1.0f
             var duration = 0.0
-            var rate = 0
             for (attempt in 0..2) {
-                synthesizeAzure(text, key, region, rate, output)
+                synthesizeWithSystemTts(context, text, output, rate)
                 normalizeWavToPcm16(output)
                 duration = wavDurationSeconds(output)
-                    ?: error("Azure Speech returned an unreadable WAV file.")
+                    ?: error("The Android speech engine returned an unreadable WAV file.")
                 if (duration in 29.0..30.0) break
                 if (attempt < 2) {
                     require(duration in 12.0..58.0) {
-                        "Narration is too short or long for a 30-second video. Adjust the story length."
+                        "The device voice produced audio too short or long for a 30-second video."
                     }
-                    val correction = ((duration / 29.75 - 1.0) * 100.0).toInt()
-                    rate = (rate + correction).coerceIn(-50, 50)
+                    rate = (rate * duration / 29.75).coerceIn(0.75f, 1.5f)
                 }
             }
             require(duration in 29.0..30.0) {
-                "Azure Hindi narration could not fit the 30-second timeline. Adjust the narration length and try again."
+                "The device's Hindi voice could not fit the narration into 30 seconds. Adjust the story length and try again."
             }
             fitWavTo30Seconds(output, musicFile)
             output
         }
 
-    private fun synthesizeAzure(text: String, key: String, region: String, rate: Int, output: File) {
-        val safeText = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        val rateText = when { rate > 0 -> "+${rate}%"; rate < 0 -> "${rate}%"; else -> "0%" }
-        val ssml = """<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="hi-IN"><voice name="hi-IN-SwaraNeural"><prosody rate="$rateText">$safeText</prosody></voice></speak>"""
-        val request = Request.Builder()
-            .url("https://${region}.tts.speech.microsoft.com/cognitiveservices/v1")
-            .header("Ocp-Apim-Subscription-Key", key)
-            .header("X-Microsoft-OutputFormat", "riff-24khz-16bit-mono-pcm")
-            .header("User-Agent", "AutoSpace-Android")
-            .post(ssml.toRequestBody("application/ssml+xml; charset=utf-8".toMediaType()))
-            .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                val detail = response.body?.string()?.take(400).orEmpty()
-                val message = when (response.code) {
-                    401, 403 -> "Azure Speech rejected the key or region. Check the Speech resource credentials in Settings."
-                    429 -> "Azure Speech free-tier quota or request rate limit reached. Try again later."
-                    else -> "Azure Speech request failed (${response.code}). $detail"
+    private suspend fun synthesizeWithSystemTts(context: Context, text: String, output: File, rate: Float) {
+        var instance: TextToSpeech? = null
+        val engine = suspendCancellableCoroutine<TextToSpeech> { continuation ->
+            instance = TextToSpeech(context.applicationContext) { status ->
+                val tts = instance
+                if (status == TextToSpeech.SUCCESS && tts != null) continuation.resume(tts)
+                else {
+                    tts?.shutdown()
+                    continuation.resumeWithException(IllegalStateException(
+                        "Android Text-to-Speech is unavailable. Enable a speech engine and install Hindi voice data in phone settings."
+                    ))
                 }
-                error(message)
             }
-            val bytes = response.body?.bytes() ?: error("Azure Speech returned an empty audio response.")
-            require(bytes.size > 44 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF") {
-                "Azure Speech did not return PCM WAV audio."
+            continuation.invokeOnCancellation { instance?.shutdown() }
+        }
+        try {
+            require(engine.isLanguageAvailable(Locale("hi", "IN")) >= TextToSpeech.LANG_AVAILABLE) {
+                "Hindi voice data is not installed. Download Hindi (India) voice data in your phone's Text-to-Speech settings."
             }
-            output.writeBytes(bytes)
+            require(engine.setLanguage(Locale("hi", "IN")) >= TextToSpeech.LANG_AVAILABLE) {
+                "The default speech engine does not support Hindi (India). Install a Hindi voice in Android settings."
+            }
+            engine.setSpeechRate(rate)
+            val utteranceId = UUID.randomUUID().toString()
+            suspendCancellableCoroutine<Unit> { continuation ->
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) = Unit
+                    override fun onDone(id: String?) {
+                        if (id == utteranceId && continuation.isActive) continuation.resume(Unit)
+                    }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(id: String?) {
+                        if (id == utteranceId && continuation.isActive) {
+                            continuation.resumeWithException(IllegalStateException("Android Text-to-Speech could not generate narration."))
+                        }
+                    }
+                    override fun onError(id: String?, errorCode: Int) {
+                        if (id == utteranceId && continuation.isActive) {
+                            continuation.resumeWithException(IllegalStateException("Android Text-to-Speech failed (error $errorCode)."))
+                        }
+                    }
+                })
+                val result = engine.synthesizeToFile(text, Bundle(), output, utteranceId)
+                if (result != TextToSpeech.SUCCESS && continuation.isActive) {
+                    continuation.resumeWithException(IllegalStateException("Android Text-to-Speech rejected the narration request."))
+                }
+                continuation.invokeOnCancellation { engine.stop() }
+            }
+            require(output.exists() && output.length() > 44L) {
+                "Android Text-to-Speech did not create an audio file."
+            }
+        } finally {
+            engine.stop()
+            engine.shutdown()
         }
     }
+
     /**
      * Reads the actual RIFF chunks (TTS engines may add metadata before "data")
      * and converts PCM/IEEE-float WAV variants to a canonical signed PCM-16 WAV.
