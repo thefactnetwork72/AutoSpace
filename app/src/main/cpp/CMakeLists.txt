@@ -14,5 +14,6 @@ find_library(android-log log REQUIRED)
 add_library(kitten_espeak SHARED espeak_jni.cpp)
 target_include_directories(kitten_espeak PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/espeak-ng/src/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/espeak-ng/src/ucd-tools/src/include
 )
 target_link_libraries(kitten_espeak PRIVATE espeak-ng ${android-log})

@@ -1,33 +1,51 @@
-# AutoSpace
+# My Space
 
-Native Android app that creates 30-second vertical story videos from a topic.
+A native Android app that turns a short idea into a narrated 30-second story video.
 
-## Current features
+## Features
 
-- Motivational, emotional and educational story generation with Gemini.
-- Automatic scene-based image search through free online image providers.
-- Hindi narration using Kitten TTS 2 Nano Hindi with Priya, Ananya, Arjun and Vikram voice choices.
-- First-use download and local caching of the Hindi ONNX model and voice assets.
-- eSpeak-NG native Hindi phonemization (GPL-3.0-or-later).
-- Web Audio-generated background music; narration and music are mixed for the 30-second export.
-- 5–6 scene storyboard with a total duration of exactly 30 seconds.
-- 9:16, 1:1 and 16:9 video output using Media3 Transformer.
-- Optional custom logo; narration text is not burned into scene images.
-- Saved stories, WorkManager rendering and gallery export.
-- Gemini API key stored locally using Android Keystore-backed encryption.
+- Motivational, Emotional, and Educational story types.
+- Gemini text generation and strict storyboard JSON generation.
+- Gemini scene image generation with 9:16, 1:1, and 16:9 aspect ratios.
+- Android TextToSpeech narration.
+- Media3 Transformer MP4 export (H.264 video + AAC audio, 30 fps).
+- Ken Burns-style gradual zoom on still-image scenes.
+- Room database for saved stories and videos.
+- DataStore preferences; Gemini API key encrypted with Android Keystore AES-GCM.
+- Generate, Result, and Saved tabs; settings, about, sharing, and exit confirmation.
+- WorkManager foreground rendering and automatic MediaStore gallery export.
 
 ## Build
 
-Requirements: Android Studio, Android SDK 36, JDK 17, Android NDK 27.0.12077973 and CMake 3.22.1.
+Requirements: Android Studio with Android SDK 36 and JDK 17.
+
+1. Clone this repository and open the project root in Android Studio.
+2. Allow Gradle sync to download Gradle 8.13 and Android dependencies.
+3. Run the app on an Android 8.0+ device or emulator.
+
+Command-line debug build:
 
 ```bash
 ./gradlew :app:assembleDebug
 ```
 
-## First launch and model download
+The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
-The Hindi Kitten TTS model and voice pack are downloaded on first use and cached in private app storage. Internet access is required for Gemini, image search and the initial model download. Subsequent Kitten synthesis uses the locally cached model.
+## Gemini API key
 
-## Licensing
+1. Create a key in [Google AI Studio](https://aistudio.google.com/app/apikey).
+2. Open My Space → three-dot menu → Settings.
+3. Paste the key, tap **Validate key**, then **Save key**.
+4. Return to Generate and create a story.
 
-The eSpeak-NG integration is GPL-3.0-or-later. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the included license text under `app/src/main/assets/third_party/`. The Kitten Hindi model and voice assets have their own Apache-2.0 terms.
+The key is stored locally using Android Keystore-backed AES-GCM encryption and is not committed to this repository. Client-side keys can still be extracted from a compromised or reverse-engineered app/device; use a backend proxy and per-user quotas for a public commercial release.
+
+## Video behavior
+
+The storyboard validator requires 5–6 scenes whose durations sum to exactly 30 seconds. The renderer uses each scene image as a timed clip, applies a slow zoom, adds Android TTS narration, and exports an MP4. The generated video is copied into the device's Movies/My Space gallery folder.
+
+## Notes
+
+- Image generation is a separate Gemini API request for each scene; API availability, billing, and quota depend on the Google AI account and selected model.
+- Text-to-speech voice and language depend on the Android device's installed TTS engine and language packs.
+- The app requires internet access for Gemini generation.
