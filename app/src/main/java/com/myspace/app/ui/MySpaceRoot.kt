@@ -24,8 +24,6 @@ import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.Scene
 import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
-import com.myspace.app.data.settings.NarrationEngine
-import com.myspace.app.data.settings.KittenHindiVoice
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -396,25 +394,41 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             }
         }
         HorizontalDivider()
-        Text("Hindi AI Voice", style = MaterialTheme.typography.titleMedium)
-        Text("Choose the Kitten Hindi voice for narration. Your choice is saved on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        var voiceMenuExpanded by remember { mutableStateOf(false) }
-        Box {
-            OutlinedButton(onClick = { voiceMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("${state.kittenHindiVoice.label} (${state.kittenHindiVoice.gender})")
-                Spacer(Modifier.weight(1f))
-                Icon(Icons.Default.ArrowDropDown, contentDescription = "Choose Hindi voice")
-            }
-            DropdownMenu(expanded = voiceMenuExpanded, onDismissRequest = { voiceMenuExpanded = false }) {
-                KittenHindiVoice.entries.forEach { voice ->
-                    DropdownMenuItem(
-                        text = { Text("${voice.label} (${voice.gender})") },
-                        onClick = { viewModel.setKittenHindiVoice(voice); voiceMenuExpanded = false },
-                        trailingIcon = { if (state.kittenHindiVoice == voice) Icon(Icons.Default.Check, contentDescription = "Selected") }
-                    )
+        Text("Azure AI Speech — Hindi Neural", style = MaterialTheme.typography.titleMedium)
+        Text("Azure F0 free tier: up to 500,000 characters per month, subject to Microsoft's quota and regional availability.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        var showAzureKey by remember { mutableStateOf(false) }
+        OutlinedTextField(
+            value = state.azureSpeechKeyDraft,
+            onValueChange = viewModel::setAzureSpeechKey,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Azure Speech subscription key") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            visualTransformation = if (showAzureKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showAzureKey = !showAzureKey }) {
+                    Icon(if (showAzureKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Show or hide Azure key")
                 }
             }
-        }
+        )
+        OutlinedTextField(
+            value = state.azureSpeechRegion,
+            onValueChange = viewModel::setAzureSpeechRegion,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Azure Speech resource region") },
+            placeholder = { Text("centralindia") }
+        )
+        Text(
+            if (state.azureSpeechKeyConfigured) "Azure Speech key is saved encrypted on this device." else "Add your Azure Speech key and resource region. No offline or fallback voice will be used.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Button(
+            onClick = viewModel::saveAzureSpeechSettings,
+            enabled = state.azureSpeechKeyDraft.isNotBlank() && state.azureSpeechRegion.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Save Azure Speech settings") }
         HorizontalDivider()
         Text("Custom Logo", style = MaterialTheme.typography.titleMedium)
         Text("Choose a PNG or JPG logo. It will appear on the left side of every scene in your rendered video.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
