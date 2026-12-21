@@ -23,14 +23,7 @@ android {
 
     ndkVersion = "27.0.12077973"
 
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
-    }
-
-    buildTypes {
+buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -86,9 +79,6 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
-
-    // CPU ONNX inference for the downloadable Kitten TTS 2 Nano Hindi model.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.0")
 
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)

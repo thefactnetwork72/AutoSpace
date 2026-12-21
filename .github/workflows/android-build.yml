@@ -22,23 +22,6 @@ jobs:
           accept-android-sdk-licenses: true
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
-      - name: Fetch eSpeak-NG GPL source
-        uses: actions/checkout@v4
-        with:
-          repository: espeak-ng/espeak-ng
-          ref: 1.52.0
-          path: app/src/main/cpp/espeak-ng
-      - name: Build complete eSpeak language data (including Hindi)
-        run: |
-          cmake -S app/src/main/cpp/espeak-ng -B /tmp/espeak-data \
-            -DUSE_ASYNC=OFF -DUSE_MBROLA=OFF -DUSE_LIBSONIC=OFF \
-            -DUSE_LIBPCAUDIO=OFF -DENABLE_TESTS=OFF
-          cmake --build /tmp/espeak-data --target data --parallel 2
-          test -s /tmp/espeak-data/espeak-ng-data/phontab
-          test -s /tmp/espeak-data/espeak-ng-data/hi_dict
-          mkdir -p app/src/main/assets
-          cd /tmp/espeak-data
-          zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/espeak-ng-data.zip" espeak-ng-data
       - name: Build debug APK
         timeout-minutes: 20
         run: ./gradlew --no-daemon --stacktrace --console=plain :app:assembleDebug

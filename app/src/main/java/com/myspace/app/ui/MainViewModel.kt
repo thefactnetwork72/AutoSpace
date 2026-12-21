@@ -13,8 +13,6 @@ import androidx.work.WorkManager
 import com.myspace.app.data.local.StoryEntity
 import com.myspace.app.data.repository.StoryRepository
 import com.myspace.app.data.settings.UserSettings
-import com.myspace.app.data.settings.NarrationEngine
-import com.myspace.app.data.settings.KittenHindiVoice
 import com.myspace.app.domain.GenerationStep
 import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.Scene
@@ -45,8 +43,9 @@ data class MainUiState(
     val apiKeyDraft: String = "",
     val ratio: VideoRatio = VideoRatio.PORTRAIT,
     val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
-    val narrationEngine: NarrationEngine = NarrationEngine.KITTEN_HINDI,
-    val kittenHindiVoice: KittenHindiVoice = KittenHindiVoice.VIKRAM,
+    val azureSpeechKeyDraft: String = "",
+    val azureSpeechRegion: String = "centralindia",
+    val azureSpeechKeyConfigured: Boolean = false,
     val customLogoPath: String? = null,
     val validatingKey: Boolean = false,
     val rendering: Boolean = false,
@@ -68,8 +67,8 @@ class MainViewModel @Inject constructor(
         }
         viewModelScope.launch { settings.defaultType.collectLatest { _state.value = _state.value.copy(storyType = it) } }
         viewModelScope.launch { settings.videoRatio.collectLatest { _state.value = _state.value.copy(ratio = it) } }
-        viewModelScope.launch { settings.narrationEngine.collectLatest { _state.value = _state.value.copy(narrationEngine = it) } }
-        viewModelScope.launch { settings.kittenHindiVoice.collectLatest { _state.value = _state.value.copy(kittenHindiVoice = it) } }
+        viewModelScope.launch { settings.azureSpeechRegionValue.collectLatest { _state.value = _state.value.copy(azureSpeechRegion = it) } }
+        viewModelScope.launch { settings.azureSpeechKeyConfigured.collectLatest { _state.value = _state.value.copy(azureSpeechKeyConfigured = it) } }
         viewModelScope.launch { settings.customLogoPath.collectLatest { _state.value = _state.value.copy(customLogoPath = it) } }
         viewModelScope.launch { _state.value = _state.value.copy(apiKeyConfigured = settings.getApiKey() != null) }
     }
@@ -78,8 +77,13 @@ class MainViewModel @Inject constructor(
     fun setTopic(topic: String) { _state.value = _state.value.copy(topic = topic) }
     fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key, apiKeyValidated = false) }
     fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
-    fun setNarrationEngine(engine: NarrationEngine) { viewModelScope.launch { settings.saveNarrationEngine(engine) } }
-    fun setKittenHindiVoice(voice: KittenHindiVoice) { viewModelScope.launch { settings.saveKittenHindiVoice(voice) } }
+    fun setAzureSpeechKey(key: String) { _state.value = _state.value.copy(azureSpeechKeyDraft = key) }
+    fun setAzureSpeechRegion(region: String) { _state.value = _state.value.copy(azureSpeechRegion = region) }
+    fun saveAzureSpeechSettings() = viewModelScope.launch {
+        runCatching { settings.saveAzureSpeechCredentials(_state.value.azureSpeechKeyDraft, _state.value.azureSpeechRegion) }
+            .onSuccess { _state.value = _state.value.copy(azureSpeechKeyDraft = "", azureSpeechKeyConfigured = true, error = null) }
+            .onFailure { _state.value = _state.value.copy(error = it.message ?: "Could not save Azure Speech settings.") }
+    }
     fun saveCustomLogo(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
         runCatching {
             val app = getApplication<Application>()
@@ -145,7 +149,7 @@ class MainViewModel @Inject constructor(
     fun renderVideo() {
         val project = _state.value.project ?: return
         val request = OneTimeWorkRequestBuilder<RenderWorker>()
-            .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).putString(RenderWorker.KEY_RATIO, _state.value.ratio.label).putString(RenderWorker.KEY_AUDIO_LANGUAGE, AudioLanguage.HINDI.localeTag).putString(RenderWorker.KEY_NARRATION_ENGINE, _state.value.narrationEngine.id).putString(RenderWorker.KEY_KITTEN_VOICE, _state.value.kittenHindiVoice.id).build())
+            .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).putString(RenderWorker.KEY_RATIO, _state.value.ratio.label).build())
             .build()
         WorkManager.getInstance(getApplication()).enqueue(request)
         _state.value = _state.value.copy(rendering = true, step = GenerationStep.RENDERING, progressMessage = "Rendering in background.")
