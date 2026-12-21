@@ -35,7 +35,7 @@ class NarrationGenerator @Inject constructor() {
                     require(duration in 12.0..58.0) {
                         "The device voice produced audio too short or long for a 30-second video."
                     }
-                    rate = (rate * duration / 29.75).coerceIn(0.75f, 1.5f)
+                    rate = (rate.toDouble() * duration / 29.75).coerceIn(0.75, 1.5).toFloat()
                 }
             }
             require(duration in 29.0..30.0) {
