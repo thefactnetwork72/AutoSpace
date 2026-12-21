@@ -39,9 +39,8 @@ class NarrationGenerator @Inject constructor() {
         }
 
     /**
-     * Builds a scene-aligned voice track. Each scene gets its own TTS clip;
-     * any unused part of that scene's slot is filled with actual digital silence.
-     * This keeps scene changes synchronized and guarantees a 30-second timeline.
+     * Builds a scene-aligned voice track. Each image duration is measured from
+     * its own synthesized narration clip; no fixed video duration or padding is used.
      */
     suspend fun createSceneTimeline(
         context: Context,
