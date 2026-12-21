@@ -79,7 +79,7 @@ Do not include markdown fences or any text outside the JSON object.
         val body = JSONObject().apply {
             put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
             put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
-            put("generationConfig", JSONObject().put("temperature", 0.8).put("responseMimeType", responseMimeType))
+            put("generationConfig", JSONObject().put("responseMimeType", responseMimeType))
         }
         val response = execute(apiKey, model, body)
         val candidates = response.optJSONArray("candidates") ?: throw IOException("Gemini returned no candidates.")
