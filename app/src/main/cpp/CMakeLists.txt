@@ -13,6 +13,18 @@ set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 # app asset. Disable CMake's cross-compiled data-generation rules entirely:
 # they invoke the target-architecture CLI and cannot run on the CI host.
 set(COMPILE_INTONATIONS OFF CACHE BOOL "" FORCE)
+# Upstream eSpeak adds its test executables unconditionally. Those tests depend on
+# the host-generated "data" target and would run the Android-ABI espeak-ng binary
+# during cross-compilation. The complete Hindi data is generated on the Linux host
+# by the CI workflow and packaged as an asset, so omit upstream tests from Android.
+set(ESPEAK_UPSTREAM_CMAKE "${CMAKE_CURRENT_SOURCE_DIR}/espeak-ng/CMakeLists.txt")
+file(READ "${ESPEAK_UPSTREAM_CMAKE}" ESPEAK_UPSTREAM_CMAKE_CONTENT)
+string(REPLACE "add_subdirectory(tests)" "# Android build: test targets are intentionally omitted." ESPEAK_UPSTREAM_CMAKE_CONTENT "${ESPEAK_UPSTREAM_CMAKE_CONTENT}")
+if(ESPEAK_UPSTREAM_CMAKE_CONTENT MATCHES "add_subdirectory\\(tests\\)")
+    message(FATAL_ERROR "Could not disable upstream eSpeak test targets for Android")
+endif()
+file(WRITE "${ESPEAK_UPSTREAM_CMAKE}" "${ESPEAK_UPSTREAM_CMAKE_CONTENT}")
+
 add_subdirectory(espeak-ng espeak-ng-build)
 
 find_library(android-log log REQUIRED)
