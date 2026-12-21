@@ -22,7 +22,7 @@ class GeminiService @Inject constructor() {
         const val STORY_SYSTEM_PROMPT = """
 You are a professional short-form storyteller. Write one complete, emotionally engaging story suitable for a 30-second short video.
 Use the requested genre and optional topic. The story must have a clear beginning, development, and satisfying ending.
-Write natural, vivid narration in Hindi by default; if the user topic is clearly written in another language, use that language. Write about 95–110 spoken words, paced naturally for a full 30-second voice-over. Include enough meaningful detail and a complete emotional arc; do not compress the narration into a 15–20 second script. Avoid filler, headings, hashtags, and unsupported factual claims.
+Write natural, vivid narration in Hindi by default; if the user topic is clearly written in another language, use that language. Write about 115–130 spoken words, paced naturally for a full 30-second voice-over. Include enough meaningful detail and a complete emotional arc; do not compress the narration into a short script. The narration must remain complete and must not be summarized. Avoid filler, headings, hashtags, and unsupported factual claims.
 Return only the story text, not markdown or commentary.
 """
         const val SCENE_SYSTEM_PROMPT = """
@@ -30,7 +30,7 @@ Convert the supplied complete story into a concise narration-and-image-keyword s
 Return ONLY valid JSON with this exact shape:
 {"title":"short title","scenes":[{"id":1,"narration":"spoken line only","imageKeywords":"specific English image search keywords","durationSec":6}]}
 Create exactly 5 or 6 scenes. Each scene must contain ONLY these content fields: narration, imageKeywords, and durationSec (plus its id). Do not add scene descriptions, camera directions, visualPrompt prose, subtitles, captions, dialogue labels, or explanations.
-The narration fields together must tell the complete supplied story in order, without omissions or added material. Write natural spoken sentences in the selected language only. Each scene narration should be a consecutive part of the story and contain enough words to be spoken naturally during that scene's allocated time.
+The narration fields together must tell the complete supplied story in order, without omissions or added material. Write natural spoken sentences in the selected language only. Each scene narration should be a consecutive part of the story and contain enough words to be spoken naturally during that scene's allocated time. Preserve the full story text across all scenes; do not shorten, summarize, or omit sentences. The combined scene narration should be at least 105 spoken words.
 For every narration line, create imageKeywords that describe the actual people, objects, action, and setting explicitly mentioned or clearly implied by THAT narration line. imageKeywords MUST be ENGLISH ONLY, 5–10 specific searchable words, suitable for finding an existing real photograph. Use concrete nouns and action words, not abstract emotions alone or generic terms. Never use a visual subject unrelated to its narration. Do not include Hindi/Devanagari, text overlays, captions, camera jargon, artistic style words, or generic filler in imageKeywords.
 All durationSec values must be positive integers and sum to exactly 30. Use 5–6 seconds per scene and distribute narration evenly so the voice naturally covers the full timeline.
 Do not include markdown fences or any text outside the JSON object.
