@@ -437,8 +437,4 @@ class NarrationGenerator @Inject constructor() {
         }
     }
 
-    companion object {
-        private const val KOKORO_ENGINE_PACKAGE = "com.labsii.voices"
-    }
-
 }

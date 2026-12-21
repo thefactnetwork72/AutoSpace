@@ -82,6 +82,7 @@ dependencies {
 
     implementation(libs.media3.transformer)
     implementation(libs.media3.effect)
+    implementation(libs.coil.compose)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

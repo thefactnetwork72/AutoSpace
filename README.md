@@ -47,5 +47,5 @@ The storyboard validator requires 5–6 scenes whose durations sum to exactly 30
 ## Notes
 
 - Image generation is a separate Gemini API request for each scene; API availability, billing, and quota depend on the Google AI account and selected model.
-- Azure Speech requires a Speech resource key and region. The key is encrypted locally with Android Keystore. The Azure F0 tier currently lists 500,000 text characters per month, subject to Microsoft's terms and regional availability.
+- Hindi voice data must be installed in the Android system Text-to-Speech engine. Voice quality and availability depend on the selected device engine and installed voice pack.
 - The app requires internet access for Gemini generation.
