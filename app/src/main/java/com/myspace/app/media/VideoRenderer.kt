@@ -52,22 +52,16 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             val item = MediaItem.Builder().setUri(Uri.fromFile(File(requireNotNull(scene.imagePath))))
                 .setImageDurationMs(timeline.sceneDurationsMs[index]).build()
             val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
-            // Keep each still image visible for its complete scene duration.
-            // Avoid per-frame matrix transforms that can cause blank output on some devices.
             EditedMediaItem.Builder(item).setFrameRate(30)
                 .setEffects(Effects(emptyList(), listOf(presentation))).build()
         }
         val audioItem = MediaItem.Builder().setUri(Uri.fromFile(timeline.audioFile)).build()
-        // Explicitly declare the tracks for each sequence. The deprecated list
-        // constructor enables both audio and video; the audio-only sequence would
-        // then synthesize a blank video track and cover the scene images.
         val videoSequence = EditedMediaItemSequence.withVideoFrom(images)
         val audioSequence = EditedMediaItemSequence.withAudioFrom(
             listOf(EditedMediaItem.Builder(audioItem).build())
         )
         val composition = Composition.Builder(videoSequence, audioSequence).build()
         output.parentFile?.mkdirs()
-        // Media3 muxers require a fresh destination; remove any stale partial export.
         if (output.exists() && !output.delete()) {
             throw IllegalStateException("Cannot replace the previous video file. Free storage and try again.")
         }
@@ -75,23 +69,40 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             "Narration timeline does not match the scene count. Generate narration again."
         }
         return withContext(Dispatchers.Main.immediate) {
-        suspendCancellableCoroutine { continuation ->
-            val transformer = Transformer.Builder(context)
-                .setVideoMimeType(MimeTypes.VIDEO_H264)
-                .setAudioMimeType(MimeTypes.AUDIO_AAC)
-                .addListener(object : Transformer.Listener {
-                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                        if (continuation.isActive) continuation.resume(output)
-                    }
-                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                        if (continuation.isActive) {\n                            val details = generateSequence(exportException as Throwable?) { it.cause }\n                                .mapNotNull { it.message?.takeIf(String::isNotBlank) }\n                                .distinct().take(4).joinToString(" → ")\n                            continuation.resumeWithException(IllegalStateException(\n                                "Video export/muxer failed: ${details.ifBlank { exportException.javaClass.simpleName }}",\n                                exportException\n                            ))\n                        }
-                    }
-                }).build()
-            continuation.invokeOnCancellation {
-                Handler(Looper.getMainLooper()).post { transformer.cancel() }
+            suspendCancellableCoroutine { continuation ->
+                val transformer = Transformer.Builder(context)
+                    .setVideoMimeType(MimeTypes.VIDEO_H264)
+                    .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                    .addListener(object : Transformer.Listener {
+                        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                            if (continuation.isActive) continuation.resume(output)
+                        }
+
+                        override fun onError(
+                            composition: Composition,
+                            exportResult: ExportResult,
+                            exportException: ExportException
+                        ) {
+                            if (continuation.isActive) {
+                                val details = generateSequence(exportException as Throwable?) { it.cause }
+                                    .mapNotNull { it.message?.takeIf(String::isNotBlank) }
+                                    .distinct()
+                                    .take(4)
+                                    .joinToString(" → ")
+                                continuation.resumeWithException(
+                                    IllegalStateException(
+                                        "Video export/muxer failed: ${details.ifBlank { exportException.javaClass.simpleName }}",
+                                        exportException
+                                    )
+                                )
+                            }
+                        }
+                    }).build()
+                continuation.invokeOnCancellation {
+                    Handler(Looper.getMainLooper()).post { transformer.cancel() }
+                }
+                transformer.start(composition, output.absolutePath)
             }
-            transformer.start(composition, output.absolutePath)
-        }
         }
     }
 }
