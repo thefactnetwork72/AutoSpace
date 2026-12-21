@@ -1,5 +1,6 @@
 package com.myspace.app.media
 
+import com.myspace.app.domain.Scene
 import android.content.Context
 import android.media.AudioFormat
 import android.media.MediaCodec
