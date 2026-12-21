@@ -8,6 +8,7 @@ import com.myspace.app.domain.Scene
 import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.StoryProject
 import com.myspace.app.domain.StoryType
+import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.UserSettings
 import com.myspace.app.media.GalleryExporter
 import com.myspace.app.media.SceneImageSearch
