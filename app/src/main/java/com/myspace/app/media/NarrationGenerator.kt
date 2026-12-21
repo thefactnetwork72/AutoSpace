@@ -46,7 +46,7 @@ class NarrationGenerator @Inject constructor() {
 
                         var speed = (probeDuration / 29.75).toFloat().coerceIn(0.5f, 2.0f)
                         var matched = false
-                        repeat(3) {
+                        for (attempt in 0 until 3) {
                             KittenHindiOnnx(assets, kittenVoice, speed = speed).use { model ->
                                 model.synthesizePhonemes(phonemes, temporary)
                             }
@@ -54,7 +54,7 @@ class NarrationGenerator @Inject constructor() {
                                 ?: error("Could not measure the adjusted Hindi narration.")
                             if (actualDuration in 29.5..30.0) {
                                 matched = true
-                                return@repeat
+                                break
                             }
                             speed = (speed * actualDuration / 29.75).toFloat().coerceIn(0.5f, 2.0f)
                         }
