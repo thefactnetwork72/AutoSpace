@@ -1,0 +1,179 @@
+package com.myspace.app.ui
+
+import android.app.Application
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import java.io.File
+import java.io.FileOutputStream
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.work.Data
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import com.myspace.app.data.local.StoryEntity
+import com.myspace.app.data.repository.StoryRepository
+import com.myspace.app.data.settings.UserSettings
+import com.myspace.app.data.settings.NarrationEngine
+import com.myspace.app.data.settings.KittenHindiVoice
+import com.myspace.app.domain.GenerationStep
+import com.myspace.app.domain.AudioLanguage
+import com.myspace.app.domain.Scene
+import com.myspace.app.domain.StoryProject
+import com.myspace.app.domain.StoryType
+import com.myspace.app.domain.VideoRatio
+import com.myspace.app.media.RenderWorker
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import javax.inject.Inject
+
+data class MainUiState(
+    val storyType: StoryType = StoryType.MOTIVATIONAL,
+    val topic: String = "",
+    val step: GenerationStep = GenerationStep.IDLE,
+    val progressMessage: String = "",
+    val project: StoryProject? = null,
+    val saved: List<StoryEntity> = emptyList(),
+    val error: String? = null,
+    val apiKeyConfigured: Boolean = false,
+    val apiKeyValidated: Boolean = false,
+    val apiKeyDraft: String = "",
+    val ratio: VideoRatio = VideoRatio.PORTRAIT,
+    val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
+    val narrationEngine: NarrationEngine = NarrationEngine.ANDROID_NETWORK,
+    val kittenHindiVoice: KittenHindiVoice = KittenHindiVoice.VIKRAM,
+    val customLogoPath: String? = null,
+    val validatingKey: Boolean = false,
+    val rendering: Boolean = false,
+    val saving: Boolean = false
+)
+
+@HiltViewModel
+class MainViewModel @Inject constructor(
+    application: Application,
+    private val repository: StoryRepository,
+    private val settings: UserSettings
+) : AndroidViewModel(application) {
+    private val _state = MutableStateFlow(MainUiState())
+    val state: StateFlow<MainUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.savedStories.collectLatest { _state.value = _state.value.copy(saved = it) }
+        }
+        viewModelScope.launch { settings.defaultType.collectLatest { _state.value = _state.value.copy(storyType = it) } }
+        viewModelScope.launch { settings.videoRatio.collectLatest { _state.value = _state.value.copy(ratio = it) } }
+        viewModelScope.launch { settings.narrationEngine.collectLatest { _state.value = _state.value.copy(narrationEngine = it) } }
+        viewModelScope.launch { settings.kittenHindiVoice.collectLatest { _state.value = _state.value.copy(kittenHindiVoice = it) } }
+        viewModelScope.launch { settings.customLogoPath.collectLatest { _state.value = _state.value.copy(customLogoPath = it) } }
+        viewModelScope.launch { _state.value = _state.value.copy(apiKeyConfigured = settings.getApiKey() != null) }
+    }
+
+    fun setType(type: StoryType) { _state.value = _state.value.copy(storyType = type) }
+    fun setTopic(topic: String) { _state.value = _state.value.copy(topic = topic) }
+    fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key, apiKeyValidated = false) }
+    fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
+    fun setNarrationEngine(engine: NarrationEngine) { viewModelScope.launch { settings.saveNarrationEngine(engine) } }
+    fun setKittenHindiVoice(voice: KittenHindiVoice) { viewModelScope.launch { settings.saveKittenHindiVoice(voice) } }
+    fun saveCustomLogo(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
+        runCatching {
+            val app = getApplication<Application>()
+            val directory = File(app.filesDir, "branding").apply { mkdirs() }
+            val destination = File(directory, "custom_logo")
+            app.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(destination).use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Could not read the selected logo.")
+            settings.saveCustomLogoPath(destination.absolutePath)
+        }.onFailure { error ->
+            _state.value = _state.value.copy(error = error.message ?: "Could not save custom logo.")
+        }
+    }
+
+    fun removeCustomLogo() = viewModelScope.launch {
+        settings.saveCustomLogoPath(null)
+    }
+    fun saveDefaultType(type: StoryType) { viewModelScope.launch { repository.saveDefaultType(type) } }
+
+    fun saveApiKey() = viewModelScope.launch {
+        runCatching { repository.saveApiKey(_state.value.apiKeyDraft) }
+            .onSuccess { _state.value = _state.value.copy(apiKeyConfigured = _state.value.apiKeyDraft.isNotBlank(), error = null) }
+            .onFailure { _state.value = _state.value.copy(error = it.message) }
+    }
+
+    fun validateApiKey() = viewModelScope.launch {
+        val key = _state.value.apiKeyDraft.trim()
+        if (key.isBlank()) { _state.value = _state.value.copy(error = "Paste your Gemini API key first."); return@launch }
+        _state.value = _state.value.copy(validatingKey = true, error = null)
+        runCatching { repository.validateApiKey(key) }
+            .onSuccess { _state.value = _state.value.copy(validatingKey = false, apiKeyValidated = true, error = null) }
+            .onFailure { _state.value = _state.value.copy(validatingKey = false, error = it.message) }
+    }
+
+    fun generate() = viewModelScope.launch {
+        if (settings.getApiKey() == null) {
+            _state.value = _state.value.copy(error = "Add your Gemini API key in Settings first.")
+            return@launch
+        }
+        _state.value = _state.value.copy(step = GenerationStep.WRITING, error = null, project = null)
+        runCatching {
+            repository.generate(_state.value.storyType, _state.value.topic, AudioLanguage.HINDI) { message ->
+                val next = when (message) {
+                    "Writing story" -> GenerationStep.WRITING
+                    "Creating scenes" -> GenerationStep.SCENES
+                    else -> GenerationStep.IMAGES
+                }
+                _state.value = _state.value.copy(step = next, progressMessage = message)
+            }
+        }.onSuccess { project ->
+            // Once automatic provider search has prepared every scene visual, automatically render the 30-second video.
+            _state.value = _state.value.copy(
+                project = project,
+                step = GenerationStep.COMPLETE,
+                progressMessage = "Scene visuals ready; starting video render automatically."
+            )
+            renderVideo()
+        }.onFailure {
+            _state.value = _state.value.copy(step = GenerationStep.IDLE, error = it.message ?: "Generation failed.")
+        }
+    }
+
+    fun renderVideo() {
+        val project = _state.value.project ?: return
+        val request = OneTimeWorkRequestBuilder<RenderWorker>()
+            .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).putString(RenderWorker.KEY_RATIO, _state.value.ratio.label).putString(RenderWorker.KEY_AUDIO_LANGUAGE, AudioLanguage.HINDI.localeTag).putString(RenderWorker.KEY_NARRATION_ENGINE, _state.value.narrationEngine.id).putString(RenderWorker.KEY_KITTEN_VOICE, _state.value.kittenHindiVoice.id).build())
+            .build()
+        WorkManager.getInstance(getApplication()).enqueue(request)
+        _state.value = _state.value.copy(rendering = true, step = GenerationStep.RENDERING, progressMessage = "Rendering in background.")
+        viewModelScope.launch {
+            WorkManager.getInstance(getApplication()).getWorkInfoByIdFlow(request.id).collectLatest { info ->
+                if (info?.state?.isFinished == true) {
+                    val path = info.outputData.getString(RenderWorker.KEY_OUTPUT)
+                    val error = info.outputData.getString(RenderWorker.KEY_ERROR)
+                    if (path != null) {
+                        _state.value.project?.let { p -> _state.value = _state.value.copy(project = p.copy(videoPath = path)) }
+                        _state.value = _state.value.copy(rendering = false, step = GenerationStep.COMPLETE, progressMessage = "Video ready.")
+                    } else {
+                        _state.value = _state.value.copy(rendering = false, step = GenerationStep.IDLE, error = error ?: "Video rendering failed.")
+                    }
+                }
+            }
+        }
+    }
+
+    fun saveVideo() = viewModelScope.launch {
+        val project = _state.value.project ?: return@launch
+        val path = project.videoPath ?: return@launch
+        if (_state.value.saved.any { it.videoPath == path } || _state.value.saving) return@launch
+        _state.value = _state.value.copy(saving = true, error = null)
+        runCatching { repository.saveToSaved(project) }
+            .onFailure { _state.value = _state.value.copy(error = it.message ?: "Could not save video.") }
+        _state.value = _state.value.copy(saving = false)
+    }
+    fun deleteStory(id: Long) = viewModelScope.launch { repository.delete(id) }
+    fun clearError() { _state.value = _state.value.copy(error = null) }
+}

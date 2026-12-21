@@ -30,8 +30,8 @@ jobs:
           path: app/src/main/cpp/espeak-ng
       - name: Build complete eSpeak language data (including Hindi)
         run: |
-          cmake -S app/src/main/cpp/espeak-ng -B /tmp/espeak-data \\
-            -DUSE_ASYNC=OFF -DUSE_MBROLA=OFF -DUSE_LIBSONIC=OFF \\
+          cmake -S app/src/main/cpp/espeak-ng -B /tmp/espeak-data \
+            -DUSE_ASYNC=OFF -DUSE_MBROLA=OFF -DUSE_LIBSONIC=OFF \
             -DUSE_LIBPCAUDIO=OFF -DENABLE_TESTS=OFF
           cmake --build /tmp/espeak-data --target data --parallel 2
           test -s /tmp/espeak-data/espeak-ng-data/phontab
