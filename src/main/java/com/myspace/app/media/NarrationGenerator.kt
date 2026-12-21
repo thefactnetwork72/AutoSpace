@@ -24,7 +24,6 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** Uses the Android device's installed/default text-to-speech engine. */
-@Singleton
 data class SceneTimelineResult(val audioFile: File, val sceneDurationsMs: List<Long>)
 
 @Singleton
