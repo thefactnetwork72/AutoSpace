@@ -32,13 +32,36 @@ class NarrationGenerator @Inject constructor() {
                     EspeakHindiBridge(context).use { phonemizer ->
                         phonemizer.initialize()
                         val phonemes = phonemizer.phonemize(text)
-                        KittenHindiOnnx(assets, kittenVoice, speed = 1.0f).use { model ->
-                            model.synthesizePhonemes(phonemes, temporary)
+                        // Probe once, then let Kitten adjust its own speaking rate.
+                        // Resampling a short voice track to 30 seconds would lower pitch
+                        // and make the narration sound unnaturally slow.
+                        KittenHindiOnnx(assets, kittenVoice, speed = 1.0f).use { probe ->
+                            probe.synthesizePhonemes(phonemes, temporary)
                         }
-                    }
-                    val duration = wavDurationSeconds(temporary)
-                    require(duration != null && duration > 0.0 && duration <= 30.0) {
-                        "Kitten Hindi narration is longer than 30 seconds. Shorten the story and try again."
+                        val probeDuration = wavDurationSeconds(temporary)
+                            ?: error("Could not measure the generated Hindi narration.")
+                        require(probeDuration in 15.0..59.5) {
+                            "This narration cannot naturally fit 30 seconds at Kitten's supported speed. Adjust the story length and try again."
+                        }
+
+                        var speed = (probeDuration / 29.75).toFloat().coerceIn(0.5f, 2.0f)
+                        var matched = false
+                        repeat(3) {
+                            KittenHindiOnnx(assets, kittenVoice, speed = speed).use { model ->
+                                model.synthesizePhonemes(phonemes, temporary)
+                            }
+                            val actualDuration = wavDurationSeconds(temporary)
+                                ?: error("Could not measure the adjusted Hindi narration.")
+                            if (actualDuration in 29.5..30.0) {
+                                matched = true
+                                return@repeat
+                            }
+                            speed = (speed * actualDuration / 29.75).toFloat().coerceIn(0.5f, 2.0f)
+                        }
+                        val finalDuration = wavDurationSeconds(temporary)
+                        require(matched || finalDuration != null && finalDuration in 29.5..30.0) {
+                            "Kitten Hindi could not match the narration to 30 seconds without distorting speech. Adjust the story length and try again."
+                        }
                     }
                     output.parentFile?.mkdirs()
                     temporary.copyTo(output, overwrite = true)
@@ -437,8 +460,9 @@ class NarrationGenerator @Inject constructor() {
             require(targetDataSize <= Int.MAX_VALUE.toLong() - 44L) {
                 "Narration audio is too large to fit the 30-second video."
             }
-            require(dataSize > 0L && dataSize <= targetDataSize) {
-                "Narration duration is outside the supported 30-second range. No silent or substitute audio will be added."
+            val minimumDataSize = sampleRate * 29L * blockAlign
+            require(dataSize >= minimumDataSize && dataSize <= targetDataSize) {
+                "Narration duration is outside the supported 29–30 second range. No silence or substitute audio will be added."
             }
             val sourceBytes = ByteArray(dataSize.toInt())
             raf.seek(44L)
