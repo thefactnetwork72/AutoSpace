@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -32,11 +33,15 @@ import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.max
+import kotlin.random.Random
 
 @Singleton
 @UnstableApi
 class VideoRenderer @Inject constructor(private val narrationGenerator: NarrationGenerator) {
     private data class VisualClip(val file: File, val durationMs: Long)
+    private enum class TransitionEffect {
+        FADE, ZOOM, SLIDE_HORIZONTAL, SLIDE_VERTICAL, WIPE, CIRCLE_REVEAL, DIAGONAL_WIPE, FLASH
+    }
 
     suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI): File {
         require(scenes.isNotEmpty()) { "No scenes to render." }
@@ -142,15 +147,13 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                     val frameCount = 10
                     val frameDuration = transitionDuration / frameCount
                     val remainder = transitionDuration % frameCount
+                    // Choose a fresh cinematic transition for each scene boundary.
+                    val effect = TransitionEffect.values().random()
                     repeat(frameCount) { frame ->
                         val progress = (frame + 1f) / (frameCount + 1f)
                         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                         val canvas = Canvas(bitmap)
-                        when (index % 3) {
-                            0 -> drawFade(canvas, firstBitmap, secondBitmap, progress)
-                            1 -> drawZoom(canvas, firstBitmap, secondBitmap, progress, width, height)
-                            else -> drawSlide(canvas, firstBitmap, secondBitmap, progress, width, height)
-                        }
+                        drawTransition(canvas, firstBitmap, secondBitmap, progress, width, height, effect)
                         val frameFile = File(folder, "transition_${index}_${frame}.jpg")
                         FileOutputStream(frameFile).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
                         bitmap.recycle()
@@ -181,6 +184,66 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         Canvas(result).drawBitmap(decoded, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
         decoded.recycle()
         return result
+    }
+
+    private fun drawTransition(
+        canvas: Canvas, from: Bitmap, to: Bitmap, progress: Float,
+        width: Int, height: Int, effect: TransitionEffect
+    ) {
+        when (effect) {
+            TransitionEffect.FADE -> drawFade(canvas, from, to, progress)
+            TransitionEffect.ZOOM -> drawZoom(canvas, from, to, progress, width, height)
+            TransitionEffect.SLIDE_HORIZONTAL -> drawSlide(canvas, from, to, progress, width, height)
+            TransitionEffect.SLIDE_VERTICAL -> {
+                canvas.drawColor(android.graphics.Color.BLACK)
+                canvas.drawBitmap(from, 0f, -progress * height, Paint(Paint.FILTER_BITMAP_FLAG))
+                canvas.drawBitmap(to, 0f, (1f - progress) * height, Paint(Paint.FILTER_BITMAP_FLAG))
+            }
+            TransitionEffect.WIPE -> {
+                canvas.drawBitmap(from, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                val save = canvas.save()
+                canvas.clipRect(0f, 0f, width * progress, height.toFloat())
+                canvas.drawBitmap(to, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                canvas.restoreToCount(save)
+            }
+            TransitionEffect.CIRCLE_REVEAL -> {
+                canvas.drawBitmap(from, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                val save = canvas.save()
+                val radius = kotlin.math.hypot(width.toDouble(), height.toDouble()).toFloat() * progress
+                val path = Path().apply { addCircle(width / 2f, height / 2f, radius, Path.Direction.CW) }
+                canvas.clipPath(path)
+                canvas.drawBitmap(to, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                canvas.restoreToCount(save)
+            }
+            TransitionEffect.DIAGONAL_WIPE -> {
+                canvas.drawBitmap(from, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                val save = canvas.save()
+                val edge = (width + height) * progress
+                val path = Path().apply {
+                    moveTo(0f, 0f)
+                    lineTo(edge, 0f)
+                    lineTo(edge - height, height.toFloat())
+                    lineTo(0f, height.toFloat())
+                    close()
+                }
+                canvas.clipPath(path)
+                canvas.drawBitmap(to, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                canvas.restoreToCount(save)
+            }
+            TransitionEffect.FLASH -> {
+                if (progress < 0.5f) {
+                    canvas.drawBitmap(from, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                } else {
+                    canvas.drawBitmap(to, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                }
+                val intensity = if (progress < 0.5f) progress * 2f else (1f - progress) * 2f
+                val overlay = Paint().apply {
+                    color = android.graphics.Color.WHITE
+                    alpha = (190f * intensity).toInt().coerceIn(0, 190)
+                }
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), overlay)
+            }
+        }
     }
 
     private fun drawFade(canvas: Canvas, from: Bitmap, to: Bitmap, progress: Float) {
