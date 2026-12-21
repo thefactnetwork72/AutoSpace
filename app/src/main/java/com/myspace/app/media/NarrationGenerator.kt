@@ -6,7 +6,6 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.Bundle
-import com.myspace.app.domain.Scene
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.Dispatchers
@@ -25,76 +24,41 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** Uses the Android device's installed/default text-to-speech engine. */
+data class SceneTimelineResult(val audioFile: File, val sceneDurationsMs: List<Long>)
+
 @Singleton
 class NarrationGenerator @Inject constructor() {
     suspend fun create(context: Context, text: String, output: File, musicFile: File): File =
         withContext(Dispatchers.IO) {
             require(text.isNotBlank()) { "Hindi narration is empty." }
             output.parentFile?.mkdirs()
-            var rate = 1.0f
-            var duration = 0.0
-            for (attempt in 0..7) {
-                synthesizeWithSystemTts(context, text, output, rate)
-                normalizeOrDecodeToPcm16(output)
-                duration = wavDurationSeconds(output)
-                    ?: error("The Android speech engine returned an unreadable WAV file.")
-                if (duration in 27.0..30.0) break
-                if (attempt < 7) {
-                    require(duration in 5.0..65.0) {
-                        "The generated narration is outside a usable length. Regenerate the story with more narration."
-                    }
-                    // Recalculate the Android TTS rate from the measured duration.
-                    // A lower rate lengthens short narration; a higher rate shortens long narration.
-                    rate = (rate.toDouble() * duration / 29.0).coerceIn(0.25, 1.5).toFloat()
-                }
-            }
-            require(duration in 15.0..30.0) {
-                "Narration is still too short or too long after adjusting the voice speed. Regenerate the scenes and try again."
-            }
-            fitWavTo30Seconds(output, musicFile)
+            synthesizeWithSystemTts(context, text, output, 1.0f)
+            normalizeOrDecodeToPcm16(output)
+            mixBackgroundMusic(output, musicFile)
             output
         }
 
     /**
-     * Builds a scene-aligned voice track. Each scene gets its own TTS clip;
-     * any unused part of that scene's slot is filled with actual digital silence.
-     * This keeps scene changes synchronized and guarantees a 30-second timeline.
+     * Builds a scene-aligned voice track. Each image duration is measured from
+     * its own synthesized narration clip; no fixed video duration or padding is used.
      */
     suspend fun createSceneTimeline(
         context: Context,
         scenes: List<Scene>,
         output: File,
         musicFile: File
-    ): File = withContext(Dispatchers.IO) {
+    ): SceneTimelineResult = withContext(Dispatchers.IO) {
         require(scenes.isNotEmpty()) { "No narration scenes were provided." }
-        require(scenes.sumOf { it.durationSec } == 30) { "Scene durations must total exactly 30 seconds." }
         val timeline = ByteArrayOutputStream()
+        val sceneDurationsMs = mutableListOf<Long>()
         var commonSampleRate = 0
         var commonChannels = 0
         scenes.forEach { scene ->
             require(scene.narration.isNotBlank()) { "Scene ${scene.id} narration is empty." }
             val clip = File(context.cacheDir, "scene_voice_${scene.id}_${UUID.randomUUID()}.wav")
             try {
-                var rate = 1.0f
-                var duration = 0.0
-                val slotSeconds = scene.durationSec.toDouble()
-                var fitted = false
-                for (attempt in 0..5) {
-                    synthesizeWithSystemTts(context, scene.narration, clip, rate)
-                    normalizeOrDecodeToPcm16(clip)
-                    duration = wavDurationSeconds(clip)
-                        ?: error("Scene ${scene.id} narration audio is unreadable.")
-                    if (duration <= slotSeconds) {
-                        fitted = true
-                        break
-                    }
-                    if (attempt < 5) {
-                        rate = (rate.toDouble() * duration / slotSeconds).coerceIn(0.25, 2.0).toFloat()
-                    }
-                }
-                require(fitted) {
-                    "Scene ${scene.id} narration is longer than its ${scene.durationSec}-second slot. Shorten that scene's narration."
-                }
+                synthesizeWithSystemTts(context, scene.narration, clip, 1.0f)
+                normalizeOrDecodeToPcm16(clip)
                 val bytes = clip.readBytes()
                 require(bytes.size > 44 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF") {
                     "Scene ${scene.id} narration WAV is invalid."
@@ -118,28 +82,30 @@ class NarrationGenerator @Inject constructor() {
                 require(sampleRate == commonSampleRate && channels == commonChannels) {
                     "The phone's speech engine changed audio format between scenes. Try rendering again."
                 }
-                val slotBytes = sampleRate.toLong() * scene.durationSec * blockAlign
-                require(slotBytes <= Int.MAX_VALUE && dataSize <= slotBytes) {
-                    "Scene ${scene.id} narration does not fit its audio slot."
-                }
                 timeline.write(bytes, 44, dataSize)
-                // Fill the remaining duration of this scene with zero-valued PCM samples.
-                var silenceBytes = slotBytes.toInt() - dataSize
-                val silence = ByteArray(minOf(silenceBytes, 64 * 1024))
-                while (silenceBytes > 0) {
-                    val count = minOf(silenceBytes, silence.size)
-                    timeline.write(silence, 0, count)
-                    silenceBytes -= count
-                }
+                val byteRate = sampleRate.toLong() * blockAlign
+                sceneDurationsMs += dataSize.toLong() * 1_000L / byteRate
             } finally {
                 clip.delete()
             }
         }
+        require(timeline.size() > 0 && sceneDurationsMs.all { it > 0L }) {
+            "Narration audio is empty. Generate the narration again."
+        }
+        // Make the final image end on the exact millisecond-rounded audio duration.
+        val totalDurationMs = timeline.size().toLong() * 1_000L /
+            (commonSampleRate.toLong() * commonChannels * 2L)
+        if (sceneDurationsMs.size > 1) {
+            val previousScenesMs = sceneDurationsMs.dropLast(1).sum()
+            sceneDurationsMs[sceneDurationsMs.lastIndex] = totalDurationMs - previousScenesMs
+        }
+        require(sceneDurationsMs.all { it > 0L }) { "A narration scene is too short to render." }
         output.parentFile?.mkdirs()
         writePcm16Wav(output, timeline.toByteArray(), commonSampleRate, commonChannels)
-        fitWavTo30Seconds(output, musicFile)
-        output
+        mixBackgroundMusic(output, musicFile)
+        SceneTimelineResult(output, sceneDurationsMs)
     }
+
 
     private suspend fun synthesizeWithSystemTts(context: Context, text: String, output: File, rate: Float) {
         var instance: TextToSpeech? = null
@@ -558,164 +524,64 @@ class NarrationGenerator @Inject constructor() {
         }.getOrNull()
     }
 
-    /**
-     * Keeps the original sample rate and pitch. The narration is padded with
-     * silence or safely trimmed to exactly 30 seconds instead of changing WAV
-     * sample-rate metadata (which changes playback speed and pitch).
-     */
-    private fun fitWavTo30Seconds(file: File, musicFile: File) {
-        RandomAccessFile(file, "rw").use { raf ->
-            require(raf.length() >= 44L) { "Generated narration WAV is incomplete." }
-            fun readLe16(offset: Long): Int {
-                raf.seek(offset)
-                val lo = raf.read()
-                val hi = raf.read()
-                require(lo >= 0 && hi >= 0) { "Narration WAV header is incomplete." }
-                return lo or (hi shl 8)
-            }
-            fun readLe32(offset: Long): Long {
-                raf.seek(offset)
-                var value = 0L
-                repeat(4) { shift ->
-                    val byte = raf.read()
-                    require(byte >= 0) { "Narration WAV header is incomplete." }
-                    value = value or (byte.toLong() shl (8 * shift))
-                }
-                return value
-            }
-            fun writeLe32(offset: Long, value: Long) {
-                raf.seek(offset)
-                repeat(4) { shift ->
-                    raf.write(((value ushr (8 * shift)) and 0xffL).toInt())
-                }
-            }
-            fun tag(offset: Long): String {
-                raf.seek(offset)
-                return buildString {
-                    repeat(4) {
-                        val byte = raf.read()
-                        require(byte >= 0) { "Narration WAV header is incomplete." }
-                        append(byte.toChar())
-                    }
-                }
-            }
-
-            require(tag(0) == "RIFF" && tag(8) == "WAVE") {
-                "Unsupported narration audio format. Expected WAV."
-            }
-            // normalizeWavToPcm16() writes a canonical 44-byte PCM WAV.
-            require(tag(12) == "fmt " && readLe32(16) == 16L && tag(36) == "data") {
-                "Narration audio normalization failed: invalid PCM WAV header."
-            }
-            require(readLe16(20) == 1 && readLe16(34) == 16) {
-                "Narration audio normalization failed: expected PCM 16-bit WAV."
-            }
-            val channels = readLe16(22)
-            val sampleRate = readLe32(24)
-            val blockAlign = readLe16(32)
-            val dataSize = readLe32(40)
-            require(channels in 1..2 && sampleRate in 8_000L..192_000L &&
-                blockAlign == channels * 2 && dataSize >= 0L &&
-                dataSize % blockAlign == 0L && 44L + dataSize <= raf.length()
-            ) { "Narration audio has an invalid PCM format or data length." }
-
-            val targetDataSize = sampleRate * 30L * blockAlign
-            require(targetDataSize <= Int.MAX_VALUE.toLong() - 44L) {
-                "Narration audio is too large to fit the 30-second video."
-            }
-            val minimumDataSize = sampleRate * 15L * blockAlign
-            require(dataSize >= minimumDataSize && dataSize <= targetDataSize) {
-                "Narration duration is outside the supported 15–30 second range. Regenerate the narration and try again."
-            }
-            val sourceBytes = ByteArray(dataSize.toInt())
-            raf.seek(44L)
-            raf.readFully(sourceBytes)
-            val sourceFrames = dataSize / blockAlign
-            val targetFrames = targetDataSize / blockAlign
-            require(sourceFrames > 0L && targetFrames > 0L) {
-                "Narration contains no audio samples."
-            }
-            // Stretch the complete generated narration very slightly to exactly 30 seconds.
-            // This preserves speech content without inserting silence or substitute audio.
-            val pcm = ByteArray(targetDataSize.toInt())
-            for (frame in 0 until targetFrames.toInt()) {
-                val position = if (targetFrames <= 1L) 0.0 else
-                    frame.toDouble() * (sourceFrames - 1L).toDouble() / (targetFrames - 1L).toDouble()
-                val first = position.toInt().coerceIn(0, sourceFrames.toInt() - 1)
-                val second = (first + 1).coerceAtMost(sourceFrames.toInt() - 1)
-                val fraction = position - first
-                for (channel in 0 until channels) {
-                    fun sample(sourceFrame: Int): Double {
-                        val offset = sourceFrame * blockAlign + channel * 2
-                        val value = (sourceBytes[offset].toInt() and 0xff) or
-                            ((sourceBytes[offset + 1].toInt() and 0xff) shl 8)
-                        return value.toShort().toDouble()
-                    }
-                    val value = (sample(first) * (1.0 - fraction) + sample(second) * fraction)
-                        .toInt().coerceIn(-32768, 32767)
-                    val offset = frame * blockAlign + channel * 2
-                    pcm[offset] = (value and 0xff).toByte()
-                    pcm[offset + 1] = ((value ushr 8) and 0xff).toByte()
-                }
-            }
-            raf.setLength(44L + targetDataSize)
-            writeLe32(4, 36L + targetDataSize)
-            writeLe32(40, targetDataSize)
-
-            // Mix a 30-second Web Audio API track generated in an isolated WebView.
-            require(musicFile.exists() && musicFile.length() >= 44L) {
-                "Web Audio background music was not generated."
-            }
-            val musicBytes = musicFile.readBytes()
-            fun musicU16(offset: Int): Int =
-                (musicBytes[offset].toInt() and 0xff) or ((musicBytes[offset + 1].toInt() and 0xff) shl 8)
-            fun musicU32(offset: Int): Long =
-                (musicBytes[offset].toLong() and 0xff) or
-                    ((musicBytes[offset + 1].toLong() and 0xff) shl 8) or
-                    ((musicBytes[offset + 2].toLong() and 0xff) shl 16) or
-                    ((musicBytes[offset + 3].toLong() and 0xff) shl 24)
-            require(String(musicBytes, 0, 4, Charsets.US_ASCII) == "RIFF" &&
-                String(musicBytes, 8, 4, Charsets.US_ASCII) == "WAVE" &&
-                musicU16(20) == 1 && musicU16(22) == 1 && musicU16(34) == 16
-            ) { "Web Audio music must be mono PCM-16 WAV." }
-            val musicRate = musicU32(24).toInt()
-            val musicSize = musicU32(40).toInt()
-            require(musicRate in 8_000..48_000 && musicSize > 0 && 44L + musicSize <= musicBytes.size) {
-                "Web Audio music file is invalid."
-            }
-            // Mix directly into the stretched PCM buffer created above.
-            // Re-reading the file here would discard the stretched samples because
-            // they have not yet been written to disk.
-            val frames = targetDataSize / blockAlign
-            val musicFrames = musicSize / 2
-            for (frame in 0 until frames.toInt()) {
-                val sourcePosition = frame.toDouble() * musicRate.toDouble() / sampleRate.toDouble()
-                val sourceIndex = sourcePosition.toInt().coerceIn(0, musicFrames - 1)
-                val nextIndex = (sourceIndex + 1).coerceAtMost(musicFrames - 1)
-                fun musicSample(index: Int): Double {
-                    val offset = 44 + index * 2
-                    val value = (musicBytes[offset].toInt() and 0xff) or
-                        ((musicBytes[offset + 1].toInt() and 0xff) shl 8)
-                    return value.toShort().toDouble() / 32768.0
-                }
-                val fraction = sourcePosition - sourceIndex
-                val music = (musicSample(sourceIndex) * (1.0 - fraction) +
-                    musicSample(nextIndex) * fraction) * 0.16
-                for (channel in 0 until channels) {
-                    val offset = frame * blockAlign + channel * 2
-                    val original = (pcm[offset].toInt() and 0xff) or
-                        ((pcm[offset + 1].toInt() and 0xff) shl 8)
-                    val narration = original.toShort().toDouble() / 32768.0
-                    val duck = if (kotlin.math.abs(narration) > 0.018) 0.45 else 1.0
-                    val mixed = (narration + music * duck).coerceIn(-1.0, 1.0)
-                    val value = (mixed * 32767.0).toInt().coerceIn(-32768, 32767)
-                    pcm[offset] = (value and 0xff).toByte()
-                    pcm[offset + 1] = ((value ushr 8) and 0xff).toByte()
-                }
-            }
-            raf.seek(44L)
-            raf.write(pcm)
+    /** Mixes background music without changing the narration's natural duration. */
+    private fun mixBackgroundMusic(file: File, musicFile: File) {
+        val voice = file.readBytes()
+        require(voice.size >= 44 && String(voice, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+            String(voice, 8, 4, Charsets.US_ASCII) == "WAVE") {
+            "Generated narration WAV is invalid."
         }
+        fun u16(data: ByteArray, offset: Int) =
+            (data[offset].toInt() and 0xff) or ((data[offset + 1].toInt() and 0xff) shl 8)
+        fun u32(data: ByteArray, offset: Int) =
+            (data[offset].toLong() and 0xff) or ((data[offset + 1].toLong() and 0xff) shl 8) or
+                ((data[offset + 2].toLong() and 0xff) shl 16) or ((data[offset + 3].toLong() and 0xff) shl 24)
+        val channels = u16(voice, 22)
+        val sampleRate = u32(voice, 24).toInt()
+        val blockAlign = u16(voice, 32)
+        val dataSize = u32(voice, 40).toInt()
+        require(u16(voice, 20) == 1 && u16(voice, 34) == 16 && channels in 1..2 &&
+            blockAlign == channels * 2 && dataSize > 0 && 44L + dataSize <= voice.size) {
+            "Narration must be PCM-16 WAV before mixing."
+        }
+        val music = musicFile.readBytes()
+        require(music.size >= 44 && String(music, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+            String(music, 8, 4, Charsets.US_ASCII) == "WAVE" && u16(music, 20) == 1 &&
+            u16(music, 22) == 1 && u16(music, 34) == 16) {
+            "Web Audio background music must be mono PCM-16 WAV."
+        }
+        val musicRate = u32(music, 24).toInt()
+        val musicSize = u32(music, 40).toInt()
+        require(musicRate in 8_000..48_000 && musicSize >= 2 && 44L + musicSize <= music.size) {
+            "Web Audio music file is invalid."
+        }
+        val voiceFrames = dataSize / blockAlign
+        val musicFrames = musicSize / 2
+        val mixed = voice.copyOfRange(44, 44 + dataSize)
+        for (frame in 0 until voiceFrames) {
+            val musicPosition = frame.toDouble() * musicRate / sampleRate
+            val musicIndex = musicPosition.toLong().rem(musicFrames.toLong()).toInt()
+            val nextIndex = (musicIndex + 1) % musicFrames
+            val fraction = musicPosition - kotlin.math.floor(musicPosition / musicFrames) * musicFrames - musicIndex
+            fun musicSample(index: Int): Double {
+                val offset = 44 + index * 2
+                val raw = (music[offset].toInt() and 0xff) or ((music[offset + 1].toInt() and 0xff) shl 8)
+                return raw.toShort().toDouble() / 32768.0
+            }
+            val bg = (musicSample(musicIndex) * (1.0 - fraction) +
+                musicSample(nextIndex) * fraction) * 0.12
+            for (channel in 0 until channels) {
+                val offset = frame * blockAlign + channel * 2
+                val raw = (mixed[offset].toInt() and 0xff) or ((mixed[offset + 1].toInt() and 0xff) shl 8)
+                val speech = raw.toShort().toDouble() / 32768.0
+                val duck = if (kotlin.math.abs(speech) > 0.018) 0.30 else 1.0
+                val value = ((speech + bg * duck).coerceIn(-1.0, 1.0) * 32767.0)
+                    .toInt().coerceIn(-32768, 32767)
+                mixed[offset] = (value and 0xff).toByte()
+                mixed[offset + 1] = ((value ushr 8) and 0xff).toByte()
+            }
+        }
+        file.writeBytes(voice.copyOfRange(0, 44) + mixed)
     }
 
 }

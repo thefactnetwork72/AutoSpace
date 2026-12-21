@@ -31,7 +31,6 @@ import kotlin.coroutines.resumeWithException
 class VideoRenderer @Inject constructor(private val narrationGenerator: NarrationGenerator) {
     suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16"): File {
         require(scenes.isNotEmpty()) { "No scenes to render." }
-        require(scenes.sumOf { it.durationSec } == 30) { "The video must be exactly 30 seconds." }
         scenes.forEach { scene ->
             val imagePath = scene.imagePath
             require(!imagePath.isNullOrBlank()) { "Scene ${scene.id} has no image path." }
@@ -43,23 +42,22 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         }
         val music = WebAudioMusicGenerator().generate(context)
         val audio = File(context.cacheDir, "my_space_narration_${System.currentTimeMillis()}.wav")
-        narrationGenerator.createSceneTimeline(context, scenes, audio, music)
+        val timeline = narrationGenerator.createSceneTimeline(context, scenes, audio, music)
         val (width, height) = when (ratio) {
             "1:1" -> 1080 to 1080
             "16:9" -> 1920 to 1080
             else -> 1080 to 1920
         }
-        val images = scenes.map { scene ->
+        val images = scenes.mapIndexed { index, scene ->
             val item = MediaItem.Builder().setUri(Uri.fromFile(File(requireNotNull(scene.imagePath))))
-                .setImageDurationMs(scene.durationSec * 1_000L).build()
+                .setImageDurationMs(timeline.sceneDurationsMs[index]).build()
             val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
             // Keep each still image visible for its complete scene duration.
             // Avoid per-frame matrix transforms that can cause blank output on some devices.
             EditedMediaItem.Builder(item).setFrameRate(30)
                 .setEffects(Effects(emptyList(), listOf(presentation))).build()
         }
-        val audioItem = MediaItem.Builder().setUri(Uri.fromFile(audio))
-            .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(30_000L).build()).build()
+        val audioItem = MediaItem.Builder().setUri(Uri.fromFile(timeline.audioFile)).build()
         // Explicitly declare the tracks for each sequence. The deprecated list
         // constructor enables both audio and video; the audio-only sequence would
         // then synthesize a blank video track and cover the scene images.

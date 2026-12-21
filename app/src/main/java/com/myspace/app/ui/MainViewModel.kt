@@ -122,7 +122,7 @@ class MainViewModel @Inject constructor(
                 _state.value = _state.value.copy(step = next, progressMessage = message)
             }
         }.onSuccess { project ->
-            // Once automatic provider search has prepared every scene visual, automatically render the 30-second video.
+            // Once automatic provider search has prepared every scene visual, automatically render a video matching the narration length.
             _state.value = _state.value.copy(
                 project = project,
                 step = GenerationStep.COMPLETE,
