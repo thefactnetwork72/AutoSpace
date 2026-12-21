@@ -253,6 +253,7 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                     Text("Scene visuals were prepared automatically using available image sources.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                 }
                 Text("Scenes", style = MaterialTheme.typography.titleLarge)
+                Text("Automatic cinematic transitions: Fade · Zoom · Slide", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(project.scenes.size) { index ->
                 val scene = project.scenes[index]
@@ -280,7 +281,7 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             TextButton(onClick = viewModel::generate, enabled = !state.rendering) { Text("Regenerate") }
             Button(onClick = viewModel::renderVideo, enabled = !state.rendering && project.videoPath == null, modifier = Modifier.weight(1f)) {
-                Text(if (state.rendering) "Rendering…" else "Render 30s video")
+                Text(if (state.rendering) "Rendering…" else "Render video")
             }
         }
         project.videoPath?.let { path ->
