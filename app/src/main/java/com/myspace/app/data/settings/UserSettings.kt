@@ -15,6 +15,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 enum class NarrationEngine(val id: String, val label: String) {
+    KITTEN_HINDI("kitten_hindi", "Kitten TTS 2 Nano Hindi"),
     ANDROID_NETWORK("android_network", "Android Network Voice")
 }
 
@@ -48,7 +49,7 @@ class UserSettings @Inject constructor(
     }
     val customLogoPath: Flow<String?> = context.settingsStore.data.map { it[customLogoPathKey] }
     val narrationEngine: Flow<NarrationEngine> = context.settingsStore.data.map {
-        NarrationEngine.ANDROID_NETWORK
+        NarrationEngine.KITTEN_HINDI
     }
     val kittenHindiVoice: Flow<KittenHindiVoice> = context.settingsStore.data.map { prefs ->
         KittenHindiVoice.entries.firstOrNull { it.id == prefs[kittenHindiVoiceKey] } ?: KittenHindiVoice.VIKRAM
@@ -73,7 +74,7 @@ class UserSettings @Inject constructor(
     }
     suspend fun saveAudioLanguage(value: AudioLanguage) { context.settingsStore.edit { it[audioLanguageKey] = value.name } }
     suspend fun saveNarrationEngine(value: NarrationEngine) {
-        context.settingsStore.edit { it[narrationEngineKey] = NarrationEngine.ANDROID_NETWORK.name }
+        context.settingsStore.edit { it[narrationEngineKey] = NarrationEngine.KITTEN_HINDI.name }
     }
     suspend fun saveKittenHindiVoice(value: KittenHindiVoice) {
         context.settingsStore.edit { it[kittenHindiVoiceKey] = value.id }

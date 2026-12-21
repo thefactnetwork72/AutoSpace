@@ -23,7 +23,7 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         val scenes = runCatching { Json.decodeFromString<List<Scene>>(json) }.getOrElse { return Result.failure() }
         val ratio = inputData.getString(KEY_RATIO) ?: "9:16"
         val audioLanguage = inputData.getString(KEY_AUDIO_LANGUAGE) ?: "hi-IN"
-        val narrationEngine = inputData.getString(KEY_NARRATION_ENGINE) ?: "android_network"
+        val narrationEngine = inputData.getString(KEY_NARRATION_ENGINE) ?: "kitten_hindi"
         val kittenVoice = inputData.getString(KEY_KITTEN_VOICE) ?: "vikram"
         return try {
             setForeground(foregroundInfo())

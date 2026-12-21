@@ -45,7 +45,7 @@ data class MainUiState(
     val apiKeyDraft: String = "",
     val ratio: VideoRatio = VideoRatio.PORTRAIT,
     val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
-    val narrationEngine: NarrationEngine = NarrationEngine.ANDROID_NETWORK,
+    val narrationEngine: NarrationEngine = NarrationEngine.KITTEN_HINDI,
     val kittenHindiVoice: KittenHindiVoice = KittenHindiVoice.VIKRAM,
     val customLogoPath: String? = null,
     val validatingKey: Boolean = false,

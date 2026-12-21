@@ -14,9 +14,8 @@ import java.util.zip.ZipFile
 /**
  * Downloads and verifies the official Hindi-only Kitten TTS 2 Nano runtime assets.
  *
- * This class deliberately does not report the model as ready until all three
- * required files are present and validated. Phonemizer/G2P assets and inference
- * are separate integration steps; downloading weights alone is not TTS.
+ * The Hindi ONNX model, voice pack and vocabulary are downloaded and validated
+ * before the integrated eSpeak-NG -> IPA -> ONNX narration pipeline runs.
  */
 class KittenHindiModelStore(
     private val client: OkHttpClient = OkHttpClient.Builder()

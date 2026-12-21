@@ -29,7 +29,7 @@ import kotlin.coroutines.resumeWithException
 @Singleton
 @UnstableApi
 class VideoRenderer @Inject constructor(private val narrationGenerator: NarrationGenerator) {
-    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", audioLanguage: String = "hi-IN", narrationEngine: String = "android_network", kittenVoice: String = "vikram"): File {
+    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", audioLanguage: String = "hi-IN", narrationEngine: String = "kitten_hindi", kittenVoice: String = "vikram"): File {
         require(scenes.isNotEmpty()) { "No scenes to render." }
         require(scenes.sumOf { it.durationSec } == 30) { "The video must be exactly 30 seconds." }
         scenes.forEach { scene ->

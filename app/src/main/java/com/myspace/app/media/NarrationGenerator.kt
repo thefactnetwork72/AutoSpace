@@ -24,7 +24,31 @@ import kotlin.math.abs
 @Singleton
 class NarrationGenerator @Inject constructor() {
     suspend fun create(context: Context, text: String, output: File, languageTag: String, engineId: String, musicFile: File, kittenVoice: String = "vikram"): File =
-        withContext(Dispatchers.Main.immediate) {
+        if (engineId == "kitten_hindi") {
+            withContext(Dispatchers.IO) {
+                val temporary = File(context.cacheDir, "kitten_hindi_${UUID.randomUUID()}.wav")
+                try {
+                    val assets = KittenHindiModelStore().ensureDownloaded(context)
+                    EspeakHindiBridge(context).use { phonemizer ->
+                        phonemizer.initialize()
+                        val phonemes = phonemizer.phonemize(text)
+                        KittenHindiOnnx(assets, kittenVoice, speed = 1.0f).use { model ->
+                            model.synthesizePhonemes(phonemes, temporary)
+                        }
+                    }
+                    val duration = wavDurationSeconds(temporary)
+                    require(duration != null && duration > 0.0 && duration <= 30.0) {
+                        "Kitten Hindi narration is longer than 30 seconds. Shorten the story and try again."
+                    }
+                    output.parentFile?.mkdirs()
+                    temporary.copyTo(output, overwrite = true)
+                    fitWavTo30Seconds(output, musicFile)
+                    output
+                } finally {
+                    temporary.delete()
+                }
+            }
+        } else withContext(Dispatchers.Main.immediate) {
             suspendCancellableCoroutine { continuation ->
                 var engine: TextToSpeech? = null
                 var speechRate = 0.85f

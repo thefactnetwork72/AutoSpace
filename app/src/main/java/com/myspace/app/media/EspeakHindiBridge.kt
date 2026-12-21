@@ -53,7 +53,12 @@ internal class EspeakHindiBridge(private val context: Context) : AutoCloseable {
                 ZipInputStream(raw.buffered()).use { zip ->
                     while (true) {
                         val entry = zip.nextEntry ?: break
-                        val output = File(destination, entry.name).canonicalFile
+                        val relativeName = entry.name.removePrefix("espeak-ng-data/").trimEnd('/')
+                        if (relativeName.isBlank()) {
+                            zip.closeEntry()
+                            continue
+                        }
+                        val output = File(destination, relativeName).canonicalFile
                         check(output.path.startsWith(destination.canonicalPath + File.separator) ||
                             output == destination.canonicalFile) { "Invalid eSpeak data archive path." }
                         if (entry.isDirectory) {
