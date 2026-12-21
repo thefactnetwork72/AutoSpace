@@ -7,7 +7,7 @@ A native Android app that turns a short idea into a narrated 30-second story vid
 - Motivational, Emotional, and Educational story types.
 - Gemini text generation and strict storyboard JSON generation.
 - Gemini scene image generation with 9:16, 1:1, and 16:9 aspect ratios.
-- Android TextToSpeech narration.
+- Azure AI Speech Hindi Neural narration (F0 free tier; subscription key and region configured in Settings).
 - Media3 Transformer MP4 export (H.264 video + AAC audio, 30 fps).
 - Ken Burns-style gradual zoom on still-image scenes.
 - Room database for saved stories and videos.
@@ -42,10 +42,10 @@ The key is stored locally using Android Keystore-backed AES-GCM encryption and i
 
 ## Video behavior
 
-The storyboard validator requires 5–6 scenes whose durations sum to exactly 30 seconds. The renderer uses each scene image as a timed clip, applies a slow zoom, adds Android TTS narration, and exports an MP4. The generated video is copied into the device's Movies/My Space gallery folder.
+The storyboard validator requires 5–6 scenes whose durations sum to exactly 30 seconds. The renderer uses each scene image as a timed clip, applies a slow zoom, requests Hindi Neural narration from Azure AI Speech, and exports an MP4. The generated video is copied into the device's Movies/My Space gallery folder.
 
 ## Notes
 
 - Image generation is a separate Gemini API request for each scene; API availability, billing, and quota depend on the Google AI account and selected model.
-- Text-to-speech voice and language depend on the Android device's installed TTS engine and language packs.
+- Azure Speech requires a Speech resource key and region. The key is encrypted locally with Android Keystore. The Azure F0 tier currently lists 500,000 text characters per month, subject to Microsoft's terms and regional availability.
 - The app requires internet access for Gemini generation.
