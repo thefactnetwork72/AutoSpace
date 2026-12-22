@@ -52,13 +52,18 @@ class StoryRepository @Inject constructor(
         val scenes = draftScenes.mapIndexed { index, scene ->
             onStep("Searching scene ${index + 1} of ${draftScenes.size} across available providers")
             val image = File(directory, "scene_${scene.id}.png")
-            val searchedImage = imageSearch.create(scene, image)
-            check(searchedImage && image.exists() && image.length() > 0L) {
+            val searchedImage = imageSearch.create(scene, image, settings.getUnsplashAccessKey())
+            check(searchedImage != null && image.exists() && image.length() > 0L) {
                 "Scene ${index + 1}: image search failed. No fallback image was used; video generation stopped."
             }
             // Keep scene visuals clean: no narration or captions burned into the image.
-            SceneImageLabeler.applyLogo(image, customLogo)
-            scene.copy(imagePath = image.absolutePath, isFallbackImage = false)
+            SceneImageLabeler.applyLogo(image, customLogo, searchedImage.attribution)
+            scene.copy(
+                imagePath = image.absolutePath,
+                isFallbackImage = false,
+                imageAttribution = searchedImage.attribution,
+                imageAttributionUrl = searchedImage.attributionUrl
+            )
         }
         return StoryProject(title, story, scenes)
     }
