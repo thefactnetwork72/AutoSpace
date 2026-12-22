@@ -26,6 +26,7 @@ class UserSettings @Inject constructor(
     private val ratio = stringPreferencesKey("video_ratio")
     private val audioLanguageKey = stringPreferencesKey("audio_language")
     private val customLogoPathKey = stringPreferencesKey("custom_logo_path")
+    private val unsplashKey = stringPreferencesKey("encrypted_unsplash_access_key")
 
     val defaultType: Flow<StoryType> = context.settingsStore.data.map {
         runCatching { StoryType.valueOf(it[storyType] ?: StoryType.MOTIVATIONAL.name) }.getOrDefault(StoryType.MOTIVATIONAL)
@@ -37,6 +38,16 @@ class UserSettings @Inject constructor(
         runCatching { AudioLanguage.valueOf(it[audioLanguageKey] ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
     }
     val customLogoPath: Flow<String?> = context.settingsStore.data.map { it[customLogoPathKey] }
+
+    suspend fun saveUnsplashAccessKey(value: String) {
+        context.settingsStore.edit { prefs ->
+            if (value.isBlank()) prefs.remove(unsplashKey) else prefs[unsplashKey] = secureKeyStore.encrypt(value.trim())
+        }
+    }
+    suspend fun getUnsplashAccessKey(): String? {
+        val encrypted = context.settingsStore.data.first()[unsplashKey] ?: return null
+        return runCatching { secureKeyStore.decrypt(encrypted) }.getOrNull()
+    }
 
     suspend fun saveApiKey(value: String) {
         context.settingsStore.edit { prefs ->
