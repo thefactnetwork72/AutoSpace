@@ -270,6 +270,13 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                             if (scene.isFallbackImage) Text("Free image search photo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                             Text(scene.narration, style = MaterialTheme.typography.bodyMedium)
                             Text(scene.visualPrompt, style = MaterialTheme.typography.bodySmall, maxLines = 3)
+                            scene.imageAttributionUrl?.let { creditUrl ->
+                                TextButton(onClick = {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(creditUrl))) }
+                                }) {
+                                    Text(scene.imageAttribution ?: "Photo credit · Unsplash", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
                         }
                     }
                 }
