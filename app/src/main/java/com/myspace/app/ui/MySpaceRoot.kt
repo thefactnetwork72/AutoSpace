@@ -220,6 +220,7 @@ private fun GenerateScreen(
 
 @Composable
 private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: (String) -> Unit) {
+    val context = LocalContext.current
     val project = state.project
     if (project == null) {
         if (state.step != GenerationStep.IDLE) {
