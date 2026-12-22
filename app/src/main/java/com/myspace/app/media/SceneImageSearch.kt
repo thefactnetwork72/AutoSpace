@@ -13,45 +13,98 @@ import java.io.FileOutputStream
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-/** Finds scene-specific photos and rejects search results with weak keyword relevance. */
+data class ImageSearchResult(val attribution: String? = null, val attributionUrl: String? = null)
+
+/** Scene-matched image search: Unsplash first when configured, then open-license sources. */
 class SceneImageSearch {
-    suspend fun create(scene: Scene, output: File): Boolean = withContext(Dispatchers.IO) {
-        output.parentFile?.mkdirs()
-        output.delete()
-        val query = normalizeQuery(scene.visualPrompt)
-        require(query.split(" ").size >= 3) {
-            "Scene ${scene.id} has too few specific image keywords. Regenerate the scene."
-        }
+    suspend fun create(scene: Scene, output: File, unsplashAccessKey: String?): ImageSearchResult? =
+        withContext(Dispatchers.IO) {
+            output.parentFile?.mkdirs()
+            output.delete()
+            val query = normalizeQuery(scene.visualPrompt)
+            require(query.split(" ").size >= 3) {
+                "Scene ${scene.id} has too few specific image keywords. Regenerate the scene."
+            }
 
-        // Avoid broad tag-any feeds and unrelated general collections. Search providers
-        // must return a title/tag match before a downloaded image can be accepted.
-        val found = runCatching { downloadOpenverse(query, output) }.getOrDefault(false) ||
-            runCatching { downloadWikimedia(query, output) }.getOrDefault(false)
+            val unsplash = unsplashAccessKey?.takeIf { it.isNotBlank() }?.let {
+                runCatching { downloadUnsplash(query, it, output) }.getOrNull()
+            }
+            if (unsplash != null && isUsableImage(output)) return@withContext unsplash
 
-        require(found && isUsableImage(output)) {
-            "No sufficiently relevant photo was found for scene ${scene.id} (${scene.visualPrompt}). " +
-                "The app rejected unrelated images. Please retry image search."
+            val openverse = runCatching { downloadOpenverse(query, output) }.getOrDefault(false)
+            if (openverse && isUsableImage(output)) return@withContext ImageSearchResult()
+            val wikimedia = runCatching { downloadWikimedia(query, output) }.getOrDefault(false)
+            if (wikimedia && isUsableImage(output)) return@withContext ImageSearchResult()
+
+            output.delete()
+            null
         }
-        true
-    }
 
     private fun normalizeQuery(prompt: String): String =
-        prompt.lowercase()
-            .replace(Regex("[^a-z0-9 ]"), " ")
+        prompt.lowercase().replace(Regex("[^a-z0-9 ]"), " ")
             .split(Regex("\\s+"))
             .filter { it.length > 2 && it !in COMMON_WORDS }
-            .distinct()
-            .take(10)
-            .joinToString(" ")
-            .take(120)
+            .distinct().take(10).joinToString(" ").take(120)
 
     private fun relevance(text: String, query: String): Int {
         val wanted = query.split(" ").filter { it.length > 2 }.toSet()
-        if (wanted.isEmpty()) return 0
-        val actual = text.lowercase()
-            .replace(Regex("[^a-z0-9 ]"), " ")
+        val actual = text.lowercase().replace(Regex("[^a-z0-9 ]"), " ")
             .split(Regex("\\s+")).toSet()
         return wanted.count { it in actual }
+    }
+
+    private fun downloadUnsplash(query: String, key: String, output: File): ImageSearchResult? {
+        val url = "https://api.unsplash.com/search/photos?query=${enc(query)}&per_page=30&orientation=portrait&content_filter=high"
+        val request = Request.Builder().url(url)
+            .header("Authorization", "Client-ID $key")
+            .header("Accept-Version", "v1")
+            .header("Accept", "application/json")
+            .header("User-Agent", USER_AGENT).get().build()
+        return CLIENT.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                if (response.code == 401 || response.code == 403) {
+                    throw IllegalStateException("Unsplash key is invalid or not authorized. Check it in Settings.")
+                }
+                return@use null
+            }
+            val json = JSONObject(response.body?.string().orEmpty())
+            val results = json.optJSONArray("results") ?: return@use null
+            data class Candidate(val score: Int, val image: String, val download: String, val credit: String, val profile: String)
+            val candidates = buildList {
+                for (i in 0 until results.length()) {
+                    val item = results.optJSONObject(i) ?: continue
+                    val user = item.optJSONObject("user") ?: continue
+                    val metadata = buildString {
+                        append(item.optString("alt_description")).append(' ')
+                        append(item.optString("description")).append(' ')
+                        append(item.optString("slug")).append(' ')
+                    }
+                    val score = relevance(metadata, query)
+                    if (score < minOf(2, query.split(" ").size)) continue
+                    val image = item.optJSONObject("urls")?.optString("regular").orEmpty()
+                    val download = item.optJSONObject("links")?.optString("download_location").orEmpty()
+                    val name = user.optString("name").takeIf { it.isNotBlank() } ?: "Unsplash photographer"
+                    val profile = user.optJSONObject("links")?.optString("html").orEmpty()
+                    if (image.startsWith("https://") && download.startsWith("https://") && profile.startsWith("https://")) {
+                        add(Candidate(score, image, download, "Photo by $name on Unsplash", profile + "?utm_source=autospacestudio&utm_medium=referral"))
+                    }
+                }
+            }.sortedByDescending { it.score }
+
+            for (candidate in candidates) {
+                // Unsplash requires a download event when a photo is selected for use in a video.
+                runCatching {
+                    val track = Request.Builder().url(candidate.download)
+                        .header("Authorization", "Client-ID $key")
+                        .header("Accept-Version", "v1").get().build()
+                    CLIENT.newCall(track).execute().use { }
+                }
+                if (downloadImage(candidate.image, output)) {
+                    return@use ImageSearchResult(candidate.credit, candidate.profile)
+                }
+            }
+            null
+        }
     }
 
     private fun downloadOpenverse(query: String, output: File): Boolean {
@@ -93,8 +146,7 @@ class SceneImageSearch {
                     val matches = relevance(title, query)
                     if (matches < minOf(3, query.split(" ").size)) continue
                     val info = page.optJSONArray("imageinfo")?.optJSONObject(0) ?: continue
-                    val license = info.optJSONObject("extmetadata")?.optJSONObject("LicenseShortName")
-                        ?.optString("value").orEmpty()
+                    val license = info.optJSONObject("extmetadata")?.optJSONObject("LicenseShortName")?.optString("value").orEmpty()
                     val allowed = license.contains("CC0", true) || license.contains("public domain", true) ||
                         license.contains("CC BY", true) || license.contains("CC BY-SA", true)
                     if (!allowed) continue
@@ -107,8 +159,8 @@ class SceneImageSearch {
     }
 
     private fun fetchJson(url: String, consume: (JSONObject) -> Boolean): Boolean {
-        val request = Request.Builder().url(url)
-            .header("User-Agent", USER_AGENT).header("Accept", "application/json").get().build()
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT)
+            .header("Accept", "application/json").get().build()
         return runCatching {
             CLIENT.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use false
@@ -120,28 +172,26 @@ class SceneImageSearch {
     }
 
     private fun downloadFirstValid(urls: List<String>, output: File): Boolean {
-        for (url in urls.distinct()) {
-            if (!url.startsWith("https://")) continue
-            val request = Request.Builder().url(url)
-                .header("User-Agent", USER_AGENT)
-                .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8").get().build()
-            val bytes = runCatching {
-                CLIENT.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) response.body?.bytes() else null
-                }
-            }.getOrNull() ?: continue
-            if (bytes.isEmpty()) continue
-            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: continue
-            val valid = maxOf(bitmap.width, bitmap.height) >= 480 && minOf(bitmap.width, bitmap.height) >= 200
-            if (valid) {
-                val written = runCatching {
-                    FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                }.getOrDefault(false)
-                bitmap.recycle()
-                if (written && isUsableImage(output)) return true
-            } else bitmap.recycle()
-        }
+        for (url in urls.distinct()) if (downloadImage(url, output)) return true
         return false
+    }
+
+    private fun downloadImage(url: String, output: File): Boolean {
+        if (!url.startsWith("https://")) return false
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT)
+            .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8").get().build()
+        val bytes = runCatching {
+            CLIENT.newCall(request).execute().use { response -> if (response.isSuccessful) response.body?.bytes() else null }
+        }.getOrNull() ?: return false
+        if (bytes.isEmpty()) return false
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return false
+        val valid = maxOf(bitmap.width, bitmap.height) >= 480 && minOf(bitmap.width, bitmap.height) >= 200
+        if (!valid) { bitmap.recycle(); return false }
+        val written = runCatching {
+            FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }.getOrDefault(false)
+        bitmap.recycle()
+        return written && isUsableImage(output)
     }
 
     private fun isUsableImage(file: File): Boolean {
