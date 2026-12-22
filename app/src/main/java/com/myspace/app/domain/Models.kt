@@ -17,7 +17,9 @@ data class Scene(
     val visualPrompt: String,
     val durationSec: Int,
     val imagePath: String? = null,
-    val isFallbackImage: Boolean = false
+    val isFallbackImage: Boolean = false,
+    val imageAttribution: String? = null,
+    val imageAttributionUrl: String? = null
 )
 
 @Serializable
