@@ -244,6 +244,20 @@ class SceneIllustrator {
         p.color = palette[2]
         c.drawArc(RectF(cx - head - 3f, bodyTop - head - 5f, cx + head + 3f, bodyTop + head * 0.55f),
             180f, 180f, true, p)
+
+        // Small facial features and garment details make the flat character easier to read.
+        p.color = 0xFF2A211E.toInt()
+        c.drawCircle(cx - 12f * scale, bodyTop + 2f * scale, 3.8f * scale, p)
+        c.drawCircle(cx + 12f * scale, bodyTop + 2f * scale, 3.8f * scale, p)
+        p.color = 0xFF704B3B.toInt()
+        p.strokeWidth = 2.5f * scale
+        p.strokeCap = Paint.Cap.ROUND
+        c.drawLine(cx, bodyTop + 7f * scale, cx - 2f * scale, bodyTop + 14f * scale, p)
+        c.drawLine(cx - 7f * scale, bodyTop + 20f * scale, cx + 7f * scale, bodyTop + 20f * scale, p)
+        p.color = 0x55FFFFFF
+        p.strokeWidth = 3f * scale
+        c.drawLine(cx - 25f * scale, shoulder + 15f * scale, cx - 12f * scale, ground - 105f * scale, p)
+        c.drawLine(cx + 25f * scale, shoulder + 15f * scale, cx + 12f * scale, ground - 105f * scale, p)
     }
 
     private fun drawRoom(c: Canvas, p: Paint, r: Random, w: Int, h: Int, night: Boolean) {
@@ -375,6 +389,19 @@ class SceneIllustrator {
         paint.color = palette[2]
         canvas.drawArc(RectF(cx - 37f * scale + lean * 0.35f, headY - 39f * scale,
             cx + 37f * scale + lean * 0.35f, headY + 19f * scale), 180f, 180f, true, paint)
+
+        // Consistent face landmarks and subtle expression details across every animation frame.
+        val faceX = cx + lean * 0.35f
+        paint.color = 0xFF2A211E.toInt()
+        canvas.drawCircle(faceX - 12f * scale, headY + 2f * scale, 3.8f * scale, paint)
+        canvas.drawCircle(faceX + 12f * scale, headY + 2f * scale, 3.8f * scale, paint)
+        paint.color = 0xFF704B3B.toInt()
+        paint.strokeWidth = 2.5f * scale
+        paint.strokeCap = Paint.Cap.ROUND
+        canvas.drawLine(faceX, headY + 7f * scale, faceX - 2f * scale, headY + 14f * scale, paint)
+        if (action != 5 && action != 6) {
+            canvas.drawLine(faceX - 6f * scale, headY + 20f * scale, faceX + 6f * scale, headY + 20f * scale, paint)
+        }
         if (action == 5) {
             paint.color = 0xFF75CDEB.toInt()
             canvas.drawCircle(cx + 23f * scale, headY + 12f * scale + abs(fastWave) * 7f, 4f * scale, paint)
