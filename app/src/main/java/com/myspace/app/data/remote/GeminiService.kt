@@ -55,7 +55,7 @@ Do not include markdown fences or text outside the JSON object.
         )
 
     suspend fun createScenes(apiKey: String, story: String, language: AudioLanguage): Pair<String, List<Scene>> {
-        val languageInstruction = "All spoken narration must be natural ${language.label}. imageKeywords MUST remain ENGLISH ONLY for image search, regardless of narration language. Keep the image keywords culturally and contextually consistent with each narration line. Never mix English words into Hindi narration or Hindi words into English narration."
+        val languageInstruction = "Narration MUST remain concise natural Hindi in Devanagari, regardless of selected voice setting. The scene field MUST remain concise English visual description only, never image-search keywords. Each English scene must depict the exact moment spoken in its Hindi narration."
         val raw = generateText(apiKey, TEXT_MODEL, "$SCENE_SYSTEM_PROMPT\n$languageInstruction", "Story to storyboard:\n$story", "application/json")
         val cleaned = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val json = JSONObject(cleaned)
