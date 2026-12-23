@@ -19,7 +19,7 @@ import kotlin.random.Random
  * from the storyboard prompt; it performs no network requests and needs no API key.
  */
 enum class IllustrationStyle {
-    STICK_FIGURE, COMIC, PAPER_CUTOUT, PIXEL_ART, SKETCH, FLAT_VECTOR, STORYBOOK, WATERCOLOR, CLAY_3D, NEON, CHALKBOARD, ANIME, BLUEPRINT, STAINED_GLASS, VINTAGE_POSTER, LOW_POLY, MOSAIC
+    STICK_FIGURE, COMIC, PAPER_CUTOUT, PIXEL_ART, SKETCH, FLAT_VECTOR, STORYBOOK, WATERCOLOR, CLAY_3D, NEON, CHALKBOARD, ANIME, BLUEPRINT, STAINED_GLASS, VINTAGE_POSTER, LOW_POLY, MOSAIC, INK_WASH, POP_ART, UKIYO_E, ORIGAMI, LINOCUT, PASTEL, NEWSPAPER, SYNTHWAVE, SILHOUETTE, LINE_ART, GEOMETRIC, EMBROIDERY, CRAYON
 }
 
 class SceneIllustrator {
@@ -617,6 +617,158 @@ class SceneIllustrator {
                 for (y in 0 until h step 72) for (x in 0 until w step 72) {
                     p.color = tiles[((x / 72 + y / 72) % tiles.size)]
                     c.drawRect(x + 3f, y + 3f, x + 68f, y + 68f, p)
+                }
+            }
+            IllustrationStyle.INK_WASH -> {
+                p.color = 0x22F2F0E8
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x33404448
+                for (i in 0..28) {
+                    val x = ((i * 97) % w).toFloat()
+                    val y = ((i * 173) % h).toFloat()
+                    c.drawOval(RectF(x - 35f, y - 75f, x + 35f, y + 75f), p)
+                }
+            }
+            IllustrationStyle.POP_ART -> {
+                p.color = 0x22FFF000
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x55303030
+                for (y in 24..h step 28) for (x in 24..w step 28) c.drawCircle(x.toFloat(), y.toFloat(), 3.2f, p)
+                p.color = 0xFF202020.toInt()
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 12f
+                c.drawRect(8f, 8f, w - 8f, h - 8f, p)
+            }
+            IllustrationStyle.UKIYO_E -> {
+                p.color = 0x22E5D3B2
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x55734B3A
+                p.strokeWidth = 5f
+                for (i in 0..8) {
+                    val y = 680f + i * 48f
+                    c.drawArc(RectF(-90f, y - 65f, w + 90f, y + 65f), 190f, 160f, false, p)
+                }
+                p.color = 0x557A9AA5
+                for (i in 0..5) c.drawCircle(90f + i * 110f, 240f + (i % 2) * 65f, 42f, p)
+            }
+            IllustrationStyle.ORIGAMI -> {
+                val folds = intArrayOf(0x22E9A66A, 0x225D9CB5, 0x227EAD83, 0x22B68ABF)
+                for (i in 0..15) {
+                    val x = ((i * 151) % w).toFloat()
+                    val y = ((i * 227) % h).toFloat()
+                    val path = Path().apply { moveTo(x, y); lineTo(x + 125f, y + 18f); lineTo(x + 62f, y + 142f); close() }
+                    p.color = folds[i % folds.size]
+                    c.drawPath(path, p)
+                    p.color = 0x44FFFFFF
+                    c.drawLine(x, y, x + 62f, y + 142f, p)
+                }
+            }
+            IllustrationStyle.LINOCUT -> {
+                p.color = 0x22F5E7CC
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x44613B32
+                p.strokeWidth = 3f
+                for (i in -h..w step 22) c.drawLine(i.toFloat(), 0f, i + h.toFloat(), h.toFloat(), p)
+                p.color = 0xFF3B302B.toInt()
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 8f
+                c.drawRect(12f, 12f, w - 12f, h - 12f, p)
+            }
+            IllustrationStyle.PASTEL -> {
+                p.color = 0x22F5C7D8
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                val pastel = intArrayOf(0x22F7B8C8, 0x22B9DCE8, 0x22F6E2A6, 0x22C8B8E8)
+                for (i in 0..24) {
+                    p.color = pastel[i % pastel.size]
+                    val x = ((i * 113) % w).toFloat()
+                    val y = ((i * 197) % h).toFloat()
+                    c.drawCircle(x, y, 34f + (i % 4) * 13f, p)
+                }
+            }
+            IllustrationStyle.NEWSPAPER -> {
+                p.color = 0x22E8E1D0
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x55413B34
+                for (y in 90..h step 34) {
+                    c.drawRect(38f, y.toFloat(), w - 38f, y + 2f, p)
+                    c.drawRect(38f, y + 8f, w * 0.72f, y + 10f, p)
+                }
+                p.color = 0xAA292929.toInt()
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 6f
+                c.drawRect(20f, 20f, w - 20f, h - 20f, p)
+            }
+            IllustrationStyle.SYNTHWAVE -> {
+                p.color = 0xEE17102F.toInt()
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x88FF65D4.toInt()
+                c.drawCircle(w * 0.5f, h * 0.34f, 150f, p)
+                p.color = 0xAA1B163C.toInt()
+                for (y in 780..h step 26) c.drawRect(0f, y.toFloat(), w.toFloat(), y + 5f, p)
+                p.color = 0xFF42E8E0.toInt()
+                p.strokeWidth = 3f
+                for (x in 0..w step 48) c.drawLine(x.toFloat(), 760f, w * 0.5f, h.toFloat(), p)
+            }
+            IllustrationStyle.SILHOUETTE -> {
+                p.color = 0x440D1628
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x66FFE3A0
+                c.drawCircle(w * 0.76f, h * 0.22f, 112f, p)
+                p.color = 0xAA101827.toInt()
+                c.drawRect(0f, h * 0.84f, w.toFloat(), h.toFloat(), p)
+            }
+            IllustrationStyle.LINE_ART -> {
+                p.color = 0x22FFFFFF
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x55402F2A
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 2f
+                for (i in 0..14) {
+                    val x = 25f + i * 48f
+                    c.drawArc(RectF(x, 180f + (i % 3) * 40f, x + 170f, 370f + (i % 3) * 40f), 190f, 150f, false, p)
+                    c.drawLine(x, 600f, x + 110f, 900f, p)
+                }
+            }
+            IllustrationStyle.GEOMETRIC -> {
+                val shapes = intArrayOf(0x22E26C5A, 0x22569FC2, 0x22E4C65B, 0x2273A77D)
+                for (i in 0..27) {
+                    p.color = shapes[i % shapes.size]
+                    val x = ((i * 89) % w).toFloat()
+                    val y = ((i * 167) % h).toFloat()
+                    when (i % 3) {
+                        0 -> c.drawCircle(x, y, 38f + (i % 4) * 9f, p)
+                        1 -> c.drawRect(x, y, x + 82f, y + 82f, p)
+                        else -> {
+                            val path = Path().apply { moveTo(x, y); lineTo(x + 80f, y + 30f); lineTo(x + 24f, y + 105f); close() }
+                            c.drawPath(path, p)
+                        }
+                    }
+                }
+            }
+            IllustrationStyle.EMBROIDERY -> {
+                p.color = 0x22E9D9B7
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x556B473E
+                p.strokeWidth = 4f
+                p.strokeCap = Paint.Cap.ROUND
+                for (y in 30..h step 38) for (x in 30..w step 38) {
+                    c.drawLine(x.toFloat(), y.toFloat(), x + 13f, y + 13f, p)
+                    c.drawLine(x + 13f, y.toFloat(), x.toFloat(), y + 13f, p)
+                }
+                p.color = 0x668A5A7B
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 5f
+                c.drawRoundRect(RectF(18f, 18f, w - 18f, h - 18f), 20f, 20f, p)
+            }
+            IllustrationStyle.CRAYON -> {
+                p.color = 0x22FFF2D6
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x446B4435
+                p.strokeWidth = 2f
+                for (i in 0..260) {
+                    val x = ((i * 53) % w).toFloat()
+                    val y = ((i * 97) % h).toFloat()
+                    c.drawLine(x, y, x + 9f, y + 3f, p)
                 }
             }
         }
