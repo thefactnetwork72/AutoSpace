@@ -46,7 +46,7 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text("AutoSpace", style = MaterialTheme.typography.titleLarge) },
-                navigationIcon = {
+                actions = {
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "Menu") }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
