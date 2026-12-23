@@ -42,6 +42,10 @@ enum class GenerationStep(val label: String) {
     COMPLETE("Complete")
 }
 
+enum class VideoFrameRate(val fps: Int, val label: String) { FPS_25(25, "25 FPS"), FPS_30(30, "30 FPS") }
+
+enum class VideoQuality(val shortSide: Int, val label: String) { P360(360, "360p"), P480(480, "480p"), P720(720, "720p") }
+
 enum class VideoRatio(val width: Int, val height: Int, val label: String) {
     PORTRAIT(1080, 1920, "9:16"),
     SQUARE(1080, 1080, "1:1"),
