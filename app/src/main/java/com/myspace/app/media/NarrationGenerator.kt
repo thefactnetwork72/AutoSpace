@@ -115,10 +115,11 @@ class NarrationGenerator @Inject constructor() {
         val engine = suspendCancellableCoroutine<TextToSpeech> { continuation ->
             instance = TextToSpeech(context.applicationContext) { status ->
                 val tts = instance
-                if (status == TextToSpeech.SUCCESS && tts != null) continuation.resume(tts)
-                else {
+                if (status == TextToSpeech.SUCCESS && tts != null) {
+                    if (continuation.isActive) continuation.resume(tts) else tts.shutdown()
+                } else {
                     tts?.shutdown()
-                    continuation.resumeWithException(IllegalStateException(
+                    if (continuation.isActive) continuation.resumeWithException(IllegalStateException(
                         "Android Text-to-Speech is unavailable. Enable a speech engine and install the selected voice in phone settings."
                     ))
                 }
