@@ -85,7 +85,7 @@ class SceneIllustrator {
             if (mountain && !city) drawTrees(canvas, paint, random, width, height)
             drawForeground(canvas, paint, width, height, city, water)
         }
-        drawStorySubjects(canvas, paint, prompt, width, height, night, indoor, city)
+        drawStorySubjects(canvas, paint, prompt, width, height, night, indoor, city, scene.characterSeed)
 
         // Subtle vignette gives the illustrated scene depth without covering details.
         paint.shader = LinearGradient(0f, 0f, width.toFloat(), 0f,
@@ -180,9 +180,20 @@ class SceneIllustrator {
      * Adds a clear focal subject when the English scene description mentions people.
      * The restrained silhouette style keeps rendering fast and fully offline.
      */
+    private fun characterPalette(seed: Int): IntArray {
+        // Stable palette variants: one seed is shared by all scenes in a story.
+        val palettes = arrayOf(
+            intArrayOf(0xFFB85F49.toInt(), 0xFFB87958.toInt(), 0xFF302522.toInt(), 0xFF273849.toInt(), 0xFF342C2B.toInt()),
+            intArrayOf(0xFF426D91.toInt(), 0xFF8D5B43.toInt(), 0xFF211C1A.toInt(), 0xFF35414D.toInt(), 0xFF292522.toInt()),
+            intArrayOf(0xFF6B8B55.toInt(), 0xFFD09A72.toInt(), 0xFF493326.toInt(), 0xFF4B4438.toInt(), 0xFF342B25.toInt()),
+            intArrayOf(0xFF9A6B9B.toInt(), 0xFFA96F50.toInt(), 0xFF17191F.toInt(), 0xFF3D3448.toInt(), 0xFF29242B.toInt())
+        )
+        return palettes[seed.absoluteValue % palettes.size]
+    }
+
     private fun drawStorySubjects(
         c: Canvas, p: Paint, prompt: String, w: Int, h: Int,
-        night: Boolean, indoor: Boolean, city: Boolean
+        night: Boolean, indoor: Boolean, city: Boolean, characterSeed: Int
     ) {
         val people = listOf("person", "people", "man", "woman", "boy", "girl", "child",
             "student", "teacher", "farmer", "worker", "family", "mother", "father",
@@ -196,20 +207,22 @@ class SceneIllustrator {
         val bodyTop = ground - 250f * scale
         val shoulder = bodyTop + 52f * scale
 
+        val palette = characterPalette(characterSeed)
+
         // Soft ground shadow anchors the subject in the environment.
         p.color = 0x44000000
         c.drawOval(RectF(cx - 76f * scale, ground - 13f, cx + 76f * scale, ground + 8f), p)
 
         // Legs and shoes.
-        p.color = 0xFF273849.toInt()
+        p.color = palette[3]
         c.drawRoundRect(RectF(cx - 34f * scale, ground - 104f * scale, cx - 5f * scale, ground - 8f), 12f, 12f, p)
         c.drawRoundRect(RectF(cx + 5f * scale, ground - 104f * scale, cx + 34f * scale, ground - 8f), 12f, 12f, p)
-        p.color = 0xFF342C2B.toInt()
+        p.color = palette[4]
         c.drawRoundRect(RectF(cx - 43f * scale, ground - 17f, cx - 1f * scale, ground), 9f, 9f, p)
         c.drawRoundRect(RectF(cx + 1f * scale, ground - 17f, cx + 46f * scale, ground), 9f, 9f, p)
 
         // Clothing uses a warm/cool palette according to the scene lighting.
-        p.color = if (night) 0xFF54758D.toInt() else 0xFFB85F49.toInt()
+        p.color = palette[0]
         val torso = Path().apply {
             moveTo(cx - 48f * scale, shoulder)
             quadTo(cx, bodyTop + 24f * scale, cx + 48f * scale, shoulder)
@@ -220,7 +233,7 @@ class SceneIllustrator {
         c.drawPath(torso, p)
 
         // Arms rest naturally at the sides.
-        p.color = 0xFFB87958.toInt()
+        p.color = palette[1]
         p.strokeWidth = 19f * scale
         p.strokeCap = Paint.Cap.ROUND
         c.drawLine(cx - 42f * scale, shoulder + 8f * scale, cx - 60f * scale, ground - 118f * scale, p)
@@ -228,7 +241,7 @@ class SceneIllustrator {
 
         // Head and hair silhouette.
         c.drawCircle(cx, bodyTop, head, p)
-        p.color = 0xFF302522.toInt()
+        p.color = palette[2]
         c.drawArc(RectF(cx - head - 3f, bodyTop - head - 5f, cx + head + 3f, bodyTop + head * 0.55f),
             180f, 180f, true, p)
     }
@@ -279,6 +292,7 @@ class SceneIllustrator {
         val bodyTop = ground - 250f * scale
         val shoulder = bodyTop + 52f * scale
         val hip = ground - 92f * scale
+        val palette = characterPalette(scene.characterSeed)
         val phase = t * (Math.PI * 2.0).toFloat()
         val stride = if (profile == 1) kotlin.math.sin(phase) * 30f else kotlin.math.sin(phase) * 5f
         val breathe = kotlin.math.sin(phase) * 3.5f
@@ -289,7 +303,7 @@ class SceneIllustrator {
         }
 
         // Cover the old static torso and redraw a gently moving silhouette.
-        paint.color = if (night) 0xFF54758D.toInt() else 0xFFB85F49.toInt()
+        paint.color = palette[0]
         val torso = Path().apply {
             moveTo(cx - 52f * scale, shoulder + breathe)
             quadTo(cx, bodyTop + 18f * scale + breathe, cx + 52f * scale, shoulder + breathe)
@@ -300,19 +314,19 @@ class SceneIllustrator {
         canvas.drawPath(torso, paint)
 
         // Alternating legs create a readable walk cycle without a rig or extra assets.
-        paint.color = 0xFF273849.toInt()
+        paint.color = palette[3]
         paint.strokeWidth = 25f * scale
         paint.strokeCap = Paint.Cap.ROUND
         val leftSwing = stride
         val rightSwing = -stride
         canvas.drawLine(cx - 18f * scale, hip, cx - 20f * scale + leftSwing, ground - 12f * scale, paint)
         canvas.drawLine(cx + 18f * scale, hip, cx + 20f * scale + rightSwing, ground - 12f * scale, paint)
-        paint.color = 0xFF342C2B.toInt()
+        paint.color = palette[4]
         canvas.drawRoundRect(RectF(cx - 42f * scale + leftSwing, ground - 20f * scale, cx - 2f * scale + leftSwing, ground), 9f, 9f, paint)
         canvas.drawRoundRect(RectF(cx + 2f * scale + rightSwing, ground - 20f * scale, cx + 44f * scale + rightSwing, ground), 9f, 9f, paint)
 
         // Arms swing opposite the legs while walking; otherwise use a restrained gesture.
-        paint.color = 0xFFB87958.toInt()
+        paint.color = palette[1]
         paint.strokeWidth = 18f * scale
         val armSwing = if (profile == 1) stride * 0.72f else kotlin.math.sin(phase) * 8f
         val leftHandX = cx - 62f * scale - armSwing
@@ -323,9 +337,9 @@ class SceneIllustrator {
         canvas.drawLine(cx + 44f * scale, shoulder + breathe, rightHandX, rightHandY, paint)
 
         // Keep head/hair stable so the motion reads as body movement, not image jitter.
-        paint.color = 0xFFB87958.toInt()
+        paint.color = palette[1]
         canvas.drawCircle(cx, bodyTop + breathe * 0.35f, 34f * scale, paint)
-        paint.color = 0xFF302522.toInt()
+        paint.color = palette[2]
         canvas.drawArc(RectF(cx - 37f * scale, bodyTop - 39f * scale, cx + 37f * scale, bodyTop + 19f * scale), 180f, 180f, true, paint)
     }
 
