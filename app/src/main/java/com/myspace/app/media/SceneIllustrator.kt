@@ -24,9 +24,9 @@ class SceneIllustrator {
         val height = 1280
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val seed = (scene.visualPrompt + scene.narration + scene.id).hashCode()
+        val seed = (scene.narration + scene.id).hashCode()
         val random = Random(seed)
-        val prompt = (scene.visualPrompt + " " + scene.narration).lowercase()
+        // Narration is the sole creative input; visualPrompt is intentionally ignored.\n        val prompt = scene.narration.lowercase()
         val night = listOf("night", "midnight", "dark", "stars", "moon").any(prompt::contains)
         val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior").any(prompt::contains)
         val city = listOf("city", "town", "street", "building", "urban", "road", "market").any(prompt::contains)
@@ -195,4 +195,110 @@ class SceneIllustrator {
         p.color = 0xFF594A42.toInt()
         c.drawRect(0f, h * 0.91f, w.toFloat(), h.toFloat(), p)
     }
+
+    /**
+     * Creates a low-memory sequence of illustrated frames from the spoken narration.
+     * The scene meaning is inferred from the narration, then motion is layered over
+     * one reusable background. Frames are written one at a time (never retained in RAM).
+     */
+    fun renderAnimatedFrames(scene: Scene, outputDir: File, durationMs: Long, fps: Int = 8): List<Pair<File, Long>> {
+        outputDir.mkdirs()
+        val baseFile = File(outputDir, "base_${scene.id}.png")
+        create(scene, baseFile)
+        val base = android.graphics.BitmapFactory.decodeFile(baseFile.absolutePath)
+            ?: throw IllegalStateException("Could not decode illustrated scene.")
+        val frameCount = ((durationMs.coerceAtLeast(1L) * fps) / 1000L).toInt().coerceIn(1, 240)
+        val frameDuration = durationMs / frameCount
+        val remainder = durationMs % frameCount
+        val narration = scene.narration.lowercase()
+        // Select a motion grammar from the meaning/action of the narration, not storyboard keywords.
+        val profile = when {
+            listOf("walk", "चल", "यात्रा", "सफर", "आगे बढ़", "journey", "travel").any(narration::contains) -> 1
+            listOf("rain", "बारिश", "वर्षा", "storm", "तूफान", "बादल").any(narration::contains) -> 2
+            listOf("sea", "समुद्र", "लहर", "नदी", "river", "water", "पानी").any(narration::contains) -> 3
+            listOf("dream", "सपना", "hope", "उम्मीद", "आशा", "future", "भविष्य").any(narration::contains) -> 4
+            listOf("learn", "सीख", "ज्ञान", "book", "किताब", "study", "पढ़").any(narration::contains) -> 5
+            listOf("success", "सफल", "जीत", "विजय", "achieve", "कामयाब").any(narration::contains) -> 6
+            else -> 0
+        }
+        val frames = ArrayList<Pair<File, Long>>(frameCount)
+        try {
+            repeat(frameCount) { index ->
+                val t = index.toFloat() / frameCount.coerceAtLeast(1)
+                val frame = android.graphics.Bitmap.createBitmap(base.width, base.height, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(frame)
+                val zoom = 1.0f + 0.035f * t
+                val sw = base.width * zoom
+                val sh = base.height * zoom
+                val drift = kotlin.math.sin(t * Math.PI * 2.0).toFloat() * 12f
+                val dst = RectF((base.width - sw) / 2f + drift, (base.height - sh) / 2f, (base.width + sw) / 2f + drift, (base.height + sh) / 2f)
+                canvas.drawBitmap(base, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                when (profile) {
+                    1 -> { // forward journey: drifting depth particles and moving ground light
+                        repeat(16) { n ->
+                            val x = ((n * 97f + t * 520f) % base.width)
+                            val y = (base.height * (0.42f + (n % 7) * 0.075f))
+                            p.color = 0x66FFF0C2
+                            canvas.drawCircle(x, y, 2.5f + (n % 3), p)
+                        }
+                    }
+                    2 -> { // weather: falling rain streaks
+                        p.color = 0x887FE3F5.toInt(); p.strokeWidth = 3f
+                        repeat(95) { n ->
+                            val x = (n * 83f + t * 760f) % (base.width + 80f) - 40f
+                            val y = (n * 137f + t * 1250f) % base.height
+                            canvas.drawLine(x, y, x - 16f, y + 34f, p)
+                        }
+                    }
+                    3 -> { // flowing water: moving shimmer bands
+                        p.color = 0x88DDFBFF.toInt()
+                        repeat(26) { n ->
+                            val x = (n * 61f + t * 360f) % (base.width + 120f) - 60f
+                            val y = base.height * (0.62f + (n % 9) * 0.035f)
+                            canvas.drawRoundRect(RectF(x, y, x + 45f, y + 4f), 3f, 3f, p)
+                        }
+                    }
+                    4 -> { // hopeful/dreamlike narration: rising glowing motes
+                        repeat(34) { n ->
+                            val x = (n * 71f + kotlin.math.sin(t * 6.28f + n) * 28f) % base.width
+                            val y = base.height - ((n * 43f + t * 680f) % base.height)
+                            p.color = 0x99FFE6A6.toInt()
+                            canvas.drawCircle(x, y, 2f + (n % 4), p)
+                        }
+                    }
+                    5 -> { // learning: gentle moving light across the scene
+                        val x = -base.width * 0.35f + t * base.width * 1.7f
+                        p.shader = LinearGradient(x, 0f, x + base.width * 0.42f, base.height, 0x00FFFFFF, 0x33FFF3C4, Shader.TileMode.CLAMP)
+                        canvas.drawRect(0f, 0f, base.width.toFloat(), base.height.toFloat(), p)
+                        p.shader = null
+                    }
+                    6 -> { // achievement: subtle rays and celebratory sparks
+                        repeat(30) { n ->
+                            val angle = n * 0.2094f
+                            val radius = 90f + ((t * 430f + n * 17f) % 360f)
+                            val cx = base.width * 0.5f + kotlin.math.cos(angle) * radius
+                            val cy = base.height * 0.36f + kotlin.math.sin(angle) * radius
+                            p.color = 0x99FFE6A6.toInt()
+                            canvas.drawCircle(cx, cy, 2.5f, p)
+                        }
+                    }
+                    else -> { // natural ambient motion for general narration
+                        p.color = 0x44FFFFFF
+                        val x = (t * base.width * 1.3f) % (base.width + 180f) - 90f
+                        canvas.drawOval(RectF(x, 180f + 70f * kotlin.math.sin(t * 6.28f), x + 110f, 205f + 70f * kotlin.math.sin(t * 6.28f)), p)
+                    }
+                }
+                val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
+                FileOutputStream(file).use { frame.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                frame.recycle()
+                frames += file to (frameDuration + if (index == frameCount - 1) remainder else 0L)
+            }
+        } finally {
+            base.recycle()
+            baseFile.delete()
+        }
+        return frames
+    }
+
 }
