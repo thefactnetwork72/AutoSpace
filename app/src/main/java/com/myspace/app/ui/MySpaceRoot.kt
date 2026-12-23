@@ -208,9 +208,7 @@ private fun GenerateScreen(
                 Column(Modifier.padding(16.dp)) {
                     Text("Story ready: ${it.title}", style = MaterialTheme.typography.titleMedium)
                     Text("${it.scenes.size} scenes · ${it.scenes.sumOf { scene -> scene.durationSec }} seconds")
-                    if (it.scenes.any { scene -> scene.isFallbackImage }) {
-                        Text("Scene visuals were prepared automatically using available image sources.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                    }
+                    Text("Backgrounds are illustrated offline on your device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                     TextButton(onClick = onResult) { Text("View result") }
                 }
             }
@@ -250,9 +248,7 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
             item {
                 Text(project.title, style = MaterialTheme.typography.headlineSmall)
                 Text(project.story, style = MaterialTheme.typography.bodyLarge)
-                if (project.scenes.any { it.isFallbackImage }) {
-                    Text("Scene visuals were prepared automatically using available image sources.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                }
+                Text("Backgrounds are illustrated offline on your device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                 Text("Scenes", style = MaterialTheme.typography.titleLarge)
                 Text("Random cinematic transitions: Fade · Zoom · Horizontal/Vertical Slide · Wipe · Circle Reveal · Diagonal Wipe · Flash", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -268,16 +264,9 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Scene ${scene.id} · ${scene.durationSec}s", style = MaterialTheme.typography.titleSmall)
-                            if (scene.isFallbackImage) Text("Free image search photo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                            if (scene.isFallbackImage) Text("Offline illustrated background", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                             Text(scene.narration, style = MaterialTheme.typography.bodyMedium)
                             Text(scene.visualPrompt, style = MaterialTheme.typography.bodySmall, maxLines = 3)
-                            scene.imageAttributionUrl?.let { creditUrl ->
-                                TextButton(onClick = {
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(creditUrl))) }
-                                }) {
-                                    Text(scene.imageAttribution ?: "Photo credit · Unsplash", style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
                         }
                     }
                 }
@@ -357,7 +346,6 @@ private fun SavedScreen(state: MainUiState, viewModel: MainViewModel, onPlay: (S
 private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     var showKey by remember { mutableStateOf(false) }
-    var showUnsplashKey by remember { mutableStateOf(false) }
     var defaultType by remember(state.storyType) { mutableStateOf(state.storyType) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -396,32 +384,6 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
         }
         Text(if (state.apiKeyConfigured) "An API key is saved on this device." else "No API key saved.", color = MaterialTheme.colorScheme.primary)
         HorizontalDivider()
-        Text("Unsplash Access Key (optional)", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            value = state.unsplashKeyDraft,
-            onValueChange = viewModel::setUnsplashKey,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            label = { Text("Paste Unsplash Access Key") },
-            visualTransformation = if (showUnsplashKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
-            trailingIcon = {
-                IconButton(onClick = { showUnsplashKey = !showUnsplashKey }) {
-                    Icon(if (showUnsplashKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Show or hide key")
-                }
-            }
-        )
-        Text(
-            if (state.unsplashKeyConfigured) "Unsplash key saved encrypted on this device. Leave blank to keep it." else
-                "Optional: add an Unsplash API Access Key to prioritize scene-matched Unsplash photos. Without it, the app uses Openverse and Wikimedia Commons.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = viewModel::saveUnsplashKey, enabled = state.unsplashKeyDraft.isNotBlank(), modifier = Modifier.weight(1f)) {
-                Text("Save Unsplash key")
-            }
-        }
         HorizontalDivider()
         Text("Default story type", style = MaterialTheme.typography.titleMedium)
         StoryType.entries.forEach { type ->
