@@ -42,7 +42,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         FADE, ZOOM, SLIDE_HORIZONTAL, SLIDE_VERTICAL, WIPE, CIRCLE_REVEAL, DIAGONAL_WIPE, FLASH
     }
 
-    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI): File {
+    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 720): File {
         require(scenes.isNotEmpty()) { "No scenes to render." }
         scenes.forEach { scene ->
             val imagePath = scene.imagePath
@@ -56,10 +56,12 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         val music = WebAudioMusicGenerator().generate(context)
         val audio = File(context.cacheDir, "my_space_narration_${System.currentTimeMillis()}.wav")
         val timeline = narrationGenerator.createSceneTimeline(context, scenes, audio, music, language)
+        val shortSide = quality.coerceIn(360, 720)
+        val longSide = (((shortSide * 16f / 9f) + 1f).toInt() / 2) * 2
         val (width, height) = when (ratio) {
-            "1:1" -> 1080 to 1080
-            "16:9" -> 1920 to 1080
-            else -> 1080 to 1920
+            "1:1" -> shortSide to shortSide
+            "16:9" -> longSide to shortSide
+            else -> shortSide to longSide
         }
         require(timeline.sceneDurationsMs.size == scenes.size && timeline.sceneDurationsMs.all { it > 0L }) {
             "Narration timeline does not match the scene count. Generate narration again."
@@ -72,7 +74,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             val item = MediaItem.Builder().setUri(Uri.fromFile(clip.file))
                 .setImageDurationMs(clip.durationMs).build()
             val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
-            EditedMediaItem.Builder(item).setFrameRate(30)
+            EditedMediaItem.Builder(item).setFrameRate(frameRate.coerceIn(25, 30))
                 .setEffects(Effects(emptyList(), listOf(presentation))).build()
         }
         val audioItem = MediaItem.Builder().setUri(Uri.fromFile(timeline.audioFile)).build()
