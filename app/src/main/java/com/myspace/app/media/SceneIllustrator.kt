@@ -269,7 +269,7 @@ class SceneIllustrator {
                         }
                     }
                     5 -> { // learning: gentle moving light across the scene
-                        val x = -base.width * 0.35f + t * base.width * 1.7f
+                        val x = -base.width.toFloat() * 0.35f + t * base.width.toFloat() * 1.7f
                         p.shader = LinearGradient(x, 0f, x + base.width * 0.42f, base.height, 0x00FFFFFF, 0x33FFF3C4, Shader.TileMode.CLAMP)
                         canvas.drawRect(0f, 0f, base.width.toFloat(), base.height.toFloat(), p)
                         p.shader = null
