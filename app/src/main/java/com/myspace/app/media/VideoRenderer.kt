@@ -53,75 +53,85 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             BitmapFactory.decodeFile(imageFile.absolutePath, bounds)
             require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Scene ${scene.id} image is invalid; regenerate the scene visuals." }
         }
+
         val music = WebAudioMusicGenerator().generate(context)
         val audio = File(context.cacheDir, "my_space_narration_${System.currentTimeMillis()}.wav")
-        val timeline = narrationGenerator.createSceneTimeline(context, scenes, audio, music, language)
-        val shortSide = quality.coerceIn(360, 720)
-        val longSide = (((shortSide * 16f / 9f) + 1f).toInt() / 2) * 2
-        val (width, height) = when (ratio) {
-            "1:1" -> shortSide to shortSide
-            "16:9" -> longSide to shortSide
-            else -> shortSide to longSide
-        }
-        require(timeline.sceneDurationsMs.size == scenes.size && timeline.sceneDurationsMs.all { it > 0L }) {
-            "Narration timeline does not match the scene count. Generate narration again."
-        }
-
-        // Transition frames are inserted into the existing scene timeline, so total video
-        // duration remains exactly equal to the narration duration.
-        val visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height)
-        val images = visualClips.map { clip ->
-            val item = MediaItem.Builder().setUri(Uri.fromFile(clip.file))
-                .setImageDurationMs(clip.durationMs).build()
-            val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
-            EditedMediaItem.Builder(item).setFrameRate(frameRate.coerceIn(25, 30))
-                .setEffects(Effects(emptyList(), listOf(presentation))).build()
-        }
-        val audioItem = MediaItem.Builder().setUri(Uri.fromFile(timeline.audioFile)).build()
-        val videoSequence = EditedMediaItemSequence.withVideoFrom(images)
-        val audioSequence = EditedMediaItemSequence.withAudioFrom(
-            listOf(EditedMediaItem.Builder(audioItem).build())
-        )
-        val composition = Composition.Builder(videoSequence, audioSequence).build()
-        output.parentFile?.mkdirs()
-        if (output.exists() && !output.delete()) {
-            throw IllegalStateException("Cannot replace the previous video file. Free storage and try again.")
-        }
-        return withContext(Dispatchers.Main.immediate) {
-            suspendCancellableCoroutine { continuation ->
-                val transformer = Transformer.Builder(context)
-                    .setVideoMimeType(MimeTypes.VIDEO_H264)
-                    .setAudioMimeType(MimeTypes.AUDIO_AAC)
-                    .addListener(object : Transformer.Listener {
-                        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                            if (continuation.isActive) continuation.resume(output)
-                        }
-
-                        override fun onError(
-                            composition: Composition,
-                            exportResult: ExportResult,
-                            exportException: ExportException
-                        ) {
-                            if (continuation.isActive) {
-                                val details = generateSequence(exportException as Throwable?) { it.cause }
-                                    .mapNotNull { it.message?.takeIf(String::isNotBlank) }
-                                    .distinct()
-                                    .take(4)
-                                    .joinToString(" → ")
-                                continuation.resumeWithException(
-                                    IllegalStateException(
-                                        "Video export/muxer failed: ${details.ifBlank { exportException.javaClass.simpleName }}",
-                                        exportException
-                                    )
-                                )
-                            }
-                        }
-                    }).build()
-                continuation.invokeOnCancellation {
-                    Handler(Looper.getMainLooper()).post { transformer.cancel() }
-                }
-                transformer.start(composition, output.absolutePath)
+        var visualClips: List<VisualClip> = emptyList()
+        var exportSucceeded = false
+        try {
+            val timeline = narrationGenerator.createSceneTimeline(context, scenes, audio, music, language)
+            val shortSide = quality.coerceIn(360, 720)
+            val longSide = (((shortSide * 16f / 9f) + 1f).toInt() / 2) * 2
+            val (width, height) = when (ratio) {
+                "1:1" -> shortSide to shortSide
+                "16:9" -> longSide to shortSide
+                else -> shortSide to longSide
             }
+            require(timeline.sceneDurationsMs.size == scenes.size && timeline.sceneDurationsMs.all { it > 0L }) {
+                "Narration timeline does not match the scene count. Generate narration again."
+            }
+
+            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height)
+            val images = visualClips.map { clip ->
+                val item = MediaItem.Builder().setUri(Uri.fromFile(clip.file))
+                    .setImageDurationMs(clip.durationMs).build()
+                val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+                EditedMediaItem.Builder(item).setFrameRate(frameRate.coerceIn(25, 30))
+                    .setEffects(Effects(emptyList(), listOf(presentation))).build()
+            }
+            val audioItem = MediaItem.Builder().setUri(Uri.fromFile(timeline.audioFile)).build()
+            val videoSequence = EditedMediaItemSequence.withVideoFrom(images)
+            val audioSequence = EditedMediaItemSequence.withAudioFrom(
+                listOf(EditedMediaItem.Builder(audioItem).build())
+            )
+            val composition = Composition.Builder(videoSequence, audioSequence).build()
+            output.parentFile?.mkdirs()
+            if (output.exists() && !output.delete()) {
+                throw IllegalStateException("Cannot replace the previous video file. Free storage and try again.")
+            }
+            val result = withContext(Dispatchers.Main.immediate) {
+                suspendCancellableCoroutine { continuation ->
+                    val transformer = Transformer.Builder(context)
+                        .setVideoMimeType(MimeTypes.VIDEO_H264)
+                        .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                        .addListener(object : Transformer.Listener {
+                            override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                                if (continuation.isActive) continuation.resume(output)
+                            }
+
+                            override fun onError(
+                                composition: Composition,
+                                exportResult: ExportResult,
+                                exportException: ExportException
+                            ) {
+                                if (continuation.isActive) {
+                                    val details = generateSequence(exportException as Throwable?) { it.cause }
+                                        .mapNotNull { it.message?.takeIf(String::isNotBlank) }
+                                        .distinct()
+                                        .take(4)
+                                        .joinToString(" → ")
+                                    continuation.resumeWithException(
+                                        IllegalStateException(
+                                            "Video export/muxer failed: ${details.ifBlank { exportException.javaClass.simpleName }}",
+                                            exportException
+                                        )
+                                    )
+                                }
+                            }
+                        }).build()
+                    continuation.invokeOnCancellation {
+                        Handler(Looper.getMainLooper()).post { transformer.cancel() }
+                    }
+                    transformer.start(composition, output.absolutePath)
+                }
+            }
+            exportSucceeded = true
+            return result
+        } finally {
+            audio.delete()
+            music.delete()
+            visualClips.firstOrNull()?.file?.parentFile?.deleteRecursively()
+            if (!exportSucceeded) output.delete()
         }
     }
 
