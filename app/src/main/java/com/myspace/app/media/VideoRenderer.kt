@@ -150,7 +150,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         try {
             scenes.forEachIndexed { index, scene ->
                 val duration = sceneDurationsMs[index]
-                val transitionDuration = if (index < scenes.lastIndex && duration > 600L) minOf(400L, duration / 4L) else 0L
+                val transitionDuration = if (index < scenes.lastIndex && duration > 3_000L) 3_000L else 0L
                 val contentDuration = duration - transitionDuration
                 val animatedDir = File(folder, "animated_scene_${index}").apply { mkdirs() }
                 val animatedFrames = SceneIllustrator().renderAnimatedFrames(scene, animatedDir, contentDuration, 8, illustrationStyle)
@@ -161,7 +161,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                     val firstBitmap = decodeCover(animatedFrames.last().first, width, height)
                     val secondBitmap = decodeCover(nextImage, width, height)
                     try {
-                        val frameCount = 10
+                        val frameCount = 30
                         val frameDuration = transitionDuration / frameCount
                         val remainder = transitionDuration % frameCount
                         val effect = TransitionEffect.values().random()
