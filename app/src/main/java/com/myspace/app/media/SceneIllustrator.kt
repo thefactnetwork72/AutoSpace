@@ -24,7 +24,7 @@ enum class IllustrationStyle {
 }
 
 class SceneIllustrator {
-    fun create(scene: Scene, output: File, includeStaticSubject: Boolean = true, style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR) {
+    fun create(scene: Scene, output: File, includeStaticSubject: Boolean = true, style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR, includeSceneElements: Boolean = true) {
         output.parentFile?.mkdirs()
         val width = 720
         val height = 1280
@@ -91,8 +91,10 @@ class SceneIllustrator {
             drawForeground(canvas, paint, width, height, city, water)
         }
         if (includeStaticSubject) drawStorySubjects(canvas, paint, prompt, width, height, night, indoor, city, scene.characterSeed)
-        drawSceneProps(canvas, paint, prompt, width, height, indoor, scene.id)
-        drawSupportingCharacters(canvas, paint, prompt, width, height, scene.characterSeed, scene.id)
+        if (includeSceneElements) {
+            drawSceneProps(canvas, paint, prompt, width, height, indoor, scene.id, 0f)
+            drawSupportingCharacters(canvas, paint, prompt, width, height, scene.characterSeed, scene.id, 0f)
+        }
 
         // Subtle vignette gives the illustrated scene depth without covering details.
         paint.shader = LinearGradient(0f, 0f, width.toFloat(), 0f,
@@ -270,7 +272,7 @@ class SceneIllustrator {
 
 
     /** Draws scene-relevant objects with deterministic variation for each scene. */
-    private fun drawSceneProps(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, indoor: Boolean, sceneId: Int) {
+    private fun drawSceneProps(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, indoor: Boolean, sceneId: Int, t: Float) {
         val groups = listOf(
             "book" to listOf("book", "study", "school", "student", "library", "read"),
             "laptop" to listOf("laptop", "computer", "office", "work", "technology"),
@@ -312,7 +314,10 @@ class SceneIllustrator {
         candidates.distinct().shuffled(random).take(2 + random.nextInt(2)).forEachIndexed { index, prop ->
             val x = if (index % 2 == 0) 48f + index * 20f else w - 145f - index * 15f
             val y = h * (0.79f + (index % 2) * 0.045f)
-            c.save(); c.translate(x, y); c.scale(0.72f + random.nextFloat() * 0.32f, 0.72f + random.nextFloat() * 0.32f)
+            val phase = t * (Math.PI * 2.0).toFloat() + index * 1.37f + (sceneId % 7)
+            val bob = kotlin.math.sin(phase) * if (prop == "ball") 15f else 3.5f
+            val sway = kotlin.math.sin(phase * 0.7f) * if (prop in listOf("plant", "tree", "flower", "sailboat", "boat", "candle")) 5f else 1.5f
+            c.save(); c.translate(x + sway, y + bob); c.rotate(if (prop == "ball") kotlin.math.sin(phase) * 18f else sway * 0.35f); c.scale(0.72f + random.nextFloat() * 0.32f, 0.72f + random.nextFloat() * 0.32f)
             when (prop) {
                 "book" -> { p.color = 0xFFB94F45.toInt(); c.drawRoundRect(RectF(0f,-95f,86f,0f),6f,6f,p); p.color=0xFFFFE5B5.toInt(); c.drawRect(8f,-87f,78f,-8f,p); p.color=0xFF76523A.toInt(); c.drawLine(43f,-85f,43f,-10f,p) }
                 "laptop" -> { p.color=0xFF394B5B.toInt(); c.drawRoundRect(RectF(0f,-82f,112f,-8f),7f,7f,p); p.color=0xFF8CCBD2.toInt(); c.drawRoundRect(RectF(8f,-74f,104f,-18f),4f,4f,p) }
@@ -351,7 +356,7 @@ class SceneIllustrator {
 
 
     /** Adds small supporting people so crowd, family and teamwork scenes are not always solo. */
-    private fun drawSupportingCharacters(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, seed: Int, sceneId: Int) {
+    private fun drawSupportingCharacters(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, seed: Int, sceneId: Int, t: Float) {
         val people = listOf("person","people","man","woman","boy","girl","child","student","teacher","farmer","worker","family","mother","father","friend","team","crowd","group","doctor","nurse","traveler","traveller","character","hero").any(prompt::contains)
         if (!people) return
         val random = Random(seed xor sceneId xor prompt.hashCode())
@@ -364,6 +369,10 @@ class SceneIllustrator {
             val ground = h * 0.90f
             val scale = if (i == 0) 0.48f else 0.56f
             val palette = characterPalette(random.nextInt())
+            val phase = t * (Math.PI * 2.0).toFloat() + i * 1.8f
+            val bob = kotlin.math.sin(phase) * 4f
+            val armSwing = kotlin.math.sin(phase) * 7f
+            c.save(); c.translate(0f, bob)
             p.color = 0x44000000
             c.drawOval(RectF(x-35f,ground-5f,x+35f,ground+8f),p)
             p.color = palette[3]
@@ -373,9 +382,9 @@ class SceneIllustrator {
             val torso=Path().apply { moveTo(x-25f,ground-150f); quadTo(x,ground-166f,x+25f,ground-150f); lineTo(x+20f,ground-68f); lineTo(x-20f,ground-68f); close() }
             c.drawPath(torso,p)
             p.color=palette[1]; p.strokeWidth=10f; p.strokeCap=Paint.Cap.ROUND
-            c.drawLine(x-22f,ground-140f,x-31f,ground-78f,p); c.drawLine(x+22f,ground-140f,x+31f,ground-78f,p)
+            c.drawLine(x-22f,ground-140f,x-31f-armSwing,ground-78f,p); c.drawLine(x+22f,ground-140f,x+31f+armSwing,ground-78f,p)
             p.color=palette[2]; c.drawCircle(x,ground-184f,22f,p)
-            c.save(); c.translate(x,ground-184f); c.scale(scale,scale); c.restore()
+            c.restore()
         }
     }
 
@@ -1019,7 +1028,7 @@ class SceneIllustrator {
         val baseFile = File(outputDir, "base_${scene.id}.png")
         // Render background only: the animated subject is drawn once per frame below.
         // This prevents the static pose from showing through or ghosting behind motion.
-        create(scene, baseFile, includeStaticSubject = false, style = style)
+        create(scene, baseFile, includeStaticSubject = false, style = style, includeSceneElements = false)
         val base = android.graphics.BitmapFactory.decodeFile(baseFile.absolutePath)
             ?: throw IllegalStateException("Could not decode illustrated scene.")
         val frameCount = ((durationMs.coerceAtLeast(1L) * fps) / 1000L).toInt().coerceIn(1, 240)
@@ -1144,6 +1153,10 @@ class SceneIllustrator {
                     }
                 }
                 drawDepthForeground(canvas, base.width, base.height, t, narration, p)
+                val prompt = scene.visualPrompt.lowercase()
+                val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior").any(prompt::contains)
+                drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t)
+                drawSupportingCharacters(canvas, p, prompt, base.width, base.height, scene.characterSeed, scene.id, t)
                 drawAnimatedSubject(canvas, scene, t, action, p, style)
                 applyStyleTreatment(canvas, base.width, base.height, style)
                 val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
