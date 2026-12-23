@@ -51,7 +51,7 @@ Do not include markdown fences or text outside the JSON object.
     suspend fun writeStory(apiKey: String, type: StoryType, topic: String, language: AudioLanguage): String =
         generateText(
             apiKey, TEXT_MODEL, STORY_SYSTEM_PROMPT,
-            "Write the complete story and spoken narration in ${language.label}.\nGenre: ${type.name.lowercase()}.\nTopic/idea: ${topic.ifBlank { "Choose an original inspiring idea." }}"
+            "Write the complete story and spoken narration in concise Hindi (Devanagari), regardless of selected audio voice language.\nGenre: ${type.name.lowercase()}.\nTopic/idea: ${topic.ifBlank { "Choose an original inspiring idea." }}"
         )
 
     suspend fun createScenes(apiKey: String, story: String, language: AudioLanguage): Pair<String, List<Scene>> {
