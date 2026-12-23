@@ -19,6 +19,8 @@ import com.myspace.app.domain.Scene
 import com.myspace.app.domain.StoryProject
 import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
+import com.myspace.app.domain.VideoFrameRate
+import com.myspace.app.domain.VideoQuality
 import com.myspace.app.media.RenderWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +44,8 @@ data class MainUiState(
     val apiKeyValidated: Boolean = false,
     val apiKeyDraft: String = "",
     val ratio: VideoRatio = VideoRatio.PORTRAIT,
+    val frameRate: VideoFrameRate = VideoFrameRate.FPS_30,
+    val videoQuality: VideoQuality = VideoQuality.P720,
     val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
     val customLogoPath: String? = null,
     val validatingKey: Boolean = false,
@@ -64,6 +68,8 @@ class MainViewModel @Inject constructor(
         }
         viewModelScope.launch { settings.defaultType.collectLatest { _state.value = _state.value.copy(storyType = it) } }
         viewModelScope.launch { settings.videoRatio.collectLatest { _state.value = _state.value.copy(ratio = it) } }
+        viewModelScope.launch { settings.videoFrameRate.collectLatest { _state.value = _state.value.copy(frameRate = it) } }
+        viewModelScope.launch { settings.videoQuality.collectLatest { _state.value = _state.value.copy(videoQuality = it) } }
         viewModelScope.launch { settings.audioLanguage.collectLatest { _state.value = _state.value.copy(audioLanguage = it) } }
         viewModelScope.launch { settings.customLogoPath.collectLatest { _state.value = _state.value.copy(customLogoPath = it) } }
         viewModelScope.launch {
@@ -77,6 +83,8 @@ class MainViewModel @Inject constructor(
     fun setTopic(topic: String) { _state.value = _state.value.copy(topic = topic) }
     fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key, apiKeyValidated = false) }
     fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
+    fun setFrameRate(value: VideoFrameRate) { viewModelScope.launch { settings.saveVideoFrameRate(value) } }
+    fun setVideoQuality(value: VideoQuality) { viewModelScope.launch { settings.saveVideoQuality(value) } }
     fun setAudioLanguage(language: AudioLanguage) { viewModelScope.launch { settings.saveAudioLanguage(language) } }
     fun saveCustomLogo(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
         runCatching {
@@ -146,7 +154,9 @@ class MainViewModel @Inject constructor(
         val project = _state.value.project ?: return
         val request = OneTimeWorkRequestBuilder<RenderWorker>()
             .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).putString(RenderWorker.KEY_RATIO, _state.value.ratio.label)
-                .putString(RenderWorker.KEY_AUDIO_LANGUAGE, _state.value.audioLanguage.name).build())
+                .putString(RenderWorker.KEY_AUDIO_LANGUAGE, _state.value.audioLanguage.name)
+                .putInt(RenderWorker.KEY_FRAME_RATE, _state.value.frameRate.fps)
+                .putInt(RenderWorker.KEY_VIDEO_QUALITY, _state.value.videoQuality.shortSide).build())
             .build()
         WorkManager.getInstance(getApplication()).enqueue(request)
         _state.value = _state.value.copy(rendering = true, step = GenerationStep.RENDERING, progressMessage = "Rendering in background.")
