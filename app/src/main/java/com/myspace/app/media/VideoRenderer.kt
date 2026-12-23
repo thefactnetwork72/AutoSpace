@@ -130,7 +130,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         } finally {
             audio.delete()
             music.delete()
-            visualClips.firstOrNull()?.file?.parentFile?.deleteRecursively()
+            visualClips.firstOrNull()?.file?.parentFile?.parentFile?.deleteRecursively()
             if (!exportSucceeded) output.delete()
         }
     }
