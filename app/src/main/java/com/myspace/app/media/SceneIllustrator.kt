@@ -271,10 +271,12 @@ class SceneIllustrator {
 
 
     /**
-     * Re-draws the focal person over the static illustration with a small animated pose.
-     * Walking scenes get alternating strides; other scenes get breathing and gentle gestures.
+     * Narration-driven character acting. Each action has a distinct readable pose
+     * and a small looped movement; all drawing remains procedural and offline.
      */
-    private fun drawAnimatedSubject(canvas: Canvas, scene: Scene, t: Float, profile: Int, paint: Paint) {
+    private fun drawAnimatedSubject(
+        canvas: Canvas, scene: Scene, t: Float, profile: Int, action: Int, paint: Paint
+    ) {
         val prompt = scene.visualPrompt.lowercase()
         val people = listOf("person", "people", "man", "woman", "boy", "girl", "child",
             "student", "teacher", "farmer", "worker", "family", "mother", "father",
@@ -285,62 +287,104 @@ class SceneIllustrator {
         val height = 1280f
         val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior").any(prompt::contains)
         val city = listOf("city", "town", "street", "building", "urban", "road", "market").any(prompt::contains)
-        val night = listOf("night", "midnight", "dark", "stars", "moon").any(prompt::contains)
         val cx = if (city) width * 0.52f else width * 0.48f
         val ground = if (indoor) height * 0.88f else height * 0.91f
         val scale = if (indoor) 0.88f else 1f
-        val bodyTop = ground - 250f * scale
-        val shoulder = bodyTop + 52f * scale
-        val hip = ground - 92f * scale
         val palette = characterPalette(scene.characterSeed)
         val phase = t * (Math.PI * 2.0).toFloat()
-        val stride = if (profile == 1) kotlin.math.sin(phase) * 30f else kotlin.math.sin(phase) * 5f
-        val breathe = kotlin.math.sin(phase) * 3.5f
-        val gesture = when (profile) {
-            6 -> 0.48f + 0.12f * kotlin.math.sin(phase)
-            5 -> 0.22f + 0.05f * kotlin.math.sin(phase)
-            else -> 0.10f + 0.08f * kotlin.math.sin(phase)
+        val wave = kotlin.math.sin(phase)
+        val fastWave = kotlin.math.sin(phase * 2f)
+        val isSitting = action == 3
+        val hip = ground - if (isSitting) 170f * scale else 92f * scale
+        val bodyTop = hip - 158f * scale
+        val shoulder = bodyTop + 52f * scale
+        val lean = when (action) { 2 -> 9f * scale; 8 -> 7f * scale; else -> 0f }
+        val bob = when (action) {
+            2 -> abs(wave) * 9f * scale
+            5 -> abs(fastWave) * 3f * scale
+            6 -> wave * 5f * scale
+            else -> wave * 2.5f * scale
+        }
+        val stride = when (action) { 1 -> wave * 30f * scale; 2 -> wave * 48f * scale; else -> wave * 4f * scale }
+
+        paint.color = palette[3]
+        paint.strokeWidth = 25f * scale
+        paint.strokeCap = Paint.Cap.ROUND
+        if (isSitting) {
+            canvas.drawLine(cx - 18f * scale, hip, cx - 68f * scale, hip + 45f * scale, paint)
+            canvas.drawLine(cx - 68f * scale, hip + 45f * scale, cx - 68f * scale, ground - 10f * scale, paint)
+            canvas.drawLine(cx + 18f * scale, hip, cx + 72f * scale, hip + 45f * scale, paint)
+            canvas.drawLine(cx + 72f * scale, hip + 45f * scale, cx + 72f * scale, ground - 10f * scale, paint)
+        } else {
+            val leftSwing = stride
+            val rightSwing = -stride
+            canvas.drawLine(cx - 18f * scale, hip, cx - 20f * scale + leftSwing, ground - 12f * scale, paint)
+            canvas.drawLine(cx + 18f * scale, hip, cx + 20f * scale + rightSwing, ground - 12f * scale, paint)
+            paint.color = palette[4]
+            canvas.drawRoundRect(RectF(cx - 42f * scale + leftSwing, ground - 20f * scale, cx - 2f * scale + leftSwing, ground), 9f, 9f, paint)
+            canvas.drawRoundRect(RectF(cx + 2f * scale + rightSwing, ground - 20f * scale, cx + 44f * scale + rightSwing, ground), 9f, 9f, paint)
         }
 
-        // Cover the old static torso and redraw a gently moving silhouette.
         paint.color = palette[0]
         val torso = Path().apply {
-            moveTo(cx - 52f * scale, shoulder + breathe)
-            quadTo(cx, bodyTop + 18f * scale + breathe, cx + 52f * scale, shoulder + breathe)
+            moveTo(cx - 52f * scale + lean, shoulder + bob)
+            quadTo(cx + lean, bodyTop + 18f * scale + bob, cx + 52f * scale + lean, shoulder + bob)
             lineTo(cx + 38f * scale, hip)
             lineTo(cx - 38f * scale, hip)
             close()
         }
         canvas.drawPath(torso, paint)
 
-        // Alternating legs create a readable walk cycle without a rig or extra assets.
-        paint.color = palette[3]
-        paint.strokeWidth = 25f * scale
-        paint.strokeCap = Paint.Cap.ROUND
-        val leftSwing = stride
-        val rightSwing = -stride
-        canvas.drawLine(cx - 18f * scale, hip, cx - 20f * scale + leftSwing, ground - 12f * scale, paint)
-        canvas.drawLine(cx + 18f * scale, hip, cx + 20f * scale + rightSwing, ground - 12f * scale, paint)
-        paint.color = palette[4]
-        canvas.drawRoundRect(RectF(cx - 42f * scale + leftSwing, ground - 20f * scale, cx - 2f * scale + leftSwing, ground), 9f, 9f, paint)
-        canvas.drawRoundRect(RectF(cx + 2f * scale + rightSwing, ground - 20f * scale, cx + 44f * scale + rightSwing, ground), 9f, 9f, paint)
-
-        // Arms swing opposite the legs while walking; otherwise use a restrained gesture.
         paint.color = palette[1]
         paint.strokeWidth = 18f * scale
-        val armSwing = if (profile == 1) stride * 0.72f else kotlin.math.sin(phase) * 8f
-        val leftHandX = cx - 62f * scale - armSwing
-        val rightHandX = cx + 62f * scale + armSwing
-        val leftHandY = ground - (118f + gesture * 45f) * scale
-        val rightHandY = ground - (118f + gesture * 45f) * scale
-        canvas.drawLine(cx - 44f * scale, shoulder + breathe, leftHandX, leftHandY, paint)
-        canvas.drawLine(cx + 44f * scale, shoulder + breathe, rightHandX, rightHandY, paint)
+        val leftShoulderX = cx - 44f * scale + lean
+        val rightShoulderX = cx + 44f * scale + lean
+        val shoulderY = shoulder + bob
+        when (action) {
+            4 -> {
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 66f * scale, hip - 25f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 58f * scale, bodyTop + 25f * scale, paint)
+            }
+            5 -> {
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 58f * scale, bodyTop + 28f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 62f * scale, hip - 15f * scale, paint)
+            }
+            6 -> {
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 88f * scale, shoulderY + 55f * scale + wave * 8f, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 88f * scale, shoulderY + 55f * scale - wave * 8f, paint)
+            }
+            7 -> {
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 62f * scale, ground - 115f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 72f * scale, bodyTop - 28f * scale + wave * 13f, paint)
+            }
+            8 -> {
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 72f * scale, hip - 4f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 92f * scale, hip - 34f * scale + wave * 9f, paint)
+            }
+            else -> {
+                val armSwing = when (action) { 1 -> stride * 0.72f; 2 -> stride * 0.82f; else -> wave * 9f }
+                val lift = if (action == 3) 8f else 0f
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 62f * scale - armSwing, ground - (118f - lift) * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 62f * scale + armSwing, ground - (118f - lift) * scale, paint)
+            }
+        }
 
-        // Keep head/hair stable so the motion reads as body movement, not image jitter.
+        val headY = bodyTop + bob * 0.45f + if (action == 4) -3f * scale else 0f
         paint.color = palette[1]
-        canvas.drawCircle(cx, bodyTop + breathe * 0.35f, 34f * scale, paint)
+        canvas.drawCircle(cx + lean * 0.35f, headY, 34f * scale, paint)
         paint.color = palette[2]
-        canvas.drawArc(RectF(cx - 37f * scale, bodyTop - 39f * scale, cx + 37f * scale, bodyTop + 19f * scale), 180f, 180f, true, paint)
+        canvas.drawArc(RectF(cx - 37f * scale + lean * 0.35f, headY - 39f * scale,
+            cx + 37f * scale + lean * 0.35f, headY + 19f * scale), 180f, 180f, true, paint)
+        if (action == 5) {
+            paint.color = 0xFF75CDEB.toInt()
+            canvas.drawCircle(cx + 23f * scale, headY + 12f * scale + abs(fastWave) * 7f, 4f * scale, paint)
+        } else if (action == 6) {
+            paint.color = 0xFF59372F.toInt()
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 3f * scale
+            canvas.drawArc(RectF(cx - 12f * scale, headY + 8f * scale, cx + 12f * scale, headY + 25f * scale), 5f, 170f, false, paint)
+            paint.style = Paint.Style.FILL
+        }
     }
 
     /**
@@ -420,6 +464,18 @@ class SceneIllustrator {
             listOf("dream", "सपना", "hope", "उम्मीद", "आशा", "future", "भविष्य").any(narration::contains) -> 4
             listOf("learn", "सीख", "ज्ञान", "book", "किताब", "study", "पढ़").any(narration::contains) -> 5
             listOf("success", "सफल", "जीत", "विजय", "achieve", "कामयाब").any(narration::contains) -> 6
+            else -> 0
+        }
+        // Select the character's acting independently from environmental animation.
+        val action = when {
+            listOf("बैठ", "बैठा", "बैठकर", "sit", "sitting", "seated").any(narration::contains) -> 3
+            listOf("दौड़", "भाग", "तेज़ी से", "run", "running", "sprint").any(narration::contains) -> 2
+            listOf("सोच", "विचार", "चिंतन", "think", "thinking", "wonder").any(narration::contains) -> 4
+            listOf("रो", "आँसू", "आंसू", "दुख", "उदास", "cry", "crying", "sad").any(narration::contains) -> 5
+            listOf("हँस", "हंस", "मुस्क", "खुश", "laugh", "laughing", "smile", "happy").any(narration::contains) -> 6
+            listOf("नमस्ते", "सलाम", "स्वागत", "अभिवादन", "हाथ हिल", "greet", "wave", "hello").any(narration::contains) -> 7
+            listOf("काम", "मेहनत", "लिख", "बनाता", "बनाती", "work", "working", "write", "writing").any(narration::contains) -> 8
+            listOf("चल", "यात्रा", "सफर", "आगे बढ़", "walk", "walking", "journey", "travel").any(narration::contains) -> 1
             else -> 0
         }
         val frames = ArrayList<Pair<File, Long>>(frameCount)
@@ -516,7 +572,7 @@ class SceneIllustrator {
                     }
                 }
                 drawDepthForeground(canvas, base.width, base.height, t, narration, p)
-                drawAnimatedSubject(canvas, scene, t, profile, p)
+                drawAnimatedSubject(canvas, scene, t, profile, action, p)
                 val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
                 FileOutputStream(file).use { frame.compress(Bitmap.CompressFormat.JPEG, 88, it) }
                 frame.recycle()
