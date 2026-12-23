@@ -188,7 +188,7 @@ class SceneIllustrator {
             intArrayOf(0xFF6B8B55.toInt(), 0xFFD09A72.toInt(), 0xFF493326.toInt(), 0xFF4B4438.toInt(), 0xFF342B25.toInt()),
             intArrayOf(0xFF9A6B9B.toInt(), 0xFFA96F50.toInt(), 0xFF17191F.toInt(), 0xFF3D3448.toInt(), 0xFF29242B.toInt())
         )
-        return palettes[seed.absoluteValue % palettes.size]
+        return palettes[(seed and Int.MAX_VALUE) % palettes.size]
     }
 
     private fun drawStorySubjects(
