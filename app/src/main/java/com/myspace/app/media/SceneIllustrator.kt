@@ -18,8 +18,12 @@ import kotlin.random.Random
  * Offline procedural scene illustrator. Builds a scene-specific illustrated background
  * from the storyboard prompt; it performs no network requests and needs no API key.
  */
+enum class IllustrationStyle {
+    STICK_FIGURE, COMIC, PAPER_CUTOUT, PIXEL_ART, SKETCH, FLAT_VECTOR, STORYBOOK
+}
+
 class SceneIllustrator {
-    fun create(scene: Scene, output: File, includeStaticSubject: Boolean = true) {
+    fun create(scene: Scene, output: File, includeStaticSubject: Boolean = true, style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR) {
         output.parentFile?.mkdirs()
         val width = 720
         val height = 1280
@@ -92,6 +96,7 @@ class SceneIllustrator {
             intArrayOf(0x33000000, 0x00000000, 0x33000000), null, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
         paint.shader = null
+        applyStyleTreatment(canvas, width, height, style)
 
         FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
@@ -289,7 +294,7 @@ class SceneIllustrator {
      * and a small looped movement; all drawing remains procedural and offline.
      */
     private fun drawAnimatedSubject(
-        canvas: Canvas, scene: Scene, t: Float, action: Int, paint: Paint
+        canvas: Canvas, scene: Scene, t: Float, action: Int, paint: Paint, style: IllustrationStyle
     ) {
         val prompt = scene.visualPrompt.lowercase()
         val people = listOf("person", "people", "man", "woman", "boy", "girl", "child",
@@ -304,6 +309,10 @@ class SceneIllustrator {
         val cx = if (city) width * 0.52f else width * 0.48f
         val ground = if (indoor) height * 0.88f else height * 0.91f
         val scale = if (indoor) 0.88f else 1f
+        if (style == IllustrationStyle.STICK_FIGURE) {
+            drawStickFigure(canvas, cx, ground, scale, t, action, paint)
+            return
+        }
         val palette = characterPalette(scene.characterSeed)
         val phase = t * (Math.PI * 2.0).toFloat()
         val wave = kotlin.math.sin(phase)
@@ -418,6 +427,83 @@ class SceneIllustrator {
      * Adds independently moving foreground detail to create a lightweight 2.5D
      * depth cue without retaining extra bitmaps or loading external assets.
      */
+
+    private fun drawStickFigure(c: Canvas, cx: Float, ground: Float, scale: Float, t: Float, action: Int, p: Paint) {
+        val headY = ground - 220f * scale
+        val shoulderY = ground - 175f * scale
+        val hipY = ground - 82f * scale
+        val swing = if (action == 1 || action == 2) kotlin.math.sin(t * 6.28f) * 28f * scale else 0f
+        p.color = 0xFF202020.toInt()
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 12f * scale
+        p.strokeCap = Paint.Cap.ROUND
+        c.drawCircle(cx, headY, 31f * scale, p)
+        c.drawLine(cx, headY + 32f * scale, cx, hipY, p)
+        c.drawLine(cx, shoulderY, cx - 58f * scale - swing, ground - 112f * scale, p)
+        c.drawLine(cx, shoulderY, cx + 58f * scale + swing, ground - 112f * scale, p)
+        c.drawLine(cx, hipY, cx - 34f * scale + swing, ground - 5f, p)
+        c.drawLine(cx, hipY, cx + 34f * scale - swing, ground - 5f, p)
+        p.style = Paint.Style.FILL
+    }
+
+    private fun applyStyleTreatment(c: Canvas, w: Int, h: Int, style: IllustrationStyle) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        when (style) {
+            IllustrationStyle.STICK_FIGURE -> {
+                p.color = 0x18FFFFFF
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x55202020
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 5f
+                c.drawRect(12f, 12f, w - 12f, h - 12f, p)
+            }
+            IllustrationStyle.COMIC -> {
+                p.color = 0x22FFFFFF
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x33501818
+                for (y in 30..h step 34) for (x in 30..w step 34) c.drawCircle(x.toFloat(), y.toFloat(), 2.2f, p)
+                p.color = 0xFF202020.toInt()
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 9f
+                c.drawRect(5f, 5f, w - 5f, h - 5f, p)
+            }
+            IllustrationStyle.PAPER_CUTOUT -> {
+                p.color = 0x22F7DDAA
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x44FFFFFF
+                for (y in 0..h step 90) c.drawRect(0f, y.toFloat(), w.toFloat(), y + 3f, p)
+            }
+            IllustrationStyle.PIXEL_ART -> {
+                p.color = 0x18FFFFFF
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x22404040
+                for (y in 0..h step 24) for (x in 0..w step 24) c.drawRect(x.toFloat(), y.toFloat(), x + 1.5f, y + 1.5f, p)
+            }
+            IllustrationStyle.SKETCH -> {
+                p.color = 0x22FFFFFF
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x33402020
+                p.strokeWidth = 2f
+                for (i in -h..w step 48) c.drawLine(i.toFloat(), 0f, i + h.toFloat(), h.toFloat(), p)
+                p.color = 0xFF252525.toInt()
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 5f
+                c.drawRect(8f, 8f, w - 8f, h - 8f, p)
+            }
+            IllustrationStyle.FLAT_VECTOR -> {
+                p.color = 0x18FFFFFF
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+            }
+            IllustrationStyle.STORYBOOK -> {
+                p.color = 0x18FFE6B5
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x33FFF8E8
+                c.drawRoundRect(RectF(18f, 18f, w - 18f, h - 18f), 28f, 28f, p)
+            }
+        }
+        p.style = Paint.Style.FILL
+    }
+
     private fun drawDepthForeground(
         canvas: Canvas, width: Int, height: Int, t: Float, narration: String, paint: Paint
     ) {
@@ -473,12 +559,15 @@ class SceneIllustrator {
      * The scene meaning is inferred from the narration, then motion is layered over
      * one reusable background. Frames are written one at a time (never retained in RAM).
      */
-    fun renderAnimatedFrames(scene: Scene, outputDir: File, durationMs: Long, fps: Int = 8): List<Pair<File, Long>> {
+    fun renderAnimatedFrames(
+        scene: Scene, outputDir: File, durationMs: Long, fps: Int = 8,
+        style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR
+    ): List<Pair<File, Long>> {
         outputDir.mkdirs()
         val baseFile = File(outputDir, "base_${scene.id}.png")
         // Render background only: the animated subject is drawn once per frame below.
         // This prevents the static pose from showing through or ghosting behind motion.
-        create(scene, baseFile, includeStaticSubject = false)
+        create(scene, baseFile, includeStaticSubject = false, style = style)
         val base = android.graphics.BitmapFactory.decodeFile(baseFile.absolutePath)
             ?: throw IllegalStateException("Could not decode illustrated scene.")
         val frameCount = ((durationMs.coerceAtLeast(1L) * fps) / 1000L).toInt().coerceIn(1, 240)
@@ -603,7 +692,8 @@ class SceneIllustrator {
                     }
                 }
                 drawDepthForeground(canvas, base.width, base.height, t, narration, p)
-                drawAnimatedSubject(canvas, scene, t, action, p)
+                drawAnimatedSubject(canvas, scene, t, action, p, style)
+                applyStyleTreatment(canvas, base.width, base.height, style)
                 val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
                 FileOutputStream(file).use { frame.compress(Bitmap.CompressFormat.JPEG, 88, it) }
                 frame.recycle()
