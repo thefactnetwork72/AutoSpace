@@ -24,9 +24,10 @@ class SceneIllustrator {
         val height = 1280
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val seed = (scene.narration + scene.id).hashCode()
+        val seed = (scene.visualPrompt + scene.id).hashCode()
         val random = Random(seed)
-        // Narration is the sole creative input; visualPrompt is intentionally ignored.\n        val prompt = scene.narration.lowercase()
+        // The concise English scene description controls the visible illustration.
+        val prompt = scene.visualPrompt.lowercase()
         val night = listOf("night", "midnight", "dark", "stars", "moon").any(prompt::contains)
         val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior").any(prompt::contains)
         val city = listOf("city", "town", "street", "building", "urban", "road", "market").any(prompt::contains)
