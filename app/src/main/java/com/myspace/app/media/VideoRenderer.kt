@@ -133,10 +133,12 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         val folder = File(context.cacheDir, "scene_transitions_${System.currentTimeMillis()}").apply { mkdirs() }
         val clips = mutableListOf<VisualClip>()
         scenes.forEachIndexed { index, scene ->
-            val source = File(requireNotNull(scene.imagePath))
             val duration = sceneDurationsMs[index]
             val transitionDuration = if (index < scenes.lastIndex && duration > 600L) minOf(400L, duration / 4L) else 0L
-            clips += VisualClip(source, duration - transitionDuration)
+            val contentDuration = duration - transitionDuration
+            val animatedDir = File(folder, "animated_scene_${index}").apply { mkdirs() }
+            val animatedFrames = SceneIllustrator().renderAnimatedFrames(scene, animatedDir, contentDuration, 8)
+            animatedFrames.forEach { (frameFile, frameMs) -> clips += VisualClip(frameFile, frameMs) }
 
             if (transitionDuration > 0L) {
                 val next = File(requireNotNull(scenes[index + 1].imagePath))
