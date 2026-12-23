@@ -92,6 +92,7 @@ class SceneIllustrator {
         }
         if (includeStaticSubject) drawStorySubjects(canvas, paint, prompt, width, height, night, indoor, city, scene.characterSeed)
         drawSceneProps(canvas, paint, prompt, width, height, indoor, scene.id)
+        drawSupportingCharacters(canvas, paint, prompt, width, height, scene.characterSeed, scene.id)
 
         // Subtle vignette gives the illustrated scene depth without covering details.
         paint.shader = LinearGradient(0f, 0f, width.toFloat(), 0f,
@@ -284,7 +285,26 @@ class SceneIllustrator {
             "cup" to listOf("tea", "coffee", "cup", "kitchen", "cafe"),
             "clock" to listOf("time", "clock", "deadline", "morning", "evening"),
             "house" to listOf("house", "home", "village", "family"),
-            "sign" to listOf("market", "shop", "street", "city", "building")
+            "sign" to listOf("market", "shop", "street", "city", "building"),
+            "camera" to listOf("camera", "photo", "photographer", "film"),
+            "microphone" to listOf("microphone", "sing", "music", "stage", "podcast"),
+            "guitar" to listOf("guitar", "concert", "music", "musician"),
+            "basket" to listOf("basket", "fruit", "vegetable", "market", "harvest"),
+            "suitcase" to listOf("suitcase", "airport", "travel", "journey"),
+            "motorcycle" to listOf("motorcycle", "motorbike", "rider"),
+            "train" to listOf("train", "railway", "station"),
+            "airplane" to listOf("airplane", "plane", "airport", "flight"),
+            "sailboat" to listOf("sailing", "sailboat", "ocean", "voyage"),
+            "fence" to listOf("farm", "field", "garden", "village"),
+            "mailbox" to listOf("letter", "post", "mail", "home"),
+            "toolbox" to listOf("repair", "mechanic", "workshop", "tools"),
+            "medical" to listOf("doctor", "hospital", "clinic", "nurse"),
+            "trophy" to listOf("winner", "champion", "success", "award"),
+            "candle" to listOf("candle", "prayer", "festival", "celebration"),
+            "backpack" to listOf("hiking", "school", "student", "adventure"),
+            "binoculars" to listOf("wildlife", "bird", "explore", "adventure"),
+            "bookstack" to listOf("library", "books", "knowledge", "education"),
+            "stethoscope" to listOf("doctor", "medical", "health", "hospital")
         )
         val candidates = groups.filter { (_, words) -> words.any(prompt::contains) }.map { it.first }.toMutableList()
         candidates += if (indoor) listOf("lamp", "chair", "plant", "book", "cup") else listOf("tree", "bicycle", "sign", "ball", "flower")
@@ -309,8 +329,53 @@ class SceneIllustrator {
                 "lamp" -> { p.color=0xFF6B5140.toInt(); c.drawRect(40f,-88f,47f,0f,p); p.color=0xFFFFD27A.toInt(); val shade=Path().apply { moveTo(12f,-90f); lineTo(75f,-90f); lineTo(62f,-130f); lineTo(25f,-130f); close() }; c.drawPath(shade,p) }
                 "chair" -> { p.color=0xFF93613F.toInt(); c.drawRect(0f,-90f,78f,-80f,p); c.drawRect(0f,-145f,12f,-82f,p); c.drawRect(8f,-10f,18f,0f,p); c.drawRect(62f,-10f,72f,0f,p) }
                 "sign" -> { p.color=0xFF8C5D3E.toInt(); c.drawRect(40f,-90f,48f,0f,p); p.color=0xFFE9C77D.toInt(); c.drawRoundRect(RectF(0f,-125f,92f,-78f),6f,6f,p) }
+                "camera" -> { p.color=0xFF343A43.toInt(); c.drawRoundRect(RectF(0f,-70f,92f,-8f),10f,10f,p); p.color=0xFF8BC6D2.toInt(); c.drawCircle(46f,-39f,20f,p); p.color=0xFF20252B.toInt(); c.drawCircle(46f,-39f,10f,p) }
+                "microphone" -> { p.color=0xFF353943.toInt(); c.drawRoundRect(RectF(28f,-112f,62f,-38f),16f,16f,p); p.strokeWidth=6f; c.drawArc(RectF(12f,-92f,78f,-15f),0f,180f,false,p); c.drawLine(45f,-15f,45f,8f,p) }
+                "guitar" -> { p.color=0xFFB87843.toInt(); c.drawOval(RectF(8f,-72f,78f,-5f),p); c.drawCircle(44f,-40f,12f,p); c.drawRoundRect(RectF(48f,-110f,112f,-82f),8f,8f,p) }
+                "basket" -> { p.color=0xFFB47A43.toInt(); c.drawArc(RectF(0f,-110f,100f,-5f),180f,180f,false,p); c.drawRect(4f,-62f,96f,0f,p); p.color=0xFFDAA34F.toInt(); c.drawCircle(28f,-72f,17f,p); c.drawCircle(62f,-78f,18f,p) }
+                "suitcase","backpack" -> { p.color=0xFF526A83.toInt(); c.drawRoundRect(RectF(0f,-100f,82f,0f),12f,12f,p); p.color=0xFFB6C2C9.toInt(); c.drawRoundRect(RectF(24f,-116f,58f,-96f),7f,7f,p) }
+                "motorcycle","train","airplane" -> { p.color=0xFF536C7C.toInt(); c.drawRoundRect(RectF(0f,-56f,138f,-18f),12f,12f,p); p.color=0xFF252A30.toInt(); c.drawCircle(28f,-10f,14f,p); c.drawCircle(110f,-10f,14f,p); if(prop=="airplane"){ p.color=0xFFB8C9D0.toInt(); c.drawRect(48f,-94f,90f,-48f,p) } }
+                "sailboat" -> { p.color=0xFF8E5140.toInt(); val hull=Path().apply { moveTo(0f,-22f); lineTo(120f,-22f); lineTo(94f,8f); lineTo(24f,8f); close() }; c.drawPath(hull,p); p.color=0xFFFFE8B8.toInt(); val sail=Path().apply { moveTo(54f,-28f); lineTo(54f,-132f); lineTo(112f,-34f); close() }; c.drawPath(sail,p) }
+                "fence" -> { p.color=0xFF93613F.toInt(); for(i in 0..3) c.drawRect(i*27f,-92f,i*27f+10f,0f,p); c.drawRect(0f,-72f,100f,-60f,p) }
+                "mailbox" -> { p.color=0xFF527DA8.toInt(); c.drawRoundRect(RectF(0f,-90f,78f,-35f),18f,18f,p); c.drawRect(34f,-35f,42f,0f,p) }
+                "toolbox" -> { p.color=0xFFCB5B48.toInt(); c.drawRoundRect(RectF(0f,-70f,102f,0f),8f,8f,p); p.color=0xFF444B55.toInt(); c.drawRect(34f,-84f,68f,-68f,p) }
+                "medical","stethoscope" -> { p.color=0xFFE9E9E2.toInt(); c.drawRoundRect(RectF(0f,-100f,78f,0f),12f,12f,p); p.color=0xFFCE5B58.toInt(); c.drawRect(31f,-78f,47f,-22f,p); c.drawRect(11f,-58f,67f,-42f,p) }
+                "trophy" -> { p.color=0xFFFFC84D.toInt(); c.drawRoundRect(RectF(18f,-105f,78f,-36f),8f,8f,p); c.drawRect(39f,-36f,57f,-8f,p); c.drawRect(22f,-8f,74f,0f,p) }
+                "candle" -> { p.color=0xFFFFE6B0.toInt(); c.drawRoundRect(RectF(20f,-68f,58f,0f),6f,6f,p); p.color=0xFFFFB84D.toInt(); c.drawOval(RectF(28f,-94f,50f,-62f),p) }
+                "binoculars" -> { p.color=0xFF4C5964.toInt(); c.drawRoundRect(RectF(0f,-76f,94f,-24f),14f,14f,p); p.color=0xFF87B8C4.toInt(); c.drawCircle(24f,-50f,18f,p); c.drawCircle(70f,-50f,18f,p) }
+                "bookstack" -> { p.color=0xFFB94F45.toInt(); c.drawRect(0f,-30f,100f,-8f,p); p.color=0xFF527DA8.toInt(); c.drawRect(12f,-58f,108f,-34f,p); p.color=0xFF6B8B55.toInt(); c.drawRect(-4f,-84f,88f,-62f,p) }
             }
             c.restore()
+        }
+    }
+
+
+    /** Adds small supporting people so crowd, family and teamwork scenes are not always solo. */
+    private fun drawSupportingCharacters(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, seed: Int, sceneId: Int) {
+        val people = listOf("person","people","man","woman","boy","girl","child","student","teacher","farmer","worker","family","mother","father","friend","team","crowd","group","doctor","nurse","traveler","traveller","character","hero").any(prompt::contains)
+        if (!people) return
+        val random = Random(seed xor sceneId xor prompt.hashCode())
+        val count = when {
+            listOf("family","team","crowd","group","people","friends").any(prompt::contains) -> 2
+            else -> 1
+        }
+        repeat(count) { i ->
+            val x = if (i == 0) w * 0.18f else w * 0.80f
+            val ground = h * 0.90f
+            val scale = if (i == 0) 0.48f else 0.56f
+            val palette = characterPalette(random.nextInt())
+            p.color = 0x44000000
+            c.drawOval(RectF(x-35f,ground-5f,x+35f,ground+8f),p)
+            p.color = palette[3]
+            c.drawRoundRect(RectF(x-17f,ground-72f,x-4f,ground-4f),6f,6f,p)
+            c.drawRoundRect(RectF(x+4f,ground-72f,x+17f,ground-4f),6f,6f,p)
+            p.color = palette[0]
+            val torso=Path().apply { moveTo(x-25f,ground-150f); quadTo(x,ground-166f,x+25f,ground-150f); lineTo(x+20f,ground-68f); lineTo(x-20f,ground-68f); close() }
+            c.drawPath(torso,p)
+            p.color=palette[1]; p.strokeWidth=10f; p.strokeCap=Paint.Cap.ROUND
+            c.drawLine(x-22f,ground-140f,x-31f,ground-78f,p); c.drawLine(x+22f,ground-140f,x+31f,ground-78f,p)
+            p.color=palette[2]; c.drawCircle(x,ground-184f,22f,p)
+            c.save(); c.translate(x,ground-184f); c.scale(scale,scale); c.restore()
         }
     }
 
