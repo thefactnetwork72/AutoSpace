@@ -1,10 +1,12 @@
 package com.myspace.app.ui
 
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
@@ -12,6 +14,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -27,10 +31,52 @@ import com.myspace.app.domain.VideoRatio
 import com.myspace.app.domain.VideoFrameRate
 import com.myspace.app.domain.VideoQuality
 import kotlinx.serialization.decodeFromString
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
 import kotlinx.serialization.json.Json
 import java.io.File
 
 private enum class Tab(val label: String) { GENERATE("Generate"), RESULT("Result"), SAVED("Saved") }
+
+private data class AppUpdate(val version: String, val url: String)
+
+private val updateHttpClient by lazy { OkHttpClient() }
+
+private suspend fun checkForAppUpdate(): AppUpdate? = withContext(Dispatchers.IO) {
+    runCatching {
+        val request = Request.Builder()
+            .url("https://api.github.com/repos/thefactnetwork72/AutoSpace/releases/latest")
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "AutoSpace-Android")
+            .build()
+        updateHttpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return@withContext null
+            val body = response.body?.string() ?: return@withContext null
+            val release = JSONObject(body)
+            val tag = release.optString("tag_name").removePrefix("v").trim()
+            val url = release.optString("html_url").trim()
+            if (tag.isBlank() || url.isBlank() || !isVersionNewer(tag, BuildConfig.VERSION_NAME)) null
+            else AppUpdate(tag, url)
+        }
+    }.getOrNull()
+}
+
+private fun isVersionNewer(remote: String, current: String): Boolean {
+    fun parts(value: String) = value.removePrefix("v").substringBefore("-")
+        .split(".").map { it.toIntOrNull() ?: 0 }
+    val a = parts(remote)
+    val b = parts(current)
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val left = a.getOrElse(i) { 0 }
+        val right = b.getOrElse(i) { 0 }
+        if (left != right) return left > right
+    }
+    return false
+}
 private enum class Page { MAIN, SETTINGS, ABOUT }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,9 +86,18 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
     var tab by remember { mutableStateOf(Tab.GENERATE) }
     var page by remember { mutableStateOf(Page.MAIN) }
     var menuOpen by remember { mutableStateOf(false) }
+    var updateInfo by remember { mutableStateOf<AppUpdate?>(null) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
     var exitDialog by remember { mutableStateOf(false) }
     var selectedSavedVideo by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        checkingUpdate = true
+        updateInfo = checkForAppUpdate()
+        checkingUpdate = false
+    }
 
     Scaffold(
         topBar = {
@@ -50,8 +105,39 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
                 title = { Text("AutoSpace", style = MaterialTheme.typography.titleLarge) },
                 actions = {
                     Box {
-                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "Menu") }
+                        IconButton(onClick = { menuOpen = true }) {
+                            Box {
+                                Icon(Icons.Default.MoreVert, "Menu")
+                                if (updateInfo != null) {
+                                    Box(
+                                        Modifier.align(Alignment.TopEnd)
+                                            .offset(x = 2.dp, y = (-1).dp)
+                                            .size(9.dp)
+                                            .background(Color.Red, CircleShape)
+                                    )
+                                }
+                            }
+                        }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(updateInfo?.let { "Update available · v${it.version}" } ?: if (checkingUpdate) "Checking for updates…" else "Check for updates") },
+                                leadingIcon = { Icon(Icons.Default.SystemUpdate, null, tint = if (updateInfo != null) Color.Red else MaterialTheme.colorScheme.onSurface) },
+                                trailingIcon = { if (updateInfo != null) Box(Modifier.size(8.dp).background(Color.Red, CircleShape)) },
+                                onClick = {
+                                    menuOpen = false
+                                    val available = updateInfo
+                                    if (available != null) {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(available.url))) }
+                                    } else if (!checkingUpdate) {
+                                        coroutineScope.launch {
+                                            checkingUpdate = true
+                                            updateInfo = checkForAppUpdate()
+                                            checkingUpdate = false
+                                        }
+                                    }
+                                },
+                                enabled = !checkingUpdate || updateInfo != null
+                            )
                             DropdownMenuItem(text = { Text("Settings") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { page = Page.SETTINGS; menuOpen = false })
                             DropdownMenuItem(text = { Text("About") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { page = Page.ABOUT; menuOpen = false })
                             DropdownMenuItem(text = { Text("Exit") }, leadingIcon = { Icon(Icons.Default.ExitToApp, null) }, onClick = { exitDialog = true; menuOpen = false })
