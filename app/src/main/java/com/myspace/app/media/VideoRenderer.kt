@@ -44,6 +44,8 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
 
     suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 720): File {
         require(scenes.isNotEmpty()) { "No scenes to render." }
+        // One random illustration language is selected per export and shared by every scene.
+        val illustrationStyle = IllustrationStyle.values().random()
         scenes.forEach { scene ->
             val imagePath = scene.imagePath
             require(!imagePath.isNullOrBlank()) { "Scene ${scene.id} has no image path." }
@@ -71,7 +73,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 "Narration timeline does not match the scene count. Generate narration again."
             }
 
-            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height)
+            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, illustrationStyle)
             val images = visualClips.map { clip ->
                 val item = MediaItem.Builder().setUri(Uri.fromFile(clip.file))
                     .setImageDurationMs(clip.durationMs).build()
@@ -140,7 +142,8 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         scenes: List<Scene>,
         sceneDurationsMs: List<Long>,
         width: Int,
-        height: Int
+        height: Int,
+        illustrationStyle: IllustrationStyle
     ): List<VisualClip> = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, "scene_transitions_${System.currentTimeMillis()}").apply { mkdirs() }
         val clips = mutableListOf<VisualClip>()
@@ -150,7 +153,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 val transitionDuration = if (index < scenes.lastIndex && duration > 600L) minOf(400L, duration / 4L) else 0L
                 val contentDuration = duration - transitionDuration
                 val animatedDir = File(folder, "animated_scene_${index}").apply { mkdirs() }
-                val animatedFrames = SceneIllustrator().renderAnimatedFrames(scene, animatedDir, contentDuration, 8)
+                val animatedFrames = SceneIllustrator().renderAnimatedFrames(scene, animatedDir, contentDuration, 8, illustrationStyle)
                 animatedFrames.forEach { (frameFile, frameMs) -> clips += VisualClip(frameFile, frameMs) }
 
                 if (transitionDuration > 0L) {
