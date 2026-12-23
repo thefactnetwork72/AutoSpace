@@ -469,15 +469,17 @@ class SceneIllustrator {
             else -> 0
         }
         // Select the character's acting independently from environmental animation.
+        // Match meaningful action phrases rather than short fragments: e.g. "रो" also
+        // occurs in "रोशनी", and "भाग" occurs in "भाग्य", which caused false poses.
         val action = when {
             listOf("बैठ", "बैठा", "बैठकर", "sit", "sitting", "seated").any(narration::contains) -> 3
-            listOf("दौड़", "भाग", "तेज़ी से", "run", "running", "sprint").any(narration::contains) -> 2
+            listOf("दौड़", "दौड़ता", "दौड़ती", "भाग रहा", "भाग रही", "भागकर", "तेज़ी से दौड़", "run", "running", "sprint").any(narration::contains) -> 2
             listOf("सोच", "विचार", "चिंतन", "think", "thinking", "wonder").any(narration::contains) -> 4
-            listOf("रो", "आँसू", "आंसू", "दुख", "उदास", "cry", "crying", "sad").any(narration::contains) -> 5
+            listOf("रो रहा", "रो रही", "रोने लगा", "रोने लगी", "रो पड़ा", "रो पड़ी", "आँसू", "आंसू", "दुख", "उदास", "cry", "crying", "sad").any(narration::contains) -> 5
             listOf("हँस", "हंस", "मुस्क", "खुश", "laugh", "laughing", "smile", "happy").any(narration::contains) -> 6
             listOf("नमस्ते", "सलाम", "स्वागत", "अभिवादन", "हाथ हिल", "greet", "wave", "hello").any(narration::contains) -> 7
-            listOf("काम", "मेहनत", "लिख", "बनाता", "बनाती", "work", "working", "write", "writing").any(narration::contains) -> 8
-            listOf("चल", "यात्रा", "सफर", "आगे बढ़", "walk", "walking", "journey", "travel").any(narration::contains) -> 1
+            listOf("काम कर", "काम करते", "काम करती", "मेहनत", "लिख", "बनाता", "बनाती", "work", "working", "write", "writing").any(narration::contains) -> 8
+            listOf("चल रहा", "चल रही", "चलते हुए", "चलकर", "चल पड़ा", "चल पड़ी", "यात्रा", "सफर", "आगे बढ़", "walk", "walking", "journey", "travel").any(narration::contains) -> 1
             else -> 0
         }
         val frames = ArrayList<Pair<File, Long>>(frameCount)
