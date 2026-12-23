@@ -41,8 +41,6 @@ data class MainUiState(
     val apiKeyConfigured: Boolean = false,
     val apiKeyValidated: Boolean = false,
     val apiKeyDraft: String = "",
-    val unsplashKeyDraft: String = "",
-    val unsplashKeyConfigured: Boolean = false,
     val ratio: VideoRatio = VideoRatio.PORTRAIT,
     val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
     val customLogoPath: String? = null,
@@ -70,8 +68,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { settings.customLogoPath.collectLatest { _state.value = _state.value.copy(customLogoPath = it) } }
         viewModelScope.launch {
             _state.value = _state.value.copy(
-                apiKeyConfigured = settings.getApiKey() != null,
-                unsplashKeyConfigured = settings.getUnsplashAccessKey() != null
+                apiKeyConfigured = settings.getApiKey() != null
             )
         }
     }
@@ -79,18 +76,6 @@ class MainViewModel @Inject constructor(
     fun setType(type: StoryType) { _state.value = _state.value.copy(storyType = type) }
     fun setTopic(topic: String) { _state.value = _state.value.copy(topic = topic) }
     fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key, apiKeyValidated = false) }
-    fun setUnsplashKey(key: String) { _state.value = _state.value.copy(unsplashKeyDraft = key) }
-    fun saveUnsplashKey() = viewModelScope.launch {
-        runCatching { settings.saveUnsplashAccessKey(_state.value.unsplashKeyDraft) }
-            .onSuccess {
-                _state.value = _state.value.copy(
-                    unsplashKeyConfigured = _state.value.unsplashKeyDraft.isNotBlank(),
-                    unsplashKeyDraft = "",
-                    error = null
-                )
-            }
-            .onFailure { _state.value = _state.value.copy(error = it.message ?: "Could not save Unsplash key.") }
-    }
     fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
     fun setAudioLanguage(language: AudioLanguage) { viewModelScope.launch { settings.saveAudioLanguage(language) } }
     fun saveCustomLogo(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
@@ -144,11 +129,11 @@ class MainViewModel @Inject constructor(
                 _state.value = _state.value.copy(step = next, progressMessage = message)
             }
         }.onSuccess { project ->
-            // Once automatic provider search has prepared every scene visual, automatically render a video matching the narration length.
+            // Once offline illustration has prepared every scene background, automatically render the video.
             _state.value = _state.value.copy(
                 project = project,
                 step = GenerationStep.COMPLETE,
-                progressMessage = "Scene visuals ready; starting video render automatically."
+                progressMessage = "Offline scene illustrations ready; starting video render automatically."
             )
             renderVideo()
         }.onFailure {
