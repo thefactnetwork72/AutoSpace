@@ -19,7 +19,7 @@ import kotlin.random.Random
  * from the storyboard prompt; it performs no network requests and needs no API key.
  */
 enum class IllustrationStyle {
-    STICK_FIGURE, COMIC, PAPER_CUTOUT, PIXEL_ART, SKETCH, FLAT_VECTOR, STORYBOOK
+    STICK_FIGURE, COMIC, PAPER_CUTOUT, PIXEL_ART, SKETCH, FLAT_VECTOR, STORYBOOK, WATERCOLOR, CLAY_3D, NEON, CHALKBOARD, ANIME, BLUEPRINT, STAINED_GLASS, VINTAGE_POSTER, LOW_POLY, MOSAIC
 }
 
 class SceneIllustrator {
@@ -499,6 +499,125 @@ class SceneIllustrator {
                 c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
                 p.color = 0x33FFF8E8
                 c.drawRoundRect(RectF(18f, 18f, w - 18f, h - 18f), 28f, 28f, p)
+            }
+            IllustrationStyle.WATERCOLOR -> {
+                p.color = 0x22FFF5E8
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                val colors = intArrayOf(0x22E7A7A0, 0x225E9EC4, 0x22E9D28A, 0x2268A98B)
+                for (i in 0 until 34) {
+                    p.color = colors[i % colors.size]
+                    val x = ((i * 137) % w).toFloat()
+                    val y = ((i * 251) % h).toFloat()
+                    val radius = 28f + (i % 5) * 13f
+                    c.drawCircle(x, y, radius, p)
+                }
+            }
+            IllustrationStyle.CLAY_3D -> {
+                p.color = 0x22FFFFFF
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x33805A48
+                for (i in 0..9) c.drawOval(RectF(45f + i * 65f, 1080f + (i % 3) * 24f, 110f + i * 65f, 1098f + (i % 3) * 24f), p)
+                p.color = 0x44FFFFFF
+                c.drawRoundRect(RectF(24f, 24f, w - 24f, h - 24f), 42f, 42f, p)
+            }
+            IllustrationStyle.NEON -> {
+                p.color = 0xDD080D25.toInt()
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0xFF28E8F0.toInt()
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 3f
+                for (x in 0..w step 60) c.drawLine(x.toFloat(), 0f, x.toFloat(), h.toFloat(), p)
+                for (y in 0..h step 60) c.drawLine(0f, y.toFloat(), w.toFloat(), y.toFloat(), p)
+                p.color = 0x88FF4FD8.toInt()
+                p.strokeWidth = 7f
+                c.drawRoundRect(RectF(18f, 18f, w - 18f, h - 18f), 24f, 24f, p)
+            }
+            IllustrationStyle.CHALKBOARD -> {
+                p.color = 0xCC142D29.toInt()
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x55FFFFFF
+                p.strokeWidth = 2f
+                for (i in 0..110) {
+                    val x = ((i * 71) % w).toFloat()
+                    val y = ((i * 113) % h).toFloat()
+                    c.drawLine(x, y, x + 18f, y + 2f, p)
+                }
+                p.color = 0xAAE8E3C8.toInt()
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 5f
+                c.drawRect(12f, 12f, w - 12f, h - 12f, p)
+            }
+            IllustrationStyle.ANIME -> {
+                p.color = 0x18F8D8FF
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x33FFFFFF
+                p.strokeWidth = 7f
+                for (i in 0..13) {
+                    val x = w * 0.5f + (i - 6) * 82f
+                    c.drawLine(w * 0.5f, h * 0.42f, x, if (i % 2 == 0) 0f else h.toFloat(), p)
+                }
+                p.color = 0xFF29233A.toInt()
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 5f
+                c.drawRect(6f, 6f, w - 6f, h - 6f, p)
+            }
+            IllustrationStyle.BLUEPRINT -> {
+                p.color = 0xEE123B69.toInt()
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x557FE8FF
+                p.strokeWidth = 2f
+                for (x in 0..w step 40) c.drawLine(x.toFloat(), 0f, x.toFloat(), h.toFloat(), p)
+                for (y in 0..h step 40) c.drawLine(0f, y.toFloat(), w.toFloat(), y.toFloat(), p)
+                p.color = 0xAAE6F8FF.toInt()
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 4f
+                c.drawRect(18f, 18f, w - 18f, h - 18f, p)
+            }
+            IllustrationStyle.STAINED_GLASS -> {
+                p.color = 0x22505070
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                val glass = intArrayOf(0x3355C7D9, 0x33E8A65A, 0x338D72C5, 0x336DBB83)
+                for (i in 0..17) {
+                    val x = (i % 3) * 240f
+                    val y = (i / 3) * 214f
+                    val path = Path().apply { moveTo(x, y); lineTo(x + 240f, y + 35f); lineTo(x + 155f, y + 214f); lineTo(x + 22f, y + 185f); close() }
+                    p.color = glass[i % glass.size]
+                    c.drawPath(path, p)
+                    p.color = 0xAA18202C.toInt()
+                    p.style = Paint.Style.STROKE
+                    p.strokeWidth = 5f
+                    c.drawPath(path, p)
+                    p.style = Paint.Style.FILL
+                }
+            }
+            IllustrationStyle.VINTAGE_POSTER -> {
+                p.color = 0x44D9A86C
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.color = 0x667C3F2B
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 12f
+                c.drawRect(22f, 22f, w - 22f, h - 22f, p)
+                p.color = 0x33F7E3B4
+                for (y in 40..h step 18) c.drawRect(0f, y.toFloat(), w.toFloat(), y + 1f, p)
+            }
+            IllustrationStyle.LOW_POLY -> {
+                val shades = intArrayOf(0x2258A6A0, 0x22E2A66F, 0x225D729D, 0x22D5C58A)
+                for (i in 0..25) {
+                    val x = ((i * 149) % w).toFloat()
+                    val y = ((i * 233) % h).toFloat()
+                    val path = Path().apply { moveTo(x, y); lineTo(x + 110f, y + 35f); lineTo(x + 38f, y + 145f); close() }
+                    p.color = shades[i % shades.size]
+                    c.drawPath(path, p)
+                }
+            }
+            IllustrationStyle.MOSAIC -> {
+                p.color = 0x18FFFFFF
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                val tiles = intArrayOf(0x2259B6B0, 0x22E6A36B, 0x226A78B8, 0x22E5D17C)
+                for (y in 0 until h step 72) for (x in 0 until w step 72) {
+                    p.color = tiles[((x / 72 + y / 72) % tiles.size)]
+                    c.drawRect(x + 3f, y + 3f, x + 68f, y + 68f, p)
+                }
             }
         }
         p.style = Paint.Style.FILL
