@@ -19,7 +19,8 @@ import kotlin.random.Random
  * from the storyboard prompt; it performs no network requests and needs no API key.
  */
 enum class IllustrationStyle {
-    STICK_FIGURE, COMIC, PAPER_CUTOUT, PIXEL_ART, SKETCH, FLAT_VECTOR, STORYBOOK, WATERCOLOR, CLAY_3D, NEON, CHALKBOARD, ANIME, BLUEPRINT, STAINED_GLASS, VINTAGE_POSTER, LOW_POLY, MOSAIC, INK_WASH, POP_ART, UKIYO_E, ORIGAMI, LINOCUT, PASTEL, NEWSPAPER, SYNTHWAVE, SILHOUETTE, LINE_ART, GEOMETRIC, EMBROIDERY, CRAYON
+    STICK_FIGURE, COMIC, PAPER_CUTOUT, PIXEL_ART, SKETCH, FLAT_VECTOR, STORYBOOK, WATERCOLOR, CLAY_3D, NEON, CHALKBOARD, ANIME, BLUEPRINT, STAINED_GLASS, VINTAGE_POSTER, LOW_POLY, MOSAIC, INK_WASH, POP_ART, UKIYO_E, ORIGAMI, LINOCUT, PASTEL, NEWSPAPER, SYNTHWAVE, SILHOUETTE, LINE_ART, GEOMETRIC, EMBROIDERY, CRAYON,
+    ART_DECO, BAUHAUS, MEMPHIS, GOUACHE, TEMPERA, FRESCO, GRAFFITI, STENCIL, WOODBLOCK, ETCHING, CHARCOAL, PENCIL_COLOR, OIL_PAINT, ACRYLIC, GOLD_LEAF, ART_NOUVEAU, CUBISM, SURREALISM, IMPRESSIONIST, EXPRESSIONIST, MINIMALIST, MAXIMALIST, DUOTONE, TRITONE, MONOCHROME, SEPIA, GRAYSCALE, PASTEL_GOTHIC, DREAMCORE, COTTAGECORE, CYBERPUNK, STEAMPUNK, SOLARPUNK, RETRO_FUTURE, SPACE_AGE, VAPORWAVE, Y2K, TECHNICAL_INK, COMIC_HALFTONE, MANGA_SCREEN, CHILDRENS_BOOK, FAIRYTALE, FOLK_ART, TRIBAL_PATTERN, MANDALA, KALEIDOSCOPE, PSYCHEDELIC, FRACTAL, OP_ART, ISOMETRIC, DIORAMA, PAPER_QUILLING, PAPER_MACHE, FELT_CRAFT, KNITTED, PATCHWORK, QUILTED, BEADED, CERAMIC_GLAZE, PORCELAIN, CHROME, HOLOGRAPHIC, IRIDESCENT, METALLIC, GLITCH, DATAMOSH, VHS, RISOGRAPH, SCREEN_PRINT, BLUE_INK
 }
 
 class SceneIllustrator {
@@ -770,6 +771,72 @@ class SceneIllustrator {
                     val y = ((i * 97) % h).toFloat()
                     c.drawLine(x, y, x + 9f, y + 3f, p)
                 }
+            }
+            else -> drawAdditionalStyleTreatment(c, w, h, style, p)
+        }
+        p.style = Paint.Style.FILL
+    }
+
+    /** 70 extra offline looks. Each preset gets its own palette, motif and density. */
+    private fun drawAdditionalStyleTreatment(c: Canvas, w: Int, h: Int, style: IllustrationStyle, p: Paint) {
+        val index = style.ordinal - 30
+        if (index !in 0 until 70) return
+        val palettes = arrayOf(
+            intArrayOf(0x443B2A20, 0x44D6A85F, 0x447A3E2D, 0x44E8D8B8),
+            intArrayOf(0x44304F65, 0x447FB6B2, 0x44E9B66B, 0x446A527A),
+            intArrayOf(0x44E85D75, 0x4453C7B8, 0x44F1C75B, 0x444B4B86),
+            intArrayOf(0x443C5875, 0x44A6C7D8, 0x44E7E3D5, 0x447B8EAA),
+            intArrayOf(0x444B3430, 0x44B66C55, 0x44D9B58C, 0x445B6651),
+            intArrayOf(0x443A294F, 0x44A45CA8, 0x44E68BC2, 0x4457B9C8),
+            intArrayOf(0x444A5A38, 0x4485A65B, 0x44D6C47A, 0x443F806E)
+        )
+        val palette = palettes[index % palettes.size]
+        val mode = index % 10
+        p.style = Paint.Style.FILL
+        p.color = palette[0]
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        when (mode) {
+            0 -> { // layered ornamental arches
+                for (i in 0..8) { p.color = palette[i % 4]; p.style = Paint.Style.STROKE; p.strokeWidth = 5f + i % 3
+                    c.drawArc(RectF(-100f + i * 9f, 170f + i * 45f, w + 100f - i * 9f, 650f + i * 45f), 180f, 180f, false, p) }
+            }
+            1 -> { // woven diagonal hatch
+                p.color = palette[1]; p.strokeWidth = 3f
+                for (v in -h..w step (14 + index % 9)) c.drawLine(v.toFloat(), 0f, v + h.toFloat(), h.toFloat(), p)
+                p.color = palette[2]; for (v in -h..w step (28 + index % 7)) c.drawLine(v.toFloat(), h.toFloat(), v + h.toFloat(), 0f, p)
+            }
+            2 -> { // radial rosette geometry
+                val cx = w * (0.42f + (index % 4) * 0.05f); val cy = h * 0.42f
+                for (i in 0..35) { p.color = palette[i % 4]; val a = i * Math.PI / 18.0; val radius = 90f + (i % 5) * 24f
+                    c.drawCircle(cx + kotlin.math.cos(a).toFloat() * radius, cy + kotlin.math.sin(a).toFloat() * radius, 12f + index % 9, p) }
+            }
+            3 -> { // grain and stipple
+                p.color = palette[1]
+                for (i in 0..520) { val x = ((i * (37 + index)) % w).toFloat(); val y = ((i * (71 + index * 2)) % h).toFloat(); c.drawCircle(x, y, 1.5f + (i % 4), p) }
+            }
+            4 -> { // broad flowing contour bands
+                p.color = palette[2]; p.style = Paint.Style.STROKE; p.strokeWidth = 9f
+                for (i in 0..11) { val y = 420f + i * 58f; val path = Path().apply { moveTo(-40f, y); cubicTo(w * 0.25f, y - 90f, w * 0.65f, y + 95f, w + 40f, y - 10f) }; c.drawPath(path, p) }
+            }
+            5 -> { // mosaic diamonds
+                for (y in -40..h step 82) for (x in -40..w step 82) { p.color = palette[((x / 82 + y / 82).absoluteValue) % 4]
+                    val path = Path().apply { moveTo(x + 41f, y.toFloat()); lineTo(x + 82f, y + 41f); lineTo(x + 41f, y + 82f); lineTo(x.toFloat(), y + 41f); close() }; c.drawPath(path, p) }
+            }
+            6 -> { // nested geometric frames
+                p.style = Paint.Style.STROKE
+                for (i in 0..13) { p.color = palette[i % 4]; p.strokeWidth = 3f + i % 4
+                    c.drawRoundRect(RectF(18f + i * 12f, 18f + i * 18f, w - 18f - i * 12f, h - 18f - i * 18f), 20f + i * 3f, 20f + i * 3f, p) }
+            }
+            7 -> { // halftone sunburst
+                p.color = palette[1]; c.drawCircle(w * 0.5f, h * 0.34f, 145f + (index % 5) * 12f, p)
+                p.color = palette[3]; for (i in 0..31) { val a = i * Math.PI / 16.0; c.drawLine(w * 0.5f, h * 0.34f, w * 0.5f + kotlin.math.cos(a).toFloat() * w, h * 0.34f + kotlin.math.sin(a).toFloat() * h, p) }
+            }
+            8 -> { // paper fiber / brush marks
+                p.color = palette[2]; p.strokeWidth = 2f + index % 5
+                for (i in 0..240) { val x = ((i * 43) % w).toFloat(); val y = ((i * 89) % h).toFloat(); c.drawLine(x, y, x + 18f + index % 15, y + 3f + i % 7, p) }
+            }
+            else -> { // layered translucent circles
+                for (i in 0..46) { p.color = palette[i % 4]; val x = ((i * 97) % w).toFloat(); val y = ((i * 157) % h).toFloat(); c.drawCircle(x, y, 24f + (i % 6) * 12f, p) }
             }
         }
         p.style = Paint.Style.FILL
