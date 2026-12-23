@@ -19,7 +19,7 @@ import kotlin.random.Random
  * from the storyboard prompt; it performs no network requests and needs no API key.
  */
 class SceneIllustrator {
-    fun create(scene: Scene, output: File) {
+    fun create(scene: Scene, output: File, includeStaticSubject: Boolean = true) {
         output.parentFile?.mkdirs()
         val width = 720
         val height = 1280
@@ -85,7 +85,7 @@ class SceneIllustrator {
             if (mountain && !city) drawTrees(canvas, paint, random, width, height)
             drawForeground(canvas, paint, width, height, city, water)
         }
-        drawStorySubjects(canvas, paint, prompt, width, height, night, indoor, city, scene.characterSeed)
+        if (includeStaticSubject) drawStorySubjects(canvas, paint, prompt, width, height, night, indoor, city, scene.characterSeed)
 
         // Subtle vignette gives the illustrated scene depth without covering details.
         paint.shader = LinearGradient(0f, 0f, width.toFloat(), 0f,
@@ -275,7 +275,7 @@ class SceneIllustrator {
      * and a small looped movement; all drawing remains procedural and offline.
      */
     private fun drawAnimatedSubject(
-        canvas: Canvas, scene: Scene, t: Float, profile: Int, action: Int, paint: Paint
+        canvas: Canvas, scene: Scene, t: Float, action: Int, paint: Paint
     ) {
         val prompt = scene.visualPrompt.lowercase()
         val people = listOf("person", "people", "man", "woman", "boy", "girl", "child",
@@ -449,7 +449,9 @@ class SceneIllustrator {
     fun renderAnimatedFrames(scene: Scene, outputDir: File, durationMs: Long, fps: Int = 8): List<Pair<File, Long>> {
         outputDir.mkdirs()
         val baseFile = File(outputDir, "base_${scene.id}.png")
-        create(scene, baseFile)
+        // Render background only: the animated subject is drawn once per frame below.
+        // This prevents the static pose from showing through or ghosting behind motion.
+        create(scene, baseFile, includeStaticSubject = false)
         val base = android.graphics.BitmapFactory.decodeFile(baseFile.absolutePath)
             ?: throw IllegalStateException("Could not decode illustrated scene.")
         val frameCount = ((durationMs.coerceAtLeast(1L) * fps) / 1000L).toInt().coerceIn(1, 240)
@@ -572,7 +574,7 @@ class SceneIllustrator {
                     }
                 }
                 drawDepthForeground(canvas, base.width, base.height, t, narration, p)
-                drawAnimatedSubject(canvas, scene, t, profile, action, p)
+                drawAnimatedSubject(canvas, scene, t, action, p)
                 val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
                 FileOutputStream(file).use { frame.compress(Bitmap.CompressFormat.JPEG, 88, it) }
                 frame.recycle()
