@@ -91,6 +91,7 @@ class SceneIllustrator {
             drawForeground(canvas, paint, width, height, city, water)
         }
         if (includeStaticSubject) drawStorySubjects(canvas, paint, prompt, width, height, night, indoor, city, scene.characterSeed)
+        drawSceneProps(canvas, paint, prompt, width, height, indoor, scene.id)
 
         // Subtle vignette gives the illustrated scene depth without covering details.
         paint.shader = LinearGradient(0f, 0f, width.toFloat(), 0f,
@@ -266,6 +267,53 @@ class SceneIllustrator {
         c.drawLine(cx + 25f * scale, shoulder + 15f * scale, cx + 12f * scale, ground - 105f * scale, p)
     }
 
+
+    /** Draws scene-relevant objects with deterministic variation for each scene. */
+    private fun drawSceneProps(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, indoor: Boolean, sceneId: Int) {
+        val groups = listOf(
+            "book" to listOf("book", "study", "school", "student", "library", "read"),
+            "laptop" to listOf("laptop", "computer", "office", "work", "technology"),
+            "phone" to listOf("phone", "mobile", "call", "message"),
+            "bag" to listOf("bag", "backpack", "travel", "journey", "school"),
+            "plant" to listOf("plant", "garden", "flower", "nature", "home"),
+            "car" to listOf("car", "vehicle", "traffic", "road", "street"),
+            "bicycle" to listOf("bicycle", "bike", "cycling", "cycle"),
+            "boat" to listOf("boat", "ship", "sea", "ocean", "river", "lake"),
+            "ball" to listOf("ball", "game", "football", "sports", "play"),
+            "umbrella" to listOf("rain", "storm", "umbrella", "monsoon"),
+            "cup" to listOf("tea", "coffee", "cup", "kitchen", "cafe"),
+            "clock" to listOf("time", "clock", "deadline", "morning", "evening"),
+            "house" to listOf("house", "home", "village", "family"),
+            "sign" to listOf("market", "shop", "street", "city", "building")
+        )
+        val candidates = groups.filter { (_, words) -> words.any(prompt::contains) }.map { it.first }.toMutableList()
+        candidates += if (indoor) listOf("lamp", "chair", "plant", "book", "cup") else listOf("tree", "bicycle", "sign", "ball", "flower")
+        val random = Random(sceneId xor prompt.hashCode())
+        candidates.distinct().shuffled(random).take(2 + random.nextInt(2)).forEachIndexed { index, prop ->
+            val x = if (index % 2 == 0) 48f + index * 20f else w - 145f - index * 15f
+            val y = h * (0.79f + (index % 2) * 0.045f)
+            c.save(); c.translate(x, y); c.scale(0.72f + random.nextFloat() * 0.32f, 0.72f + random.nextFloat() * 0.32f)
+            when (prop) {
+                "book" -> { p.color = 0xFFB94F45.toInt(); c.drawRoundRect(RectF(0f,-95f,86f,0f),6f,6f,p); p.color=0xFFFFE5B5.toInt(); c.drawRect(8f,-87f,78f,-8f,p); p.color=0xFF76523A.toInt(); c.drawLine(43f,-85f,43f,-10f,p) }
+                "laptop" -> { p.color=0xFF394B5B.toInt(); c.drawRoundRect(RectF(0f,-82f,112f,-8f),7f,7f,p); p.color=0xFF8CCBD2.toInt(); c.drawRoundRect(RectF(8f,-74f,104f,-18f),4f,4f,p) }
+                "phone" -> { p.color=0xFF252B35.toInt(); c.drawRoundRect(RectF(0f,-105f,52f,0f),9f,9f,p); p.color=0xFF79C9D8.toInt(); c.drawRoundRect(RectF(5f,-96f,47f,-12f),4f,4f,p) }
+                "bag" -> { p.color=0xFFB66A3D.toInt(); c.drawRoundRect(RectF(0f,-92f,78f,0f),18f,18f,p); p.color=0xFF704735.toInt(); c.drawRoundRect(RectF(17f,-110f,61f,-74f),12f,12f,p) }
+                "plant","tree","flower" -> { p.color=0xFF76533B.toInt(); c.drawRect(34f,-48f,45f,0f,p); p.color=if(prop=="flower") 0xFFE7A0B2.toInt() else 0xFF43845B.toInt(); c.drawCircle(39f,-72f,34f,p); c.drawCircle(15f,-54f,22f,p); c.drawCircle(64f,-53f,22f,p) }
+                "car","bicycle" -> { p.color=if(prop=="car") 0xFFCB5B48.toInt() else 0xFF3D647B.toInt(); c.drawRoundRect(RectF(0f,-54f,130f,-12f),12f,12f,p); if(prop=="car") c.drawRect(28f,-78f,98f,-48f,p); p.color=0xFF252A30.toInt(); c.drawCircle(28f,-8f,13f,p); c.drawCircle(103f,-8f,13f,p) }
+                "boat" -> { p.color=0xFF8E5140.toInt(); val path=Path().apply { moveTo(0f,-22f); lineTo(112f,-22f); lineTo(88f,8f); lineTo(22f,8f); close() }; c.drawPath(path,p); p.color=0xFFFFE5B5.toInt(); c.drawRect(52f,-104f,57f,-24f,p) }
+                "ball" -> { p.color=0xFFE8A83E.toInt(); c.drawCircle(40f,-38f,38f,p); p.color=0xFF694B3C.toInt(); p.style=Paint.Style.STROKE; c.drawCircle(40f,-38f,38f,p); p.style=Paint.Style.FILL }
+                "umbrella" -> { p.color=0xFF527DA8.toInt(); c.drawArc(RectF(0f,-100f,112f,12f),180f,180f,true,p); p.color=0xFF4C4B4A.toInt(); p.strokeWidth=5f; c.drawLine(56f,-44f,56f,12f,p) }
+                "cup" -> { p.color=0xFFE8D4B4.toInt(); c.drawRoundRect(RectF(0f,-65f,58f,0f),8f,8f,p); p.color=0xFF76533B.toInt(); c.drawCircle(58f,-36f,16f,p) }
+                "clock" -> { p.color=0xFFFFE9B8.toInt(); c.drawCircle(46f,-48f,43f,p); p.color=0xFF51483E.toInt(); p.strokeWidth=4f; c.drawLine(46f,-48f,46f,-78f,p); c.drawLine(46f,-48f,68f,-35f,p) }
+                "house" -> { p.color=0xFFE0B887.toInt(); c.drawRect(0f,-82f,100f,0f,p); p.color=0xFF9B5145.toInt(); val roof=Path().apply { moveTo(-12f,-82f); lineTo(50f,-132f); lineTo(112f,-82f); close() }; c.drawPath(roof,p) }
+                "lamp" -> { p.color=0xFF6B5140.toInt(); c.drawRect(40f,-88f,47f,0f,p); p.color=0xFFFFD27A.toInt(); val shade=Path().apply { moveTo(12f,-90f); lineTo(75f,-90f); lineTo(62f,-130f); lineTo(25f,-130f); close() }; c.drawPath(shade,p) }
+                "chair" -> { p.color=0xFF93613F.toInt(); c.drawRect(0f,-90f,78f,-80f,p); c.drawRect(0f,-145f,12f,-82f,p); c.drawRect(8f,-10f,18f,0f,p); c.drawRect(62f,-10f,72f,0f,p) }
+                "sign" -> { p.color=0xFF8C5D3E.toInt(); c.drawRect(40f,-90f,48f,0f,p); p.color=0xFFE9C77D.toInt(); c.drawRoundRect(RectF(0f,-125f,92f,-78f),6f,6f,p) }
+            }
+            c.restore()
+        }
+    }
+
     private fun drawRoom(c: Canvas, p: Paint, r: Random, w: Int, h: Int, night: Boolean) {
         p.color = if (night) 0xFF273044.toInt() else 0xFFD7C5AC.toInt()
         c.drawRect(0f, h * 0.68f, w.toFloat(), h.toFloat(), p)
@@ -307,14 +355,15 @@ class SceneIllustrator {
         val height = 1280f
         val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior").any(prompt::contains)
         val city = listOf("city", "town", "street", "building", "urban", "road", "market").any(prompt::contains)
-        val cx = if (city) width * 0.52f else width * 0.48f
+        val sceneVariant = (scene.id.absoluteValue % 5).toInt()
+        val cx = (if (city) width * 0.52f else width * 0.48f) + (sceneVariant - 2) * 24f
         val ground = if (indoor) height * 0.88f else height * 0.91f
         val scale = if (indoor) 0.88f else 1f
         if (style == IllustrationStyle.STICK_FIGURE) {
             drawStickFigure(canvas, cx, ground, scale, t, action, paint)
             return
         }
-        val palette = characterPalette(scene.characterSeed)
+        val palette = characterPalette(scene.characterSeed xor scene.id)
         val phase = t * (Math.PI * 2.0).toFloat()
         val wave = kotlin.math.sin(phase)
         val fastWave = kotlin.math.sin(phase * 2f)
