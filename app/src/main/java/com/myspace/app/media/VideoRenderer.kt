@@ -142,7 +142,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
 
             if (transitionDuration > 0L) {
                 val next = File(requireNotNull(scenes[index + 1].imagePath))
-                val firstBitmap = decodeCover(source, width, height)
+                val firstBitmap = decodeCover(animatedFrames.last().first, width, height)
                 val secondBitmap = decodeCover(next, width, height)
                 try {
                     val frameCount = 10
