@@ -11,7 +11,7 @@ import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.UserSettings
 import com.myspace.app.media.GalleryExporter
-import com.myspace.app.media.SceneImageSearch
+import com.myspace.app.media.SceneIllustrator
 import com.myspace.app.media.SceneImageLabeler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -45,24 +45,23 @@ class StoryRepository @Inject constructor(
             gemini.createScenes(key, "Correct this storyboard. It must contain 5 or 6 scenes totaling exactly 30 seconds. Original story:\n$story\nValidation error: ${error.message}", language)
         }
 
-        onStep("Automatically searching free image providers for every scene")
+        onStep("Illustrating scene backgrounds offline")
         val directory = File(context.filesDir, "projects/${System.currentTimeMillis()}").apply { mkdirs() }
-        val imageSearch = SceneImageSearch()
+        val illustrator = SceneIllustrator()
         val customLogo = settings.customLogoPath.first()?.let(::File)
         val scenes = draftScenes.mapIndexed { index, scene ->
-            onStep("Searching scene ${index + 1} of ${draftScenes.size} across available providers")
+            onStep("Illustrating scene ${index + 1} of ${draftScenes.size} offline")
             val image = File(directory, "scene_${scene.id}.png")
-            val searchedImage = imageSearch.create(scene, image, settings.getUnsplashAccessKey())
-            check(searchedImage != null && image.exists() && image.length() > 0L) {
-                "Scene ${index + 1}: image search failed. No fallback image was used; video generation stopped."
+            illustrator.create(scene, image)
+            check(image.exists() && image.length() > 0L) {
+                "Scene ${index + 1}: offline illustration could not be created."
             }
-            // Keep scene visuals clean: no narration or captions burned into the image.
-            SceneImageLabeler.applyLogo(image, customLogo, searchedImage.attribution)
+            SceneImageLabeler.applyLogo(image, customLogo)
             scene.copy(
                 imagePath = image.absolutePath,
-                isFallbackImage = false,
-                imageAttribution = searchedImage.attribution,
-                imageAttributionUrl = searchedImage.attributionUrl
+                isFallbackImage = true,
+                imageAttribution = null,
+                imageAttributionUrl = null
             )
         }
         return StoryProject(title, story, scenes)
