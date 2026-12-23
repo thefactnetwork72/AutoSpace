@@ -258,6 +258,78 @@ class SceneIllustrator {
 
 
     /**
+     * Re-draws the focal person over the static illustration with a small animated pose.
+     * Walking scenes get alternating strides; other scenes get breathing and gentle gestures.
+     */
+    private fun drawAnimatedSubject(canvas: Canvas, scene: Scene, t: Float, profile: Int, paint: Paint) {
+        val prompt = scene.visualPrompt.lowercase()
+        val people = listOf("person", "people", "man", "woman", "boy", "girl", "child",
+            "student", "teacher", "farmer", "worker", "family", "mother", "father",
+            "friend", "traveler", "traveller", "character", "hero").any(prompt::contains)
+        if (!people) return
+
+        val width = 720f
+        val height = 1280f
+        val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior").any(prompt::contains)
+        val city = listOf("city", "town", "street", "building", "urban", "road", "market").any(prompt::contains)
+        val night = listOf("night", "midnight", "dark", "stars", "moon").any(prompt::contains)
+        val cx = if (city) width * 0.52f else width * 0.48f
+        val ground = if (indoor) height * 0.88f else height * 0.91f
+        val scale = if (indoor) 0.88f else 1f
+        val bodyTop = ground - 250f * scale
+        val shoulder = bodyTop + 52f * scale
+        val hip = ground - 92f * scale
+        val phase = t * (Math.PI * 2.0).toFloat()
+        val stride = if (profile == 1) kotlin.math.sin(phase) * 30f else kotlin.math.sin(phase) * 5f
+        val breathe = kotlin.math.sin(phase) * 3.5f
+        val gesture = when (profile) {
+            6 -> 0.48f + 0.12f * kotlin.math.sin(phase)
+            5 -> 0.22f + 0.05f * kotlin.math.sin(phase)
+            else -> 0.10f + 0.08f * kotlin.math.sin(phase)
+        }
+
+        // Cover the old static torso and redraw a gently moving silhouette.
+        paint.color = if (night) 0xFF54758D.toInt() else 0xFFB85F49.toInt()
+        val torso = Path().apply {
+            moveTo(cx - 52f * scale, shoulder + breathe)
+            quadTo(cx, bodyTop + 18f * scale + breathe, cx + 52f * scale, shoulder + breathe)
+            lineTo(cx + 38f * scale, hip)
+            lineTo(cx - 38f * scale, hip)
+            close()
+        }
+        canvas.drawPath(torso, paint)
+
+        // Alternating legs create a readable walk cycle without a rig or extra assets.
+        paint.color = 0xFF273849.toInt()
+        paint.strokeWidth = 25f * scale
+        paint.strokeCap = Paint.Cap.ROUND
+        val leftSwing = stride
+        val rightSwing = -stride
+        canvas.drawLine(cx - 18f * scale, hip, cx - 20f * scale + leftSwing, ground - 12f * scale, paint)
+        canvas.drawLine(cx + 18f * scale, hip, cx + 20f * scale + rightSwing, ground - 12f * scale, paint)
+        paint.color = 0xFF342C2B.toInt()
+        canvas.drawRoundRect(RectF(cx - 42f * scale + leftSwing, ground - 20f * scale, cx - 2f * scale + leftSwing, ground), 9f, 9f, paint)
+        canvas.drawRoundRect(RectF(cx + 2f * scale + rightSwing, ground - 20f * scale, cx + 44f * scale + rightSwing, ground), 9f, 9f, paint)
+
+        // Arms swing opposite the legs while walking; otherwise use a restrained gesture.
+        paint.color = 0xFFB87958.toInt()
+        paint.strokeWidth = 18f * scale
+        val armSwing = if (profile == 1) stride * 0.72f else kotlin.math.sin(phase) * 8f
+        val leftHandX = cx - 62f * scale - armSwing
+        val rightHandX = cx + 62f * scale + armSwing
+        val leftHandY = ground - (118f + gesture * 45f) * scale
+        val rightHandY = ground - (118f + gesture * 45f) * scale
+        canvas.drawLine(cx - 44f * scale, shoulder + breathe, leftHandX, leftHandY, paint)
+        canvas.drawLine(cx + 44f * scale, shoulder + breathe, rightHandX, rightHandY, paint)
+
+        // Keep head/hair stable so the motion reads as body movement, not image jitter.
+        paint.color = 0xFFB87958.toInt()
+        canvas.drawCircle(cx, bodyTop + breathe * 0.35f, 34f * scale, paint)
+        paint.color = 0xFF302522.toInt()
+        canvas.drawArc(RectF(cx - 37f * scale, bodyTop - 39f * scale, cx + 37f * scale, bodyTop + 19f * scale), 180f, 180f, true, paint)
+    }
+
+    /**
      * Adds independently moving foreground detail to create a lightweight 2.5D
      * depth cue without retaining extra bitmaps or loading external assets.
      */
@@ -405,6 +477,7 @@ class SceneIllustrator {
                     }
                 }
                 drawDepthForeground(canvas, base.width, base.height, t, narration, p)
+                drawAnimatedSubject(canvas, scene, t, profile, p)
                 val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
                 FileOutputStream(file).use { frame.compress(Bitmap.CompressFormat.JPEG, 88, it) }
                 frame.recycle()
