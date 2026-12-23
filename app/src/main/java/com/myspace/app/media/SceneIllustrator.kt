@@ -11,6 +11,7 @@ import com.myspace.app.domain.Scene
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
+import kotlin.math.absoluteValue
 import kotlin.random.Random
 
 /**
@@ -255,6 +256,61 @@ class SceneIllustrator {
         c.drawRect(0f, h * 0.91f, w.toFloat(), h.toFloat(), p)
     }
 
+
+    /**
+     * Adds independently moving foreground detail to create a lightweight 2.5D
+     * depth cue without retaining extra bitmaps or loading external assets.
+     */
+    private fun drawDepthForeground(
+        canvas: Canvas, width: Int, height: Int, t: Float, narration: String, paint: Paint
+    ) {
+        val nature = listOf("tree", "forest", "village", "garden", "farm", "nature", "पेड़", "गाँव", "खेत")
+            .any(narration::contains)
+        val city = listOf("city", "street", "road", "market", "शहर", "सड़क", "बाजार")
+            .any(narration::contains)
+
+        // Soft near-camera particles move faster than the background.
+        repeat(18) { i ->
+            val phase = i * 67f
+            val x = (phase + t * (95f + (i % 4) * 38f)) % (width + 40f) - 20f
+            val y = height * (0.34f + (i % 11) * 0.052f)
+            paint.color = if (i % 3 == 0) 0x44FFF0C8 else 0x22FFFFFF
+            canvas.drawCircle(x, y, 2f + (i % 3), paint)
+        }
+
+        // Foreground silhouettes provide a separate depth plane and subtle parallax.
+        if (nature) {
+            paint.color = 0xFF183B32.toInt()
+            val shift = (t * 52f) % 46f
+            var x = -40f - shift
+            while (x < width + 40f) {
+                val sway = kotlin.math.sin(t * 6.28f + x * 0.025f) * 12f
+                paint.strokeWidth = 5f
+                paint.strokeCap = Paint.Cap.ROUND
+                canvas.drawLine(x, height.toFloat(), x + sway, height - 105f - (x.toInt().absoluteValue % 65), paint)
+                x += 34f
+            }
+        } else if (city) {
+            paint.color = 0x55303A43
+            val shift = (t * 24f) % 120f
+            var x = -100f - shift
+            while (x < width + 100f) {
+                val top = height * 0.84f
+                canvas.drawRoundRect(RectF(x, top, x + 58f, height.toFloat()), 8f, 8f, paint)
+                x += 120f
+            }
+        }
+
+        // A faint moving light sweep adds atmosphere without obscuring narration art.
+        val lightX = -width.toFloat() * 0.6f + t * width.toFloat() * 2.2f
+        paint.shader = LinearGradient(
+            lightX, 0f, lightX + width.toFloat() * 0.35f, height.toFloat(),
+            0x00FFFFFF, 0x12FFF1D0, Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        paint.shader = null
+    }
+
     /**
      * Creates a low-memory sequence of illustrated frames from the spoken narration.
      * The scene meaning is inferred from the narration, then motion is layered over
@@ -348,6 +404,7 @@ class SceneIllustrator {
                         canvas.drawOval(RectF(x, 180f + 70f * kotlin.math.sin(t * 6.28f), x + 110f, 205f + 70f * kotlin.math.sin(t * 6.28f)), p)
                     }
                 }
+                drawDepthForeground(canvas, base.width, base.height, t, narration, p)
                 val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
                 FileOutputStream(file).use { frame.compress(Bitmap.CompressFormat.JPEG, 88, it) }
                 frame.recycle()
