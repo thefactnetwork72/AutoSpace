@@ -24,6 +24,8 @@ import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.Scene
 import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
+import com.myspace.app.domain.VideoFrameRate
+import com.myspace.app.domain.VideoQuality
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -421,6 +423,22 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { logoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) { Text("Choose logo") }
             OutlinedButton(onClick = viewModel::removeCustomLogo, enabled = !state.customLogoPath.isNullOrBlank()) { Text("Remove") }
+        }
+        HorizontalDivider()
+        Text("Frame rate", style = MaterialTheme.typography.titleMedium)
+        VideoFrameRate.entries.forEach { rate ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = state.frameRate == rate, onClick = { viewModel.setFrameRate(rate) })
+                Text(rate.label)
+            }
+        }
+        HorizontalDivider()
+        Text("Video quality", style = MaterialTheme.typography.titleMedium)
+        VideoQuality.entries.forEach { quality ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = state.videoQuality == quality, onClick = { viewModel.setVideoQuality(quality) })
+                Text(quality.label)
+            }
         }
         HorizontalDivider()
         Text("Video ratio", style = MaterialTheme.typography.titleMedium)
