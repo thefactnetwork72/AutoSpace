@@ -49,7 +49,11 @@ class StoryRepository @Inject constructor(
         val directory = File(context.filesDir, "projects/${System.currentTimeMillis()}").apply { mkdirs() }
         val illustrator = SceneIllustrator()
         val customLogo = settings.customLogoPath.first()?.let(::File)
-        val scenes = draftScenes.mapIndexed { index, scene ->
+        // One stable seed is shared by every scene in this story so the illustrated
+        // character keeps the same clothing, hair and skin palette throughout.
+        val characterSeed = story.hashCode()
+        val scenes = draftScenes.mapIndexed { index, draftScene ->
+            val scene = draftScene.copy(characterSeed = characterSeed)
             onStep("Illustrating scene ${index + 1} of ${draftScenes.size} offline")
             val image = File(directory, "scene_${scene.id}.png")
             illustrator.create(scene, image)
