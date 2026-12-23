@@ -144,41 +144,52 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
     ): List<VisualClip> = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, "scene_transitions_${System.currentTimeMillis()}").apply { mkdirs() }
         val clips = mutableListOf<VisualClip>()
-        scenes.forEachIndexed { index, scene ->
-            val duration = sceneDurationsMs[index]
-            val transitionDuration = if (index < scenes.lastIndex && duration > 600L) minOf(400L, duration / 4L) else 0L
-            val contentDuration = duration - transitionDuration
-            val animatedDir = File(folder, "animated_scene_${index}").apply { mkdirs() }
-            val animatedFrames = SceneIllustrator().renderAnimatedFrames(scene, animatedDir, contentDuration, 8)
-            animatedFrames.forEach { (frameFile, frameMs) -> clips += VisualClip(frameFile, frameMs) }
+        try {
+            scenes.forEachIndexed { index, scene ->
+                val duration = sceneDurationsMs[index]
+                val transitionDuration = if (index < scenes.lastIndex && duration > 600L) minOf(400L, duration / 4L) else 0L
+                val contentDuration = duration - transitionDuration
+                val animatedDir = File(folder, "animated_scene_${index}").apply { mkdirs() }
+                val animatedFrames = SceneIllustrator().renderAnimatedFrames(scene, animatedDir, contentDuration, 8)
+                animatedFrames.forEach { (frameFile, frameMs) -> clips += VisualClip(frameFile, frameMs) }
 
-            if (transitionDuration > 0L) {
-                val next = File(requireNotNull(scenes[index + 1].imagePath))
-                val firstBitmap = decodeCover(animatedFrames.last().first, width, height)
-                val secondBitmap = decodeCover(next, width, height)
-                try {
-                    val frameCount = 10
-                    val frameDuration = transitionDuration / frameCount
-                    val remainder = transitionDuration % frameCount
-                    // Choose a fresh cinematic transition for each scene boundary.
-                    val effect = TransitionEffect.values().random()
-                    repeat(frameCount) { frame ->
-                        val progress = (frame + 1f) / (frameCount + 1f)
-                        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                        val canvas = Canvas(bitmap)
-                        drawTransition(canvas, firstBitmap, secondBitmap, progress, width, height, effect)
-                        val frameFile = File(folder, "transition_${index}_${frame}.jpg")
-                        FileOutputStream(frameFile).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-                        bitmap.recycle()
-                        clips += VisualClip(frameFile, frameDuration + if (frame == frameCount - 1) remainder else 0L)
+                if (transitionDuration > 0L) {
+                    val nextImage = File(requireNotNull(scenes[index + 1].imagePath))
+                    val firstBitmap = decodeCover(animatedFrames.last().first, width, height)
+                    val secondBitmap = decodeCover(nextImage, width, height)
+                    try {
+                        val frameCount = 10
+                        val frameDuration = transitionDuration / frameCount
+                        val remainder = transitionDuration % frameCount
+                        val effect = TransitionEffect.values().random()
+                        repeat(frameCount) { frame ->
+                            val progress = (frame + 1f) / (frameCount + 1f)
+                            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                            try {
+                                val canvas = Canvas(bitmap)
+                                drawTransition(canvas, firstBitmap, secondBitmap, progress, width, height, effect)
+                                val frameFile = File(folder, "transition_${index}_${frame}.jpg")
+                                FileOutputStream(frameFile).use { stream ->
+                                    check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, stream)) {
+                                        "Could not write scene transition frame."
+                                    }
+                                }
+                                clips += VisualClip(frameFile, frameDuration + if (frame == frameCount - 1) remainder else 0L)
+                            } finally {
+                                bitmap.recycle()
+                            }
+                        }
+                    } finally {
+                        firstBitmap.recycle()
+                        secondBitmap.recycle()
                     }
-                } finally {
-                    firstBitmap.recycle()
-                    secondBitmap.recycle()
                 }
             }
+            clips
+        } catch (error: Throwable) {
+            folder.deleteRecursively()
+            throw error
         }
-        clips
     }
 
     private fun decodeCover(file: File, width: Int, height: Int): Bitmap {
