@@ -414,11 +414,36 @@ class SceneIllustrator {
                 val t = index.toFloat() / frameCount.coerceAtLeast(1)
                 val frame = android.graphics.Bitmap.createBitmap(base.width, base.height, android.graphics.Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(frame)
-                val zoom = 1.0f + 0.035f * t
+                // A deterministic cinematic camera move per scene: gentle push/pull,
+                // lateral tracking and vertical drift. Easing avoids abrupt starts/stops.
+                val eased = t * t * (3f - 2f * t)
+                val cameraShot = (scene.id.absoluteValue % 5).toInt()
+                val zoom = when (cameraShot) {
+                    0 -> 1.015f + 0.045f * eased       // slow push-in
+                    1 -> 1.060f - 0.045f * eased       // slow pull-back
+                    2 -> 1.035f + 0.018f * kotlin.math.sin(t * Math.PI).toFloat()
+                    3 -> 1.045f
+                    else -> 1.025f + 0.035f * eased
+                }
                 val sw = base.width * zoom
                 val sh = base.height * zoom
-                val drift = kotlin.math.sin(t * Math.PI * 2.0).toFloat() * 12f
-                val dst = RectF((base.width - sw) / 2f + drift, (base.height - sh) / 2f, (base.width + sw) / 2f + drift, (base.height + sh) / 2f)
+                val travel = kotlin.math.sin(t * Math.PI).toFloat()
+                val panX = when (cameraShot) {
+                    2 -> -18f * travel
+                    3 -> 18f * travel
+                    else -> 9f * kotlin.math.sin(t * Math.PI * 2.0).toFloat()
+                }
+                val panY = when (cameraShot) {
+                    1 -> -8f * travel
+                    4 -> 10f * travel
+                    else -> 0f
+                }
+                val dst = RectF(
+                    (base.width - sw) / 2f + panX,
+                    (base.height - sh) / 2f + panY,
+                    (base.width + sw) / 2f + panX,
+                    (base.height + sh) / 2f + panY
+                )
                 canvas.drawBitmap(base, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
                 val p = Paint(Paint.ANTI_ALIAS_FLAG)
                 when (profile) {
