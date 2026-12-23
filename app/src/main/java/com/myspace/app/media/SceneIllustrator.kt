@@ -84,6 +84,7 @@ class SceneIllustrator {
             if (mountain && !city) drawTrees(canvas, paint, random, width, height)
             drawForeground(canvas, paint, width, height, city, water)
         }
+        drawStorySubjects(canvas, paint, prompt, width, height, night, indoor, city)
 
         // Subtle vignette gives the illustrated scene depth without covering details.
         paint.shader = LinearGradient(0f, 0f, width.toFloat(), 0f,
@@ -172,6 +173,63 @@ class SceneIllustrator {
             p.color = 0xFFFFE7B0.toInt()
             for (i in 0..4) c.drawRect(w * 0.495f, h * (0.76f + i * 0.055f), w * 0.505f, h * (0.78f + i * 0.055f), p)
         }
+    }
+
+    /**
+     * Adds a clear focal subject when the English scene description mentions people.
+     * The restrained silhouette style keeps rendering fast and fully offline.
+     */
+    private fun drawStorySubjects(
+        c: Canvas, p: Paint, prompt: String, w: Int, h: Int,
+        night: Boolean, indoor: Boolean, city: Boolean
+    ) {
+        val people = listOf("person", "people", "man", "woman", "boy", "girl", "child",
+            "student", "teacher", "farmer", "worker", "family", "mother", "father",
+            "friend", "traveler", "traveller", "character", "hero").any(prompt::contains)
+        if (!people) return
+
+        val cx = if (city) w * 0.52f else w * 0.48f
+        val ground = if (indoor) h * 0.88f else h * 0.91f
+        val scale = if (indoor) 0.88f else 1f
+        val head = 34f * scale
+        val bodyTop = ground - 250f * scale
+        val shoulder = bodyTop + 52f * scale
+
+        // Soft ground shadow anchors the subject in the environment.
+        p.color = 0x44000000
+        c.drawOval(RectF(cx - 76f * scale, ground - 13f, cx + 76f * scale, ground + 8f), p)
+
+        // Legs and shoes.
+        p.color = 0xFF273849.toInt()
+        c.drawRoundRect(RectF(cx - 34f * scale, ground - 104f * scale, cx - 5f * scale, ground - 8f), 12f, 12f, p)
+        c.drawRoundRect(RectF(cx + 5f * scale, ground - 104f * scale, cx + 34f * scale, ground - 8f), 12f, 12f, p)
+        p.color = 0xFF342C2B.toInt()
+        c.drawRoundRect(RectF(cx - 43f * scale, ground - 17f, cx - 1f * scale, ground), 9f, 9f, p)
+        c.drawRoundRect(RectF(cx + 1f * scale, ground - 17f, cx + 46f * scale, ground), 9f, 9f, p)
+
+        // Clothing uses a warm/cool palette according to the scene lighting.
+        p.color = if (night) 0xFF54758D.toInt() else 0xFFB85F49.toInt()
+        val torso = Path().apply {
+            moveTo(cx - 48f * scale, shoulder)
+            quadTo(cx, bodyTop + 24f * scale, cx + 48f * scale, shoulder)
+            lineTo(cx + 37f * scale, ground - 92f * scale)
+            lineTo(cx - 37f * scale, ground - 92f * scale)
+            close()
+        }
+        c.drawPath(torso, p)
+
+        // Arms rest naturally at the sides.
+        p.color = 0xFFB87958.toInt()
+        p.strokeWidth = 19f * scale
+        p.strokeCap = Paint.Cap.ROUND
+        c.drawLine(cx - 42f * scale, shoulder + 8f * scale, cx - 60f * scale, ground - 118f * scale, p)
+        c.drawLine(cx + 42f * scale, shoulder + 8f * scale, cx + 60f * scale, ground - 118f * scale, p)
+
+        // Head and hair silhouette.
+        c.drawCircle(cx, bodyTop, head, p)
+        p.color = 0xFF302522.toInt()
+        c.drawArc(RectF(cx - head - 3f, bodyTop - head - 5f, cx + head + 3f, bodyTop + head * 0.55f),
+            180f, 180f, true, p)
     }
 
     private fun drawRoom(c: Canvas, p: Paint, r: Random, w: Int, h: Int, night: Boolean) {
@@ -270,7 +328,7 @@ class SceneIllustrator {
                     }
                     5 -> { // learning: gentle moving light across the scene
                         val x = -base.width.toFloat() * 0.35f + t * base.width.toFloat() * 1.7f
-                        p.shader = LinearGradient(x, 0f, x + base.width * 0.42f, base.height, 0x00FFFFFF, 0x33FFF3C4, Shader.TileMode.CLAMP)
+                        p.shader = LinearGradient(x, 0f, x + base.width.toFloat() * 0.42f, base.height.toFloat(), 0x00FFFFFF, 0x33FFF3C4, Shader.TileMode.CLAMP)
                         canvas.drawRect(0f, 0f, base.width.toFloat(), base.height.toFloat(), p)
                         p.shader = null
                     }
