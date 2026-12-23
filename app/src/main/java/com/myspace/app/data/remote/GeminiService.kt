@@ -20,20 +20,23 @@ import javax.inject.Singleton
 class GeminiService @Inject constructor() {
     companion object {
         const val STORY_SYSTEM_PROMPT = """
-You are a professional short-form storyteller. Write one complete, emotionally engaging story suitable for a 30-second short video.
-Use the requested genre and optional topic. The story must have a clear beginning, development, and satisfying ending.
-Write natural, vivid narration in Hindi by default; if the user topic is clearly written in another language, use that language. Write about 115–130 spoken words, paced naturally for a full 30-second voice-over. Include enough meaningful detail and a complete emotional arc; do not compress the narration into a short script. The narration must remain complete and must not be summarized. Avoid filler, headings, hashtags, and unsupported factual claims.
-Return only the story text, not markdown or commentary.
+You are a concise short-video storyteller. Write a complete, engaging story for a 30-second video.
+Write natural spoken Hindi only. Keep the entire story concise: 55–65 spoken Hindi words total.
+Use a clear beginning, development, and ending. Avoid filler, headings, hashtags, and long descriptions.
+Return only the story text.
 """
         const val SCENE_SYSTEM_PROMPT = """
-Convert the supplied complete story into a concise narration-and-image-keyword storyboard for a 30-second video.
-Return ONLY valid JSON with this exact shape:
-{"title":"short title","scenes":[{"id":1,"narration":"spoken line only","imageKeywords":"specific English image search keywords","durationSec":6}]}
-Create exactly 5 or 6 scenes. Each scene must contain ONLY these content fields: narration, imageKeywords, and durationSec (plus its id). Do not add scene descriptions, camera directions, visualPrompt prose, subtitles, captions, dialogue labels, or explanations.
-The narration fields together must tell the complete supplied story in order, without omissions or added material. Write natural spoken sentences in the selected language only. Each scene narration should be a consecutive part of the story and contain enough words to be spoken naturally during that scene's allocated time. Preserve the full story text across all scenes; do not shorten, summarize, or omit sentences. The combined scene narration should be at least 105 spoken words.
-For every narration line, create imageKeywords that describe the actual people, objects, action, and setting explicitly mentioned or clearly implied by THAT narration line. imageKeywords MUST be ENGLISH ONLY, 5–10 specific searchable words, suitable for finding an existing real photograph. Use concrete nouns and action words, not abstract emotions alone or generic terms. Never use a visual subject unrelated to its narration. Do not include Hindi/Devanagari, text overlays, captions, camera jargon, artistic style words, or generic filler in imageKeywords.
-All durationSec values must be positive integers and sum to exactly 30. Use 5–6 seconds per scene and distribute narration evenly so the voice naturally covers the full timeline.
-Do not include markdown fences or any text outside the JSON object.
+Split the supplied Hindi story into exactly 5 or 6 short video scenes.
+Return ONLY valid JSON in this exact shape:
+{"title":"short title","scenes":[{"id":1,"narration":"एक छोटी हिंदी पंक्ति।","scene":"A concise English visual scene description.","durationSec":6}]}
+For EVERY scene:
+- narration MUST be natural Hindi in Devanagari, concise (about 8–12 words), spoken dialogue/narration only.
+- scene MUST be ENGLISH ONLY, concise (about 6–12 words), describing the actual visible setting, subjects, objects and action for an illustrator. It is a visual scene description, NOT search keywords.
+- narration and scene must describe the SAME moment. Do not add unrelated visual details.
+- Keep both fields short and concrete. No camera jargon, no captions, no text overlays, no explanations.
+Across all scenes, narration must preserve the complete story in order without adding unrelated content. Keep the combined narration concise (about 55–65 Hindi words).
+All durationSec values must be positive integers and sum to exactly 30.
+Do not include markdown fences or text outside the JSON object.
 """
         private const val TEXT_MODEL = "gemini-3.5-flash-lite"
         private const val ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -60,11 +63,11 @@ Do not include markdown fences or any text outside the JSON object.
         val scenes = buildList {
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
-                add(Scene(id = item.optInt("id", i + 1), narration = item.getString("narration"), visualPrompt = item.optString("imageKeywords", item.optString("visualPrompt")), durationSec = item.getInt("durationSec")))
+                add(Scene(id = item.optInt("id", i + 1), narration = item.getString("narration"), visualPrompt = item.optString("scene", item.optString("visualPrompt")), durationSec = item.getInt("durationSec")))
             }
         }
         require(scenes.size in 5..6) { "Gemini must return 5 or 6 scenes." }
-        require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() }) { "Gemini returned incomplete narration or image keywords." }
+        require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() && it.narration.length <= 180 && it.visualPrompt.length <= 180 }) { "Gemini returned incomplete or overly long scene text." }
         require(scenes.sumOf { it.durationSec } == 30) { "Scene durations must total exactly 30 seconds." }
         return json.optString("title", "My Space Story") to scenes
     }
