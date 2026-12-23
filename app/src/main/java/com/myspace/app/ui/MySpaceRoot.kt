@@ -1,6 +1,10 @@
 package com.myspace.app.ui
 
 import android.content.Intent
+import android.app.DownloadManager
+import android.content.Context
+import android.os.Environment
+import android.widget.Toast
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,7 +47,7 @@ import java.io.File
 
 private enum class Tab(val label: String) { GENERATE("Generate"), RESULT("Result"), SAVED("Saved") }
 
-private data class AppUpdate(val version: String, val url: String)
+private data class AppUpdate(val version: String, val apkUrl: String, val fileName: String)
 
 private val updateHttpClient by lazy { OkHttpClient() }
 
@@ -59,11 +63,38 @@ private suspend fun checkForAppUpdate(): AppUpdate? = withContext(Dispatchers.IO
             val body = response.body?.string() ?: return@withContext null
             val release = JSONObject(body)
             val tag = release.optString("tag_name").removePrefix("v").trim()
-            val url = release.optString("html_url").trim()
-            if (tag.isBlank() || url.isBlank() || !isVersionNewer(tag, BuildConfig.VERSION_NAME)) null
-            else AppUpdate(tag, url)
+            val assets = release.optJSONArray("assets") ?: return@withContext null
+            val apk = (0 until assets.length())
+                .map { assets.getJSONObject(it) }
+                .firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) }
+                ?: return@withContext null
+            val apkUrl = apk.optString("browser_download_url").trim()
+            val fileName = apk.optString("name").trim().ifBlank { "AutoSpace-$tag.apk" }
+            if (tag.isBlank() || apkUrl.isBlank() || !isVersionNewer(tag, BuildConfig.VERSION_NAME)) null
+            else AppUpdate(tag, apkUrl, fileName)
         }
     }.getOrNull()
+}
+
+private fun downloadAppUpdate(context: Context, update: AppUpdate) {
+    runCatching {
+        val request = DownloadManager.Request(Uri.parse(update.apkUrl))
+            .setTitle("AutoSpace update v${update.version}")
+            .setDescription("Downloading the latest AutoSpace APK")
+            .setMimeType("application/vnd.android.package-archive")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(false)
+            .setDestinationInExternalPublicDir(
+                Environment.DIRECTORY_DOWNLOADS,
+                update.fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            )
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        manager.enqueue(request)
+        Toast.makeText(context, "Update APK download started", Toast.LENGTH_LONG).show()
+    }.onFailure {
+        Toast.makeText(context, "Could not start update download", Toast.LENGTH_LONG).show()
+    }
 }
 
 private fun isVersionNewer(remote: String, current: String): Boolean {
@@ -121,14 +152,14 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text(updateInfo?.let { "Update available · v${it.version}" } ?: if (checkingUpdate) "Checking for updates…" else "Check for updates") },
+                                text = { Text(if (updateInfo != null) "Update" else if (checkingUpdate) "Checking for updates…" else "Check for updates") },
                                 leadingIcon = { Icon(Icons.Default.SystemUpdate, null, tint = if (updateInfo != null) Color.Red else MaterialTheme.colorScheme.onSurface) },
                                 trailingIcon = { if (updateInfo != null) Box(Modifier.size(8.dp).background(Color.Red, CircleShape)) },
                                 onClick = {
                                     menuOpen = false
                                     val available = updateInfo
                                     if (available != null) {
-                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(available.url))) }
+                                        downloadAppUpdate(context, available)
                                     } else if (!checkingUpdate) {
                                         coroutineScope.launch {
                                             checkingUpdate = true
