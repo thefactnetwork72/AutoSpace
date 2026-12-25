@@ -447,11 +447,13 @@ class SceneIllustrator {
         val bodyTop = hip - 158f * scale
         val shoulder = bodyTop + 52f * scale
         val lean = when (action) { 2 -> 9f * scale; 8 -> 7f * scale; 12 -> wave * 8f * scale; else -> 0f }
+        // Subtle breathing and weight shifts keep even neutral scenes alive.
+        val breathing = kotlin.math.sin(phase * 0.5f) * 2.4f * scale
         val bob = when (action) {
             2 -> abs(wave) * 9f * scale
             5 -> abs(fastWave) * 3f * scale
             6, 10, 12 -> abs(wave) * 7f * scale
-            else -> wave * 2.5f * scale
+            else -> wave * 2.5f * scale + breathing
         }
         val stride = when (action) {
             1 -> wave * 30f * scale
@@ -540,24 +542,76 @@ class SceneIllustrator {
         }
 
         val headY = bodyTop + bob * 0.45f + if (action == 4) -3f * scale else 0f
-        paint.color = palette[1]
-        canvas.drawCircle(cx + lean * 0.35f, headY, 34f * scale, paint)
-        paint.color = palette[2]
-        canvas.drawArc(RectF(cx - 37f * scale + lean * 0.35f, headY - 39f * scale,
-            cx + 37f * scale + lean * 0.35f, headY + 19f * scale), 180f, 180f, true, paint)
-
-        // Consistent face landmarks and subtle expression details across every animation frame.
         val faceX = cx + lean * 0.35f
+        // Small hand shapes make gestures readable instead of ending in blunt arm lines.
+        val handY = when (action) {
+            4 -> bodyTop + 25f * scale
+            5 -> bodyTop + 28f * scale
+            7 -> bodyTop - 28f * scale + wave * 13f * scale
+            9 -> shoulderY - 44f * scale + wave * 5f * scale
+            10, 12 -> bodyTop - 34f * scale
+            11 -> shoulderY - 24f * scale
+            else -> ground - 118f * scale
+        }
+        val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; else -> cx - 62f * scale }
+        val rightHandX = when (action) { 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; else -> cx + 62f * scale }
+        paint.color = palette[1]
+        canvas.drawCircle(leftHandX, handY + if (action == 1 || action == 2) stride * 0.25f else 0f, 9f * scale, paint)
+        canvas.drawCircle(rightHandX, handY + if (action == 1 || action == 2) -stride * 0.25f else 0f, 9f * scale, paint)
+
+        val headTilt = when (action) {
+            4, 5 -> -5f + wave * 2f
+            6, 10, 12 -> wave * 4f
+            7, 9, 11 -> 3f * wave
+            else -> wave * 1.8f
+        }
+        canvas.save()
+        canvas.rotate(headTilt, faceX, headY)
+        paint.color = palette[1]
+        canvas.drawCircle(faceX, headY, 34f * scale, paint)
+        paint.color = palette[2]
+        canvas.drawArc(RectF(faceX - 37f * scale, headY - 39f * scale,
+            faceX + 37f * scale, headY + 19f * scale), 180f, 180f, true, paint)
+
+        // Periodic natural blink; emotion changes the brows and mouth.
+        val blinkPhase = (t * 2.35f + (scene.id % 7) * 0.13f) % 1f
+        val blinking = blinkPhase in 0.91f..0.97f
         paint.color = 0xFF2A211E.toInt()
-        canvas.drawCircle(faceX - 12f * scale, headY + 2f * scale, 3.8f * scale, paint)
-        canvas.drawCircle(faceX + 12f * scale, headY + 2f * scale, 3.8f * scale, paint)
+        paint.strokeWidth = 3f * scale
+        paint.strokeCap = Paint.Cap.ROUND
+        if (blinking) {
+            canvas.drawLine(faceX - 17f * scale, headY + 3f * scale, faceX - 7f * scale, headY + 3f * scale, paint)
+            canvas.drawLine(faceX + 7f * scale, headY + 3f * scale, faceX + 17f * scale, headY + 3f * scale, paint)
+        } else {
+            canvas.drawCircle(faceX - 12f * scale, headY + 2f * scale, 3.8f * scale, paint)
+            canvas.drawCircle(faceX + 12f * scale, headY + 2f * scale, 3.8f * scale, paint)
+        }
+        paint.color = 0xFF4D302A.toInt()
+        paint.strokeWidth = 2.7f * scale
+        when (action) {
+            4, 5 -> {
+                canvas.drawLine(faceX - 18f * scale, headY - 9f * scale, faceX - 7f * scale, headY - 12f * scale, paint)
+                canvas.drawLine(faceX + 7f * scale, headY - 12f * scale, faceX + 18f * scale, headY - 9f * scale, paint)
+            }
+            6, 10 -> {
+                canvas.drawLine(faceX - 18f * scale, headY - 12f * scale, faceX - 7f * scale, headY - 9f * scale, paint)
+                canvas.drawLine(faceX + 7f * scale, headY - 9f * scale, faceX + 18f * scale, headY - 12f * scale, paint)
+            }
+            else -> {
+                canvas.drawLine(faceX - 18f * scale, headY - 10f * scale, faceX - 7f * scale, headY - 10f * scale, paint)
+                canvas.drawLine(faceX + 7f * scale, headY - 10f * scale, faceX + 18f * scale, headY - 10f * scale, paint)
+            }
+        }
         paint.color = 0xFF704B3B.toInt()
         paint.strokeWidth = 2.5f * scale
-        paint.strokeCap = Paint.Cap.ROUND
-        canvas.drawLine(faceX, headY + 7f * scale, faceX - 2f * scale, headY + 14f * scale, paint)
-        if (action != 5 && action != 6) {
+        if (action == 5) {
+            canvas.drawArc(RectF(faceX - 7f * scale, headY + 15f * scale, faceX + 7f * scale, headY + 28f * scale), 180f, 180f, false, paint)
+        } else if (action == 6 || action == 10) {
+            canvas.drawArc(RectF(faceX - 12f * scale, headY + 8f * scale, faceX + 12f * scale, headY + 26f * scale), 5f, 170f, false, paint)
+        } else {
             canvas.drawLine(faceX - 6f * scale, headY + 20f * scale, faceX + 6f * scale, headY + 20f * scale, paint)
         }
+        canvas.restore()
         if (action == 5) {
             paint.color = 0xFF75CDEB.toInt()
             canvas.drawCircle(cx + 23f * scale, headY + 12f * scale + abs(fastWave) * 7f, 4f * scale, paint)
