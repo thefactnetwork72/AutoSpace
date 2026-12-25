@@ -1474,6 +1474,7 @@ class SceneIllustrator {
             if (animal) drawAnimalSubject(canvas, scene, t, action, paint, prompt)
             return
         }
+        if (animal) drawAnimalSubject(canvas, scene, t, action, paint, prompt)
 
         val width = 720f
         val height = 1280f
