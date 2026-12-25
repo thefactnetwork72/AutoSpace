@@ -1539,6 +1539,97 @@ class SceneIllustrator {
         canvas.drawCircle(leftHandX, handY + if (action == 1 || action == 2) stride * 0.25f else 0f, 9f * scale, paint)
         canvas.drawCircle(rightHandX, handY + if (action == 1 || action == 2) -stride * 0.25f else 0f, 9f * scale, paint)
 
+        // Draw the key prop at the point of interaction so the action reads clearly,
+        // rather than showing a generic pose with no visible object being used.
+        val propPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        when (action) {
+            15 -> { // cooking: pot and moving spoon
+                propPaint.color = 0xFF626D76.toInt()
+                canvas.drawRoundRect(RectF(cx - 76f * scale, hip + 8f * scale, cx + 76f * scale, hip + 66f * scale), 12f, 12f, propPaint)
+                propPaint.color = 0xFFB7C5C9.toInt()
+                canvas.drawRect(cx - 84f * scale, hip + 4f * scale, cx + 84f * scale, hip + 14f * scale, propPaint)
+                propPaint.strokeWidth = 5f * scale
+                canvas.drawLine(rightHandX, handY, cx + 24f * scale + wave * 10f, hip + 12f * scale, propPaint)
+            }
+            16, 66 -> { // gardening / sowing: visible plant and soil bed
+                propPaint.color = 0xFF79553B.toInt()
+                canvas.drawRoundRect(RectF(cx + 48f * scale, ground - 58f * scale, cx + 164f * scale, ground - 8f * scale), 12f, 12f, propPaint)
+                propPaint.color = 0xFF4F9A58.toInt()
+                canvas.drawLine(cx + 104f * scale, ground - 42f * scale, cx + 104f * scale, ground - 128f * scale, propPaint)
+                canvas.drawOval(RectF(cx + 62f * scale, ground - 126f * scale, cx + 108f * scale, ground - 98f * scale), propPaint)
+                canvas.drawOval(RectF(cx + 102f * scale, ground - 110f * scale, cx + 148f * scale, ground - 82f * scale), propPaint)
+            }
+            17, 37 -> { // ball play / kicking: ball visibly moves through the action
+                propPaint.color = 0xFFF0F1E9.toInt()
+                val ballX = cx + 116f * scale + wave * 42f * scale
+                val ballY = ground - 42f * scale - abs(wave) * 22f * scale
+                canvas.drawCircle(ballX, ballY, 27f * scale, propPaint)
+                propPaint.color = 0xFF35414A.toInt()
+                canvas.drawCircle(ballX, ballY, 10f * scale, propPaint)
+            }
+            19 -> { // painting: canvas in front of the reaching hand
+                propPaint.color = 0xFF8C6649.toInt()
+                canvas.drawRect(cx + 112f * scale, bodyTop - 8f * scale, cx + 124f * scale, ground, propPaint)
+                canvas.drawRect(cx + 72f * scale, bodyTop + 22f * scale, cx + 164f * scale, bodyTop + 116f * scale, propPaint)
+                propPaint.color = 0xFFFFE4B2.toInt()
+                canvas.drawRect(cx + 80f * scale, bodyTop + 30f * scale, cx + 156f * scale, bodyTop + 108f * scale, propPaint)
+                propPaint.color = 0xFF4C9B79.toInt()
+                canvas.drawCircle(cx + 112f * scale + wave * 8f, bodyTop + 72f * scale, 18f * scale, propPaint)
+            }
+            20, 65 -> { // sweeping: broom follows the hand in a visible floor stroke
+                propPaint.color = 0xFF9A7048.toInt()
+                propPaint.strokeWidth = 8f * scale
+                canvas.drawLine(rightHandX, handY, rightHandX + 30f * scale, ground - 24f * scale, propPaint)
+                propPaint.color = 0xFFC49A5B.toInt()
+                canvas.drawLine(rightHandX - 5f * scale, ground - 22f * scale, rightHandX + 68f * scale + wave * 18f, ground - 22f * scale, propPaint)
+            }
+            22 -> { // instrument: guitar body and neck
+                propPaint.color = 0xFFB87843.toInt()
+                canvas.drawOval(RectF(cx - 58f * scale, hip - 10f * scale, cx + 28f * scale, hip + 84f * scale), propPaint)
+                canvas.drawRoundRect(RectF(cx - 4f * scale, hip - 42f * scale, cx + 102f * scale, hip - 18f * scale), 8f, 8f, propPaint)
+                propPaint.color = 0xFFFFD9A2.toInt()
+                canvas.drawCircle(cx - 16f * scale, hip + 34f * scale, 12f * scale, propPaint)
+            }
+            23 -> { // photography: camera is held at eye level
+                propPaint.color = 0xFF343A43.toInt()
+                canvas.drawRoundRect(RectF(cx - 48f * scale, bodyTop - 4f * scale, cx + 48f * scale, bodyTop + 54f * scale), 10f, 10f, propPaint)
+                propPaint.color = 0xFF8BC6D2.toInt()
+                canvas.drawCircle(cx, bodyTop + 25f * scale, 18f * scale, propPaint)
+            }
+            25 -> { // eating/drinking: cup raised toward the mouth
+                propPaint.color = 0xFFE7E5D9.toInt()
+                canvas.drawRoundRect(RectF(rightHandX - 14f * scale, handY - 24f * scale, rightHandX + 16f * scale, handY + 18f * scale), 5f, 5f, propPaint)
+                propPaint.color = 0xFFB87948.toInt()
+                canvas.drawRect(rightHandX - 10f * scale, handY - 5f * scale, rightHandX + 12f * scale, handY + 12f * scale, propPaint)
+            }
+            26 -> { // carrying: visible box between both hands
+                propPaint.color = 0xFFB98755.toInt()
+                canvas.drawRect(cx - 54f * scale, hip - 20f * scale, cx + 54f * scale, hip + 76f * scale, propPaint)
+                propPaint.color = 0xFFD8B27C.toInt()
+                canvas.drawLine(cx, hip - 20f * scale, cx, hip + 76f * scale, propPaint)
+            }
+            48 -> { // typing: keyboard beneath the hands
+                propPaint.color = 0xFF343A43.toInt()
+                canvas.drawRoundRect(RectF(cx - 88f * scale, hip + 28f * scale, cx + 88f * scale, hip + 62f * scale), 6f, 6f, propPaint)
+                propPaint.color = 0xFFE7E9E7.toInt()
+                for (key in 0..9) canvas.drawRect(cx - 78f * scale + key * 16f * scale, hip + 34f * scale, cx - 66f * scale + key * 16f * scale, hip + 43f * scale, propPaint)
+            }
+            49, 50, 51, 52 -> { // chopping, hammering, sawing, digging: show the tool/work surface
+                propPaint.color = 0xFF8B6243.toInt()
+                canvas.drawRoundRect(RectF(cx + 52f * scale, ground - 68f * scale, cx + 174f * scale, ground - 12f * scale), 8f, 8f, propPaint)
+                propPaint.color = 0xFFB9C2C4.toInt()
+                propPaint.strokeWidth = 9f * scale
+                canvas.drawLine(rightHandX, handY, cx + 118f * scale + wave * 12f, ground - 88f * scale, propPaint)
+            }
+            67 -> { // fishing: rod, line and water catch point
+                propPaint.color = 0xFF8A6445.toInt()
+                propPaint.strokeWidth = 7f * scale
+                canvas.drawLine(rightHandX, handY, cx + 176f * scale, ground - 210f * scale, propPaint)
+                propPaint.strokeWidth = 2f * scale
+                canvas.drawLine(cx + 176f * scale, ground - 210f * scale, cx + 188f * scale, ground - 12f * scale, propPaint)
+            }
+        }
+
         val headTilt = when (action) { in 27..67 -> wave * 3.5f;
             4, 5 -> -5f + wave * 2f
             6, 10, 12 -> wave * 4f
