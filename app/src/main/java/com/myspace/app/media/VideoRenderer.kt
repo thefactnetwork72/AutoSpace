@@ -162,7 +162,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             // can keep moving during the transition instead of revealing a frozen still.
             val transitionDurations = sceneDurationsMs.mapIndexed { index, duration ->
                 if (index == scenes.lastIndex) 0L
-                else minOf(2_000L, (duration - 250L).coerceAtLeast(0L), (duration - 250L).coerceAtLeast(0L))
+                else minOf(2_000L, (duration - 250L).coerceAtLeast(0L))
             }
             val illustrator = SceneIllustrator()
             val animatedScenes = scenes.mapIndexed { index, scene ->
@@ -184,7 +184,9 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                     val firstBitmap = decodeFit(animatedFrames.last().first, width, height)
                     var incomingBitmap: Bitmap? = null
                     try {
-                        val frameCount = ((transitionDuration * 30L) / 1000L).toInt().coerceAtLeast(6)
+                        // Never emit zero-duration transition clips for very short narration scenes.
+                        val desiredFrames = ((transitionDuration * 30L) / 1000L).toInt().coerceAtLeast(1)
+                        val frameCount = minOf(desiredFrames, transitionDuration.toInt().coerceAtLeast(1))
                         val frameDuration = transitionDuration / frameCount
                         val remainder = transitionDuration % frameCount
                         val effect = TransitionEffect.values().random()
