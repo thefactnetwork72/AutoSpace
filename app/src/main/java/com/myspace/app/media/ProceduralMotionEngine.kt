@@ -103,7 +103,7 @@ internal object ProceduralMotionEngine {
     }
 
     private fun familyFor(action: Int): Family = when (action) {
-        1, 2, 28, 29, 30, 31, 32, 53, 54, 55, 58, 59, 61, 64 -> Family.TRAVEL
+        1, 2, 29, 30, 31, 32, 53, 54, 55, 58, 59, 64 -> Family.TRAVEL
         27, 62 -> Family.JUMP
         28, 61 -> Family.CLIMB
         15, 16, 19, 20, 22, 23, 24, 25, 26, 48, 49, 50, 51, 52, 65, 66, 67 -> Family.PLANTED_WORK
