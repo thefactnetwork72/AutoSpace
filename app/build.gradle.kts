@@ -23,6 +23,9 @@ android {
 
 buildTypes {
         release {
+            // Debug-key signing makes this optimized APK installable for direct testing.
+            // Replace with a private upload keystore before Play Store publication.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
