@@ -1153,10 +1153,20 @@ class SceneIllustrator {
             33, 34 -> 80f; 35, 36, 37 -> 104f
             else -> 62f
         } * scale
-        // Keep the contact point on the same composition transform as the actor.
+        // Mirror the actor's exact transform order: upper-body lean around
+        // the hips, shot zoom around the ground anchor, then root translation.
+        // This prevents props from floating away from the wrist during a bend.
+        val leanAngle = (motion.torsoLean * 0.16f).coerceIn(-2.5f, 2.5f)
+        val radians = Math.toRadians(leanAngle.toDouble())
+        val cosA = kotlin.math.cos(radians).toFloat()
+        val sinA = kotlin.math.sin(radians).toFloat()
+        val dx = handX - cx
+        val dy = handY - hip
+        val leanedX = cx + dx * cosA - dy * sinA
+        val leanedY = hip + dx * sinA + dy * cosA
         val subjectZoom = floatArrayOf(1.02f, 1.10f, 1.16f, 1.06f, 1.12f)[composition]
-        val transformedX = cx + (handX - cx) * subjectZoom + motion.rootX
-        val transformedY = ground + (handY - ground) * subjectZoom + motion.rootY
+        val transformedX = cx + (leanedX - cx) * subjectZoom + motion.rootX
+        val transformedY = ground + (leanedY - ground) * subjectZoom + motion.rootY
         return transformedX to transformedY
     }
 
