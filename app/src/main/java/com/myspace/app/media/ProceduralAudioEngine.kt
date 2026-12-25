@@ -37,16 +37,20 @@ class ProceduralAudioEngine {
             val durationMs = durationsMs[index].coerceAtLeast(1L)
             val start = (sceneStartMs * rate / 1000L).toInt().coerceIn(0, frames)
             val end = ((sceneStartMs + durationMs) * rate / 1000L).toInt().coerceIn(start, frames)
-            val text = (scene.narration + " " + scene.visualPrompt).lowercase()
+            val text = listOf(
+                scene.narration, scene.visualPrompt, scene.actionDescription,
+                scene.environmentDescription, scene.objectDescriptions.joinToString(" ")
+            ).joinToString(" ").lowercase()
             val mood = when {
                 listOf("sad", "cry", "death", "loss", "दुख", "रो", "आंसू", "अकेला").any(text::contains) -> 1
                 listOf("suspense", "डर", "रहस्य", "खतरा", "अंधेरा", "चोरी", "secret").any(text::contains) -> 2
                 listOf("happy", "success", "जीत", "सफल", "खुश", "जश्न", "celebrate").any(text::contains) -> 3
-                listOf("motivat", "मेहनत", "सपना", "लक्ष्य", "हिम्मत", "आगे बढ़").any(text::contains) -> 4
+                listOf("motivat", "मेहनत", "सपना", "लक्ष्य", "हिम्मत", "आगे बढ़", "hope", "उम्मीद").any(text::contains) -> 4
+                listOf("calm", "शांत", "सुकून", "peace", "gentle", "सुबह").any(text::contains) -> 5
                 else -> 0
             }
-            val root = when (mood) { 1 -> 196.0; 2 -> 110.0; 3 -> 261.63; 4 -> 220.0; else -> 174.61 }
-            val beatHz = when (mood) { 2 -> 1.4; 3 -> 2.2; 4 -> 1.8; else -> 1.1 }
+            val root = when (mood) { 1 -> 196.0; 2 -> 110.0; 3 -> 261.63; 4 -> 220.0; 5 -> 146.83; else -> 174.61 }
+            val beatHz = when (mood) { 1 -> 0.85; 2 -> 1.4; 3 -> 2.2; 4 -> 1.8; 5 -> 0.65; else -> 1.1 }
             val cue = when {
                 listOf("walk", "चल", "कदम", "footstep", "running", "दौड़").any(text::contains) -> 1
                 listOf("rain", "बारिश", "वर्षा", "thunder", "बादल").any(text::contains) -> 2
@@ -54,6 +58,11 @@ class ProceduralAudioEngine {
                 listOf("car", "गाड़ी", "vehicle", "engine", "हॉर्न").any(text::contains) -> 4
                 listOf("clap", "तालियां", "भीड़", "cheer", "जश्न").any(text::contains) -> 5
                 listOf("wind", "हवा", "forest", "जंगल", "पेड़").any(text::contains) -> 6
+                listOf("pour", "पानी डाल", "भरता", "भरना", "water", "नल", "पीना").any(text::contains) -> 7
+                listOf("cook", "चॉप", "काट", "chop", "stir", "मिलाना", "fry", "तलना").any(text::contains) -> 8
+                listOf("hammer", "हथौड़ा", "saw", "आरी", "knock", "ठोक", "build", "निर्माण").any(text::contains) -> 9
+                listOf("bird", "चिड़िया", "पक्षी", "सुबह के पक्षी").any(text::contains) -> 10
+                listOf("typing", "keyboard", "कंप्यूटर पर टाइप", "कुंजी").any(text::contains) -> 11
                 else -> 0
             }
             val sceneFrames = max(1, end - start)
@@ -68,27 +77,52 @@ class ProceduralAudioEngine {
                     sin(2.0 * PI * root * 2.0 * local) * 0.12
                 var effect = 0.0
                 if (cue != 0) {
-                    val period = when (cue) { 1 -> 0.62; 2 -> 0.19; 3 -> 1.8; 4 -> 2.4; 5 -> 0.8; else -> 0.12 }
+                    val period = when (cue) {
+                        1 -> 0.62; 2 -> 0.19; 3 -> 1.8; 4 -> 2.4; 5 -> 0.8; 6 -> 0.12
+                        7 -> 0.34; 8 -> 0.48; 9 -> 0.72; 10 -> 0.31; else -> 0.42
+                    }
                     val phase = local % period
                     val envelope = when (cue) {
-                        1, 5 -> exp(-phase * 12.0)
-                        3 -> if (phase < 0.16) exp(-phase * 24.0) else 0.0
+                        1, 5, 8, 11 -> exp(-phase * 12.0)
+                        3, 9 -> if (phase < 0.16) exp(-phase * 24.0) else 0.0
                         4 -> 0.35 + 0.25 * sin(2.0 * PI * 24.0 * local)
+                        7 -> (0.35 + 0.25 * sin(2.0 * PI * 2.7 * local)).coerceAtLeast(0.0)
+                        10 -> 0.25 + 0.18 * sin(2.0 * PI * 3.0 * local)
                         else -> 0.25 + 0.18 * sin(2.0 * PI * 3.0 * local)
                     }
                     val frequency = when (cue) {
                         1 -> 72.0 + 18.0 * sin(2.0 * PI * 2.0 * local)
                         2 -> 38.0 + 12.0 * sin(2.0 * PI * 0.7 * local)
-                        3 -> 95.0
+                        3, 9 -> 95.0
                         4 -> 48.0
-                        5 -> 720.0
+                        5, 11 -> 720.0
+                        7 -> 420.0 + 90.0 * sin(2.0 * PI * 5.0 * local)
+                        8 -> 180.0
+                        10 -> 1_250.0 + 220.0 * sin(2.0 * PI * 4.0 * local)
                         else -> 95.0 + 28.0 * sin(2.0 * PI * 0.23 * local)
                     }
-                    val tone = if (cue == 3) sin(2.0 * PI * frequency * local) +
-                        0.4 * sin(2.0 * PI * 170.0 * local) else sin(2.0 * PI * frequency * local)
-                    effect = tone * envelope * if (cue == 2 || cue == 6) 0.055 else 0.10
+                    val baseTone = sin(2.0 * PI * frequency * local)
+                    val tone = when (cue) {
+                        3, 9 -> baseTone + 0.4 * sin(2.0 * PI * 170.0 * local)
+                        7 -> baseTone * 0.55 + sin(2.0 * PI * frequency * 1.73 * local) * 0.25
+                        8, 11 -> baseTone * 0.45 + sin(2.0 * PI * 1_450.0 * local) * 0.18
+                        10 -> baseTone * 0.35 + sin(2.0 * PI * 2_100.0 * local) * 0.22
+                        else -> baseTone
+                    }
+                    effect = tone * envelope * when (cue) {
+                        2, 6, 7, 10 -> 0.045
+                        8, 11 -> 0.055
+                        else -> 0.085
+                    }
                 }
-                val music = chord * pulse * 0.075 * fade
+                val melodyRatio = when ((local / 1.2).toInt() % 4) {
+                    1 -> 1.25
+                    2 -> 1.50
+                    3 -> 1.3333333333
+                    else -> 1.0
+                }
+                val melody = sin(2.0 * PI * root * 2.0 * melodyRatio * local)
+                val music = (chord * 0.072 + melody * 0.018) * pulse * fade
                 for (channel in 0 until channels) {
                     val offset = frame * block + channel * 2
                     val raw = (pcm[offset].toInt() and 255) or ((pcm[offset + 1].toInt() and 255) shl 8)
