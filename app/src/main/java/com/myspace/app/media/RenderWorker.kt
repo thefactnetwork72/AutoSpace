@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import android.util.Log
 import android.content.pm.ServiceInfo
 import androidx.core.content.getSystemService
 import androidx.media3.common.util.UnstableApi
@@ -40,7 +41,21 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
             VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio, language, frameRate, quality, logoFile)
             Result.success(androidx.work.workDataOf(KEY_OUTPUT to output.absolutePath))
         } catch (error: Exception) {
-            Result.failure(androidx.work.workDataOf(KEY_ERROR to (error.message ?: "Video rendering failed.")))
+            // Preserve the real failure reason for the UI and Logcat instead of
+            // collapsing message-less Media3/Android exceptions into a generic error.
+            Log.e("AutoSpaceRender", "Video rendering failed", error)
+            val causes = generateSequence(error as Throwable?) { it.cause }
+                .take(6)
+                .map { cause ->
+                    val detail = cause.message?.takeIf(String::isNotBlank)
+                    if (detail == null) cause.javaClass.simpleName
+                    else "${cause.javaClass.simpleName}: $detail"
+                }
+                .distinct()
+                .joinToString(" -> ")
+                .take(1800)
+            val message = causes.ifBlank { "Unknown rendering error (${error.javaClass.simpleName})." }
+            Result.failure(androidx.work.workDataOf(KEY_ERROR to message))
         }
     }
 
