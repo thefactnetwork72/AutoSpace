@@ -628,12 +628,12 @@ class SceneIllustrator {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         // Drawing helpers already use the requested output dimensions; do not scale again.
-        val seed = (scene.visualPrompt + scene.id).hashCode()
+        val seed = (scene.visualPrompt + scene.subjectDescription + scene.actionDescription + scene.objectDescriptions.joinToString() + scene.environmentDescription + scene.id).hashCode()
         val random = Random(seed)
         // The concise English scene description controls the visible illustration.
         // Use both the spoken beat and its visual description when selecting visible
         // subjects and props; otherwise Hindi narration details can be silently ignored.
-        val prompt = "${scene.visualPrompt} ${scene.narration}".lowercase()
+        val prompt = "${scene.visualPrompt} ${scene.narration} ${scene.subjectDescription} ${scene.actionDescription} ${scene.objectDescriptions.joinToString(" ")} ${scene.environmentDescription}".lowercase()
         // Classify environments from both English visual prompts and Hindi narration.
         val night = listOf("night", "midnight", "dark", "stars", "moon", "रात", "अंधेरा", "चाँद", "तारे").any(prompt::contains)
         val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "कमरा", "घर", "रसोई", "दफ्तर", "कार्यालय", "कक्षा").any(prompt::contains)
