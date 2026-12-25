@@ -1053,16 +1053,17 @@ class SceneIllustrator {
         bodyTop: Float, shoulderY: Float, hip: Float, scale: Float, palette: IntArray
     ) {
         if (action !in setOf(13, 14, 15, 16, 17, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74)) return
-        val text = prompt.lowercase()
+        val datasetObjects = DatasetMotionLibrary.profileFor(action)?.objectHints?.joinToString(" ").orEmpty()
+        val text = (prompt + " " + datasetObjects).lowercase()
         val kind = when {
             listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(text::contains) -> 1
             listOf("book", "किताब", "पुस्तक", "notebook").any(text::contains) -> 2
             listOf("phone", "mobile", "मोबाइल", "फोन").any(text::contains) -> 3
-            listOf("cup", "glass", "tea", "coffee", "चाय", "गिलास").any(text::contains) -> 4
+            listOf("cup", "glass", "tea", "coffee", "bottle", "jug", "whisk", "bowl", "spoon", "चाय", "गिलास", "बोतल", "कटोरा", "चम्मच").any(text::contains) -> 4
             listOf("plant", "seed", "sapling", "पौधा", "बीज").any(text::contains) -> 5
             listOf("paintbrush", "brush", "paint", "ब्रश", "कूची").any(text::contains) -> 6
-            listOf("hammer", "हथौड़ा", "nail", "कील").any(text::contains) -> 7
-            listOf("broom", "झाड़ू", "mop", "पोछा").any(text::contains) -> 8
+            listOf("hammer", "हथौड़ा", "nail", "कील", "knife", "saw", "screwdriver", "wood", "चाकू", "आरी", "पेचकस", "लकड़ी").any(text::contains) -> 7
+            listOf("broom", "झाड़ू", "mop", "पोछा", "sponge", "cloth", "कपड़ा", "स्पंज").any(text::contains) -> 8
             listOf("camera", "कैमरा", "photo", "तस्वीर").any(text::contains) -> 9
             listOf("basket", "टोकरी", "harvest", "सब्जी", "vegetable").any(text::contains) -> 10
             listOf("box", "डिब्बा", "carton", "package").any(text::contains) -> 11
@@ -1100,7 +1101,8 @@ class SceneIllustrator {
 
     /** Draw a concrete object named by the current story beat beside the actor. */
     private fun drawNarratedInteractionObject(c: Canvas, p: Paint, scene: Scene, action: Int, t: Float) {
-        val text = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ")).lowercase()
+        val datasetObjects = DatasetMotionLibrary.profileFor(action)?.objectHints?.joinToString(" ").orEmpty()
+        val text = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ") + " " + datasetObjects).lowercase()
         val kind = when {
             listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(text::contains) -> 1
             listOf("book", "किताब", "पुस्तक", "notebook").any(text::contains) -> 2
