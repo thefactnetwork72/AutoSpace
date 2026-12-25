@@ -1566,7 +1566,7 @@ class SceneIllustrator {
             "student", "teacher", "farmer", "worker", "family", "mother", "father",
             "friend", "traveler", "traveller", "character", "hero", "doctor", "nurse",
             "chef", "artist", "musician", "shopkeeper", "vendor", "mechanic", "driver",
-            "gymnast", "gymnastics", "acrobat", "acrobatics", "व्यक्ति", "लड़का", "लड़की", "महिला", "आदमी", "बच्चा", "परिवार", "दोस्त",
+            "gymnast", "gymnastics", "acrobat", "acrobatics", "जिम्नास्ट", "कलाबाज़", "कलाबाज", "व्यक्ति", "लड़का", "लड़की", "महिला", "आदमी", "बच्चा", "परिवार", "दोस्त",
             "किसान", "शिक्षक", "डॉक्टर", "रसोइया").any(prompt::contains)
         val animal = listOf("dog", "puppy", "cat", "kitten", "horse", "cow", "bull", "goat",
             "sheep", "deer", "elephant", "lion", "tiger", "rabbit", "monkey", "bird",
