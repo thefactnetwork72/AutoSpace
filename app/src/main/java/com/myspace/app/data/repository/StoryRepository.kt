@@ -43,13 +43,13 @@ class StoryRepository @Inject constructor(
             gemini.createScenes(key, "Return corrected valid JSON only. Original story:\n$story\nPrevious JSON parsing error: ${error.message}", language)
         } catch (error: IllegalArgumentException) {
             val narrationRule = if (language == AudioLanguage.HINDI) {
-                "Keep all narration in natural Hindi using Devanagari script only, about 110–125 words."
+                "Keep all narration in natural Hindi using Devanagari script only. Prefer 30–90 seconds of spoken narration per scene where natural, but never pad; shorter or longer is valid."
             } else {
-                "Keep all narration in natural English only, about 110–125 words. Do not use Hindi or Devanagari."
+                "Keep all narration in natural English only. Prefer 30–90 seconds of spoken narration per scene where natural, but never pad; shorter or longer is valid. Do not use Hindi or Devanagari."
             }
             gemini.createScenes(
                 key,
-                "Correct this storyboard. It must contain 8, 9, or 10 scenes totaling approximately 60 seconds (55–65 seconds). Every scene must have a unique positive integer ID; never reuse an ID. $narrationRule Every scene must also include non-empty subject, action, and environment fields plus an objects array (empty only when no object is involved). The action must describe visible body movement and object contact. Scene descriptions must remain concise English. Return corrected JSON only. Original story:\n$story\nValidation error: ${error.message}",
+                "Correct this storyboard. It must contain 8, 9, or 10 chronological scenes. Every scene must have a unique positive integer ID; never reuse an ID. $narrationRule Duration is only a soft preference of 30–90 seconds per scene; do not enforce a minimum, maximum, or total video duration. Let narration and story pacing determine the actual scene length. Every scene must also include non-empty subject, action, and environment fields plus an objects array (empty only when no object is involved). The action must describe visible body movement and object contact. Scene descriptions must remain concise English. Return corrected JSON only. Original story:\n$story\nValidation error: ${error.message}",
                 language
             )
         }
