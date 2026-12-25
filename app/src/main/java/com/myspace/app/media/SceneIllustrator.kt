@@ -642,15 +642,24 @@ class SceneIllustrator {
         val mountain = listOf("mountain", "hill", "valley", "forest", "village", "nature", "पहाड़", "पर्वत", "घाटी", "जंगल", "वन", "गाँव", "खेत", "पेड़").any(prompt::contains)
         val warm = listOf("sunset", "sunrise", "hope", "dream", "success", "golden", "सूर्योदय", "सूर्यास्त", "सफलता", "सपना", "उम्मीद").any(prompt::contains)
 
+        // Scene-specific atmosphere: use a deterministic palette derived from the
+        // actual scene text so different stories do not all inherit the same blue sky.
+        val paletteVariant = random.nextInt(6)
         val top = when {
-            night -> 0xFF101B3D.toInt()
-            warm -> 0xFFEF8B65.toInt()
-            else -> 0xFF4D9FD1.toInt()
+            night -> intArrayOf(0xFF101B3D.toInt(), 0xFF211B3D.toInt(), 0xFF102A38.toInt())[paletteVariant % 3]
+            warm -> intArrayOf(0xFFEF8B65.toInt(), 0xFFB96B62.toInt(), 0xFFDAA45B.toInt())[paletteVariant % 3]
+            else -> intArrayOf(
+                0xFF4D9FD1.toInt(), 0xFF5A9E91.toInt(), 0xFF8A9CCB.toInt(),
+                0xFF6E9DB8.toInt(), 0xFFB58C9C.toInt(), 0xFF789B73.toInt()
+            )[paletteVariant]
         }
         val bottom = when {
-            night -> 0xFF29345A.toInt()
-            warm -> 0xFFFFD19A.toInt()
-            else -> 0xFFB9E2E9.toInt()
+            night -> intArrayOf(0xFF29345A.toInt(), 0xFF3A2E52.toInt(), 0xFF1D4650.toInt())[paletteVariant % 3]
+            warm -> intArrayOf(0xFFFFD19A.toInt(), 0xFFE6B3A2.toInt(), 0xFFF2C77F.toInt())[paletteVariant % 3]
+            else -> intArrayOf(
+                0xFFB9E2E9.toInt(), 0xFFC4E1D1.toInt(), 0xFFD5D8F0.toInt(),
+                0xFFC7DCE8.toInt(), 0xFFE6D2DA.toInt(), 0xFFD4E2B8.toInt()
+            )[paletteVariant]
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), top, bottom, Shader.TileMode.CLAMP)
@@ -2737,7 +2746,10 @@ class SceneIllustrator {
                 // lateral tracking and vertical drift. Easing avoids abrupt starts/stops.
                 val eased = t * t * (3f - 2f * t)
                 // Eight cinematic camera grammars with restrained movement for mobile rendering.
-                val cameraShot = (scene.id.absoluteValue % 8).toInt()
+                // Camera grammar follows scene content, not its small sequential ID
+                // (IDs 1–8 repeated across every story previously produced the same shots).
+                val cameraSeed = (scene.visualPrompt + scene.actionDescription + scene.environmentDescription).hashCode()
+                val cameraShot = Math.floorMod(cameraSeed, 8)
                 val wave = kotlin.math.sin(t * Math.PI).toFloat()
                 val cycle = kotlin.math.sin(t * Math.PI * 2.0).toFloat()
                 val zoom = when (cameraShot) {
