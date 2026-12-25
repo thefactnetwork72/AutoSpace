@@ -1304,20 +1304,13 @@ class SceneIllustrator {
         val cx = (if (city) width * 0.52f else width * 0.48f) + (sceneVariant - 2) * 24f
         val ground = if (indoor) height * 0.88f else height * 0.91f
         val scale = if (indoor) 0.88f else 1f
-        // Real locomotion: advance across the scene instead of oscillating around one point.
-        // Keep non-travel gestures in place; only walking/running/traversal actions translate.
-        val locomotion = action in setOf(1, 2, 27, 28, 29, 30, 31, 32, 53, 54, 55, 58, 59, 61, 62, 64)
+        // The hybrid motion engine evaluates deterministic action keyframes for each exported frame.
+        val motion = ProceduralMotionEngine.evaluate(action, t, 1f)
         val movementPhase = t * (Math.PI * 2.0).toFloat()
-        val travelDirection = if (scene.id % 2 == 0) 1f else -1f
-        val travelDistance = if (action == 2 || action == 27 || action == 62) 300f else 230f
-        val isClimbing = action == 28 || action == 61
-        val travelX = if (locomotion && !isClimbing) (t.coerceIn(0f, 1f) - 0.5f) * travelDistance * travelDirection else 0f
-        val jumpLift = if (action == 27 || action == 62) abs(kotlin.math.sin(movementPhase)) * 76f else 0f
-        // Climbers visibly gain height; the alternating reach/foot placement below
-        // is paired with upward body travel instead of the ordinary horizontal walk cycle.
-        val climbLift = if (isClimbing) t.coerceIn(0f, 1f) * 118f else 0f
+        val isClimbing = motion.family == ProceduralMotionEngine.Family.CLIMB
+        val travelX = motion.rootX
         canvas.save()
-        canvas.translate(travelX, -jumpLift - climbLift)
+        canvas.translate(travelX, motion.rootY)
         canvas.scale(1.18f, 1.18f, cx, ground)
         if (style == IllustrationStyle.STICK_FIGURE) {
             drawStickFigure(canvas, cx, ground, scale, t, action, paint)
@@ -1332,34 +1325,16 @@ class SceneIllustrator {
         val hip = ground - if (isSitting) 170f * scale else 92f * scale
         val bodyTop = hip - 158f * scale
         val shoulder = bodyTop + 52f * scale
-        val lean = when (action) {
-            2 -> 9f * scale
-            8 -> 7f * scale
-            12 -> wave * 8f * scale
-            16, 20, 49, 50, 51, 52, 65, 66, 67 -> 8f * scale + abs(wave) * 4f * scale
-            15, 19, 22, 23, 24, 25, 26, 48 -> wave * 3f * scale
-            else -> 0f
-        }
+        val lean = motion.torsoLean
         // Subtle breathing and weight shifts keep even neutral scenes alive.
         val breathing = kotlin.math.sin(phase * 0.5f) * 2.4f * scale
-        val bob = when (action) {
-            2 -> abs(wave) * 9f * scale
-            5 -> abs(fastWave) * 3f * scale
-            6, 10, 12 -> abs(wave) * 7f * scale
-            else -> wave * 2.5f * scale + breathing
-        }
+        val bob = motion.bodyBob
         // Work and hand-tool actions stay planted: their motion comes from
         // bending, shifting weight and repeated contact, not an unrelated walk cycle.
         val plantedWork = action in setOf(15, 16, 19, 20, 22, 23, 24, 25, 26, 48, 49, 50, 51, 52, 65, 66, 67)
         val workCycle = kotlin.math.sin(phase * 2f)
-        val workDip = if (action in setOf(16, 20, 49, 50, 51, 52, 65, 66, 67)) abs(workCycle) * 13f * scale else 0f
-        val stride = when (action) {
-            1 -> wave * 36f * scale
-            2, 27, 53, 59 -> wave * 56f * scale
-            12 -> wave * 30f * scale
-            in 27..67 -> if (action in setOf(28, 29, 30, 31, 32, 53, 54, 55, 58, 59, 61, 62, 64)) wave * 40f * scale else wave * 3f * scale
-            else -> wave * 4f * scale
-        }
+        val workDip = motion.workBend
+        val stride = motion.stride
 
         paint.color = palette[3]
         paint.strokeWidth = 25f * scale
@@ -1370,7 +1345,7 @@ class SceneIllustrator {
             canvas.drawLine(cx + 18f * scale, hip, cx + 72f * scale, hip + 45f * scale, paint)
             canvas.drawLine(cx + 72f * scale, hip + 45f * scale, cx + 72f * scale, ground - 10f * scale, paint)
         } else if (isClimbing) {
-            val climbStep = kotlin.math.sin(phase) * 34f * scale
+            val climbStep = motion.footLift
             canvas.drawLine(cx - 18f * scale, hip, cx - 58f * scale + climbStep, hip + 72f * scale, paint)
             canvas.drawLine(cx - 58f * scale + climbStep, hip + 72f * scale, cx - 42f * scale - climbStep, ground - 8f * scale, paint)
             canvas.drawLine(cx + 18f * scale, hip, cx + 58f * scale - climbStep, hip + 48f * scale, paint)
@@ -1466,11 +1441,11 @@ class SceneIllustrator {
             }
             15 -> { // cooking: alternating small stirring movement
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 74f * scale, hip - 12f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 72f * scale, hip - 30f * scale + wave * 8f, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 72f * scale, hip - 30f * scale + motion.armLift * 0.18f, paint)
             }
             16 -> { // gardening: reaching down toward a plant
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 78f * scale, hip + 12f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 68f * scale, hip - 8f * scale + wave * 5f, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 68f * scale + motion.armReach * 0.12f, hip - 8f * scale + motion.armLift * 0.12f, paint)
             }
             17 -> { // ball play: ready stance with arms open
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 104f * scale, shoulderY + 34f * scale, paint)
@@ -1482,7 +1457,7 @@ class SceneIllustrator {
             }
             19 -> { // painting: one arm reaches toward an imaginary canvas
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 70f * scale, hip - 5f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 112f * scale, bodyTop + 22f * scale + wave * 8f, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 112f * scale + motion.armReach * 0.12f, bodyTop + 22f * scale + motion.armLift * 0.12f, paint)
             }
             20 -> { // cleaning: alternating downward sweeping strokes
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 92f * scale, hip + 28f * scale + wave * 8f, paint)
