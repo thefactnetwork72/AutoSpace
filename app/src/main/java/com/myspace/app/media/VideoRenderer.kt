@@ -44,11 +44,6 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
 
     suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 360, logoFile: File? = null): File {
         require(scenes.size in 8..10) { "A video must contain 8–10 scenes." }
-        // One random illustration language is selected per export and shared by every scene.
-        // Keep exports on the original scene-focused styles. The newer experimental styles
-        // paint full-frame geometric motifs (diagonal hatching, circles and contour bands)
-        // over every scene, which looks like an unwanted smoke/watermark overlay in video.
-        val illustrationStyle = listOf(IllustrationStyle.FLAT_VECTOR, IllustrationStyle.STORYBOOK).random()
         scenes.forEach { scene ->
             val imagePath = scene.imagePath
             require(!imagePath.isNullOrBlank()) { "Scene ${scene.id} has no image path." }
@@ -77,7 +72,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 "Narration timeline does not match the scene count. Generate narration again."
             }
 
-            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, frameRate, illustrationStyle, logoFile)
+            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, frameRate, logoFile)
             val images = visualClips.map { clip ->
                 val item = MediaItem.Builder().setUri(Uri.fromFile(clip.file))
                     .setImageDurationMs(clip.durationMs).build()
@@ -156,7 +151,6 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         width: Int,
         height: Int,
         frameRate: Int,
-        illustrationStyle: IllustrationStyle,
         logoFile: File?
     ): List<VisualClip> = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, "scene_transitions_${System.currentTimeMillis()}").apply { mkdirs() }
@@ -171,7 +165,11 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             val animatedScenes = scenes.mapIndexed { index, scene ->
                 val contentDuration = sceneDurationsMs[index].coerceAtLeast(1L)
                 val animatedDir = File(folder, "animated_scene_${index}").apply { mkdirs() }
-                illustrator.renderAnimatedFrames(scene, animatedDir, contentDuration, frameRate.coerceIn(25, 30), illustrationStyle, logoFile, width, height)
+                // Give each scene a stable, content-derived visual treatment instead of
+                // applying one identical style to the entire video.
+                val sceneStyleSeed = (scene.visualPrompt + scene.actionDescription + scene.environmentDescription).hashCode()
+                val sceneStyle = if (Math.floorMod(sceneStyleSeed, 2) == 0) IllustrationStyle.FLAT_VECTOR else IllustrationStyle.STORYBOOK
+                illustrator.renderAnimatedFrames(scene, animatedDir, contentDuration, frameRate.coerceIn(25, 30), sceneStyle, logoFile, width, height)
             }
 
             scenes.forEachIndexed { index, _ ->
