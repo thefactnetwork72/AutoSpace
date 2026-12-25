@@ -32,9 +32,10 @@ data class SceneTimelineResult(val audioFile: File, val sceneDurationsMs: List<L
 class NarrationGenerator @Inject constructor() {
     suspend fun create(context: Context, text: String, output: File, musicFile: File): File =
         withContext(Dispatchers.IO) {
-            require(text.isNotBlank()) { "Hindi narration is empty." }
+            val spokenText = text.replace(Regex("\\s+"), " ").trim()
+            require(spokenText.isNotBlank()) { "Hindi narration is empty." }
             output.parentFile?.mkdirs()
-            synthesizeWithSystemTts(context, text, output, 1.0f)
+            synthesizeWithSystemTts(context, spokenText, output, 1.0f)
             normalizeOrDecodeToPcm16(output)
             mixBackgroundMusic(output, musicFile)
             output
@@ -60,7 +61,8 @@ class NarrationGenerator @Inject constructor() {
             require(scene.narration.isNotBlank()) { "Scene ${scene.id} narration is empty." }
             val clip = File(context.cacheDir, "scene_voice_${scene.id}_${UUID.randomUUID()}.wav")
             try {
-                synthesizeWithSystemTts(context, scene.narration, clip, 1.20f, language)
+                val spokenText = scene.narration.replace(Regex("\\s+"), " ").trim()
+                synthesizeWithSystemTts(context, spokenText, clip, 1.20f, language)
                 normalizeOrDecodeToPcm16(clip)
                 val bytes = clip.readBytes()
                 require(bytes.size > 44 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF") {
@@ -85,8 +87,8 @@ class NarrationGenerator @Inject constructor() {
                 require(sampleRate == commonSampleRate && channels == commonChannels) {
                     "The phone's speech engine changed audio format between scenes. Try rendering again."
                 }
-                val sixSecondBytes = (sampleRate.toLong() * blockAlign * 6L).toInt()
-                val usableBytes = minOf(dataSize, sixSecondBytes) / blockAlign * blockAlign
+                // Keep the complete spoken clip; fixed six-second padding caused artificial pauses.
+                val usableBytes = dataSize / blockAlign * blockAlign
                 val voice = bytes.copyOfRange(44, 44 + usableBytes)
                 if (usableBytes > 0) {
                     val fadeFrames = minOf(sampleRate / 12, usableBytes / blockAlign)
@@ -101,9 +103,8 @@ class NarrationGenerator @Inject constructor() {
                         }
                     }
                 }
+                // Keep narration continuous across visual scene transitions.
                 timeline.write(voice)
-                timeline.write(ByteArray(sixSecondBytes - usableBytes))
-                if (index != scenes.lastIndex) timeline.write(ByteArray(sampleRate * blockAlign * 2))
             } finally {
                 clip.delete()
             }
