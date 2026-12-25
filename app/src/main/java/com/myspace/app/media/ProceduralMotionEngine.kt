@@ -62,13 +62,20 @@ internal object ProceduralMotionEngine {
             Family.SOCIAL, Family.RHYTHMIC -> sample(socialKeys, t)
             else -> Key(t, 0f, 0f, 0f, 0f)
         }
+        // Online catalog overrides local CC0-derived profiles when available.
+        // Local profiles remain a deterministic fallback when the device is offline.
+        val remoteProfile = RemoteMotionLibrary.profileFor(action)
         val datasetProfile = DatasetMotionLibrary.profileFor(action)
-        val contactPulse = if (datasetProfile == null) 0f else
-            (1f - abs(t - datasetProfile.contactPhase) / .28f).coerceIn(0f, 1f)
+        val contactPhase = remoteProfile?.contactPhase ?: datasetProfile?.contactPhase
+        val profileReach = remoteProfile?.reach ?: datasetProfile?.reach ?: 1f
+        val profileToolAmplitude = remoteProfile?.toolAmplitude ?: datasetProfile?.toolAmplitude ?: 0f
+        val profileRootTravel = remoteProfile?.rootTravel ?: datasetProfile?.rootTravel ?: 0f
+        val contactPulse = if (contactPhase == null) 0f else
+            (1f - abs(t - contactPhase) / .28f).coerceIn(0f, 1f)
         val travel = when (action) {
             2, 27, 62 -> 300f
             in setOf(1, 28, 29, 30, 31, 32, 53, 54, 55, 58, 59, 61, 64) -> 230f
-            else -> datasetProfile?.rootTravel ?: 0f
+            else -> profileRootTravel
         }
         val climbing = family == Family.CLIMB
         val jumping = family == Family.JUMP
@@ -98,8 +105,8 @@ internal object ProceduralMotionEngine {
             },
             stride = stride,
             workBend = if (planted) key.bend * 58f * scale + abs(fast) * 5f * scale else 0f,
-            armReach = key.armReach * 190f * scale * (datasetProfile?.reach ?: 1f) * (0.82f + contactPulse * 0.18f),
-            armLift = key.armLift * 150f * scale + (datasetProfile?.toolAmplitude ?: 0f) * sin(phase * 2f) * scale * (0.35f + contactPulse * 0.65f),
+            armReach = key.armReach * 190f * scale * profileReach * (0.82f + contactPulse * 0.18f),
+            armLift = key.armLift * 150f * scale + profileToolAmplitude * sin(phase * 2f) * scale * (0.35f + contactPulse * 0.65f),
             alternating = wave,
             footLift = if (climbing) abs(wave) * 34f * scale else if (jumping) abs(wave) * 22f * scale else 0f
         )
