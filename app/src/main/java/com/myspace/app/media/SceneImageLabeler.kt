@@ -21,23 +21,48 @@ object SceneImageLabeler {
         val scale = bitmap.width / 1080f
 
         if (logoFile != null && logoFile.exists()) {
-            val logo = BitmapFactory.decodeFile(logoFile.absolutePath)
-            if (logo != null) {
-                val factor = min((190f * scale) / logo.width, (112f * scale) / logo.height).coerceAtMost(1f)
-                val width = logo.width * factor
-                val height = logo.height * factor
+            val source = BitmapFactory.decodeFile(logoFile.absolutePath)
+            if (source != null) {
+                // Center-crop any source aspect ratio to a square before masking it as a circle.
+                val cropSize = min(source.width, source.height)
+                val cropLeft = (source.width - cropSize) / 2
+                val cropTop = (source.height - cropSize) / 2
+                val square = Bitmap.createBitmap(source, cropLeft, cropTop, cropSize, cropSize)
+                if (square !== source) source.recycle()
+
+                val diameter = 112f * scale
                 val left = 32f * scale
                 val top = 32f * scale
-                canvas.drawRoundRect(
-                    RectF(left - 10f * scale, top - 8f * scale, left + width + 10f * scale, top + height + 8f * scale),
-                    12f * scale, 12f * scale,
-                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x55000000 }
+                val bounds = RectF(left, top, left + diameter, top + diameter)
+                val centerX = bounds.centerX()
+                val centerY = bounds.centerY()
+                val radius = diameter / 2f
+
+                // Subtle dark circular backing keeps transparent/light logos visible.
+                canvas.drawCircle(
+                    centerX, centerY, radius + 5f * scale,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66000000 }
                 )
+                val saveCount = canvas.save()
+                val circlePath = android.graphics.Path().apply {
+                    addCircle(centerX, centerY, radius, android.graphics.Path.Direction.CW)
+                }
+                canvas.clipPath(circlePath)
                 canvas.drawBitmap(
-                    logo, null, RectF(left, top, left + width, top + height),
+                    square, null, bounds,
                     Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
                 )
-                logo.recycle()
+                canvas.restoreToCount(saveCount)
+                canvas.drawCircle(
+                    centerX, centerY, radius,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.WHITE
+                        style = Paint.Style.STROKE
+                        strokeWidth = 2f * scale
+                        alpha = 150
+                    }
+                )
+                square.recycle()
             }
         }
 
