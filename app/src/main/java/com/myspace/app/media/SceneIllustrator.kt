@@ -1658,10 +1658,14 @@ class SceneIllustrator {
         val height = 1280f
         val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "कमरा", "घर", "रसोई", "दफ्तर", "कार्यालय", "कक्षा").any(prompt::contains)
         val city = listOf("city", "town", "street", "building", "urban", "road", "market", "शहर", "सड़क", "बाजार", "दुकान", "गली", "स्टेशन").any(prompt::contains)
-        val sceneVariant = (scene.id.absoluteValue % 5).toInt()
-        val cx = (if (city) width * 0.52f else width * 0.48f) + (sceneVariant - 2) * 24f
+        // Compose each shot from its actual visual content, not the repeated scene ID.
+        // This changes subject placement and framing across otherwise similar stories.
+        val compositionSeed = (scene.visualPrompt + scene.actionDescription + scene.environmentDescription).hashCode()
+        val composition = Math.floorMod(compositionSeed, 5)
+        val centerRatio = floatArrayOf(0.44f, 0.50f, 0.56f, 0.41f, 0.59f)[composition]
+        val cx = width * centerRatio + if (city) 12f else 0f
         val ground = if (indoor) height * 0.88f else height * 0.91f
-        val scale = if (indoor) 0.88f else 1f
+        val scale = (if (indoor) 0.88f else 1f) * floatArrayOf(0.94f, 1.00f, 1.07f, 1.03f, 1.03f)[composition]
         // The hybrid motion engine evaluates deterministic action keyframes for each exported frame.
         val motion = ProceduralMotionEngine.evaluate(action, t, scale)
         val movementPhase = t * (Math.PI * 2.0).toFloat()
@@ -1669,7 +1673,10 @@ class SceneIllustrator {
         val travelX = motion.rootX
         canvas.save()
         canvas.translate(travelX, motion.rootY)
-        canvas.scale(1.18f, 1.18f, cx, ground)
+        // A restrained range of wide/medium/closer character framing keeps the
+        // subject readable while avoiding identical full-body framing in every shot.
+        val subjectZoom = floatArrayOf(1.02f, 1.10f, 1.16f, 1.06f, 1.12f)[composition]
+        canvas.scale(subjectZoom, subjectZoom, cx, ground)
         if (style == IllustrationStyle.STICK_FIGURE) {
             drawStickFigure(canvas, cx, ground, scale, t, action, paint)
             canvas.restore()
