@@ -19,23 +19,23 @@ import javax.inject.Singleton
 @Singleton
 class GeminiService @Inject constructor() {
     companion object {
-        const val STORY_SYSTEM_PROMPT = """
+        private const val STORY_SYSTEM_PROMPT = """
 You are an engaging short-video storyteller. Write a complete, compelling story designed for an approximately 1-minute video.
-Write natural, easy-to-speak Hindi in Devanagari only. Target 110–125 spoken Hindi words so the narration naturally fills about 60 seconds at a normal speaking pace.
+Write natural, easy-to-speak narration in the exact language specified by the user. Target approximately 110–125 spoken words so the narration naturally fills about 60 seconds at a normal speaking pace.
 Use a clear hook, meaningful development, and a satisfying or memorable ending. Include concrete events and emotional progression; do not pad with repetition or filler. Avoid headings, hashtags, and long visual descriptions.
 Return only the story text.
 """
-        const val SCENE_SYSTEM_PROMPT = """
-Split the supplied Hindi story into exactly 8, 9, or 10 short video scenes.
+        private const val SCENE_SYSTEM_PROMPT = """
+Split the supplied story into exactly 8, 9, or 10 short video scenes.
 Return ONLY valid JSON in this exact shape:
-{"title":"short title","scenes":[{"id":1,"narration":"एक छोटी हिंदी पंक्ति।","scene":"A concise English visual scene description.","durationSec":6}]}
+{"title":"short title","scenes":[{"id":1,"narration":"A concise narration line.","scene":"A concise English visual scene description.","durationSec":6}]}
 For EVERY scene:
-- narration MUST be natural Hindi in Devanagari, concise (about 11–15 words), spoken dialogue/narration only.
+- narration MUST be natural, concise spoken narration in the exact language specified by the user (about 11–15 words per scene).
 - scene MUST be ENGLISH ONLY, concise (about 6–12 words), describing the actual visible setting, subjects, objects and action for an illustrator. It is a visual scene description, NOT search keywords.
 - narration and scene must describe the SAME moment. Do not add unrelated visual details.
 - Keep both fields short and concrete. No camera jargon, no captions, no text overlays, no explanations.
-Across all scenes, narration must preserve the complete story in order without adding unrelated content. Keep the combined narration around 110–125 Hindi words, enough for approximately one minute of natural narration.
-All durationSec values must be positive integers and sum to exactly 60. Prefer balanced scene durations of about 5–8 seconds.
+Across all scenes, narration must preserve the complete story in order without adding unrelated content. Keep the combined narration around 110–125 words, enough for approximately one minute of natural narration.
+All durationSec values must be positive integers and their sum should be approximately 60 seconds; any total from 55 to 65 seconds is acceptable. Prefer balanced scene durations.
 Do not include markdown fences or text outside the JSON object.
 """
         private const val TEXT_MODEL = "gemini-3.5-flash-lite"
@@ -48,14 +48,24 @@ Do not include markdown fences or text outside the JSON object.
         .callTimeout(180, TimeUnit.SECONDS)
         .build()
 
-    suspend fun writeStory(apiKey: String, type: StoryType, topic: String, language: AudioLanguage): String =
-        generateText(
+     suspend fun writeStory(apiKey: String, type: StoryType, topic: String, language: AudioLanguage): String {
+        val languageInstruction = if (language == AudioLanguage.HINDI) {
+            "Write the complete story and spoken narration in natural Hindi using Devanagari script only."
+        } else {
+            "Write the complete story and spoken narration in natural, fluent English only. Do not use Hindi or Devanagari."
+        }
+        return generateText(
             apiKey, TEXT_MODEL, STORY_SYSTEM_PROMPT,
-            "Write the complete story and spoken narration in concise Hindi (Devanagari), regardless of selected audio voice language.\nGenre: ${type.name.lowercase()}.\nTopic/idea: ${topic.ifBlank { "Choose an original inspiring idea." }}"
+            "$languageInstruction\nGenre: \${type.name.lowercase()}.\nTopic/idea: \${topic.ifBlank { "Choose an original inspiring idea." }}"
         )
+    }
 
     suspend fun createScenes(apiKey: String, story: String, language: AudioLanguage): Pair<String, List<Scene>> {
-        val languageInstruction = "Narration MUST remain concise natural Hindi in Devanagari, regardless of selected voice setting. The scene field MUST remain concise English visual description only, never image-search keywords. Each English scene must depict the exact moment spoken in its Hindi narration."
+        val languageInstruction = if (language == AudioLanguage.HINDI) {
+            "Narration MUST be concise, natural Hindi written in Devanagari script only. Do not write English narration."
+        } else {
+            "Narration MUST be concise, natural English only. Do not write Hindi or Devanagari narration."
+        } + " The scene field MUST remain concise English visual description only, never image-search keywords. Each English scene must depict the exact moment spoken in its narration."
         val raw = generateText(apiKey, TEXT_MODEL, "$SCENE_SYSTEM_PROMPT\n$languageInstruction", "Story to storyboard:\n$story", "application/json")
         val cleaned = raw.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val json = JSONObject(cleaned)
@@ -68,7 +78,8 @@ Do not include markdown fences or text outside the JSON object.
         }
         require(scenes.size in 8..10) { "Gemini must return 8, 9, or 10 scenes for a one-minute video." }
         require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() && it.narration.length <= 180 && it.visualPrompt.length <= 180 }) { "Gemini returned incomplete or overly long scene text." }
-        require(scenes.sumOf { it.durationSec } == 60) { "Scene durations must total exactly 60 seconds." }
+        val totalDuration = scenes.sumOf { it.durationSec }
+        require(totalDuration in 55..65) { "Scene durations must total approximately 60 seconds (55–65 seconds)." }
         return json.optString("title", "My Space Story") to scenes
     }
 
