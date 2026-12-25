@@ -1720,6 +1720,8 @@ class SceneIllustrator {
         val workCycle = kotlin.math.sin(phase * 2f)
         val workDip = motion.workBend
         val stride = motion.stride
+        val alternatingLeg = kotlin.math.sin(phase)
+        val stepLift = abs(alternatingLeg) * 24f * scale
 
         paint.color = palette[3]
         paint.strokeWidth = 25f * scale
@@ -1731,23 +1733,67 @@ class SceneIllustrator {
             canvas.drawLine(cx + 72f * scale, hip + 45f * scale, cx + 72f * scale, ground - 10f * scale, paint)
         } else if (isClimbing) {
             val climbStep = motion.footLift
-            canvas.drawLine(cx - 18f * scale, hip, cx - 58f * scale + climbStep, hip + 72f * scale, paint)
-            canvas.drawLine(cx - 58f * scale + climbStep, hip + 72f * scale, cx - 42f * scale - climbStep, ground - 8f * scale, paint)
-            canvas.drawLine(cx + 18f * scale, hip, cx + 58f * scale - climbStep, hip + 48f * scale, paint)
-            canvas.drawLine(cx + 58f * scale - climbStep, hip + 48f * scale, cx + 42f * scale + climbStep, ground - 8f * scale, paint)
+            val leftFootY = ground - 8f * scale - climbStep
+            val rightFootY = ground - 8f * scale - (34f * scale - climbStep).coerceAtLeast(0f)
+            val leftKneeX = cx - 58f * scale + climbStep
+            val rightKneeX = cx + 58f * scale - climbStep
+            canvas.drawLine(cx - 18f * scale, hip, leftKneeX, hip + 72f * scale, paint)
+            canvas.drawLine(leftKneeX, hip + 72f * scale, cx - 42f * scale - climbStep, leftFootY, paint)
+            canvas.drawLine(cx + 18f * scale, hip, rightKneeX, hip + 48f * scale, paint)
+            canvas.drawLine(rightKneeX, hip + 48f * scale, cx + 42f * scale + climbStep, rightFootY, paint)
             paint.color = palette[4]
-            canvas.drawRoundRect(RectF(cx - 62f * scale + climbStep, ground - 18f * scale, cx - 22f * scale + climbStep, ground + 2f * scale), 8f, 8f, paint)
-            canvas.drawRoundRect(RectF(cx + 22f * scale - climbStep, ground - 18f * scale, cx + 62f * scale - climbStep, ground + 2f * scale), 8f, 8f, paint)
+            canvas.drawRoundRect(RectF(cx - 62f * scale + climbStep, leftFootY - 10f * scale, cx - 22f * scale + climbStep, leftFootY + 8f * scale), 8f, 8f, paint)
+            canvas.drawRoundRect(RectF(cx + 22f * scale - climbStep, rightFootY - 10f * scale, cx + 62f * scale - climbStep, rightFootY + 8f * scale), 8f, 8f, paint)
+        } else if (action == 60) {
+            // Kneeling: both knees lower toward the floor while hips stay above them.
+            val kneeY = ground - 30f * scale + abs(alternatingLeg) * 3f * scale
+            canvas.drawLine(cx - 18f * scale, hip, cx - 54f * scale, kneeY, paint)
+            canvas.drawLine(cx - 54f * scale, kneeY, cx - 84f * scale, ground - 8f * scale, paint)
+            canvas.drawLine(cx + 18f * scale, hip, cx + 54f * scale, kneeY, paint)
+            canvas.drawLine(cx + 54f * scale, kneeY, cx + 84f * scale, ground - 8f * scale, paint)
+            paint.color = palette[4]
+            canvas.drawRoundRect(RectF(cx - 102f * scale, ground - 17f * scale, cx - 62f * scale, ground + 2f * scale), 8f, 8f, paint)
+            canvas.drawRoundRect(RectF(cx + 62f * scale, ground - 17f * scale, cx + 102f * scale, ground + 2f * scale), 8f, 8f, paint)
+        } else if (action == 37) {
+            // Kicking: plant one leg and swing the other through a clear forward arc.
+            val kick = abs(alternatingLeg) * 58f * scale
+            val plantedKneeX = cx - 38f * scale
+            val swingKneeX = cx + 48f * scale + kick * .28f
+            val swingFootX = cx + 58f * scale + kick
+            val swingFootY = ground - 12f * scale - kick * .55f
+            canvas.drawLine(cx - 18f * scale, hip, plantedKneeX, ground - 78f * scale, paint)
+            canvas.drawLine(plantedKneeX, ground - 78f * scale, cx - 24f * scale, ground - 10f * scale, paint)
+            canvas.drawLine(cx + 18f * scale, hip, swingKneeX, ground - 72f * scale - kick * .18f, paint)
+            canvas.drawLine(swingKneeX, ground - 72f * scale - kick * .18f, swingFootX, swingFootY, paint)
+            paint.color = palette[4]
+            canvas.drawRoundRect(RectF(cx - 44f * scale, ground - 20f * scale, cx - 4f * scale, ground), 8f, 8f, paint)
+            canvas.drawRoundRect(RectF(swingFootX - 18f * scale, swingFootY - 8f * scale, swingFootX + 26f * scale, swingFootY + 10f * scale), 8f, 8f, paint)
+        } else if (action == 12) {
+            // Dance steps alternate weight and lift each foot instead of sliding both feet.
+            val leftLift = maxOf(0f, alternatingLeg) * 34f * scale
+            val rightLift = maxOf(0f, -alternatingLeg) * 34f * scale
+            val leftKneeX = cx - 38f * scale - alternatingLeg * 14f * scale
+            val rightKneeX = cx + 38f * scale - alternatingLeg * 14f * scale
+            canvas.drawLine(cx - 18f * scale, hip, leftKneeX, ground - 78f * scale + leftLift * .25f, paint)
+            canvas.drawLine(leftKneeX, ground - 78f * scale + leftLift * .25f, cx - 24f * scale - alternatingLeg * 18f * scale, ground - 10f * scale - leftLift, paint)
+            canvas.drawLine(cx + 18f * scale, hip, rightKneeX, ground - 78f * scale + rightLift * .25f, paint)
+            canvas.drawLine(rightKneeX, ground - 78f * scale + rightLift * .25f, cx + 24f * scale - alternatingLeg * 18f * scale, ground - 10f * scale - rightLift, paint)
+            paint.color = palette[4]
+            canvas.drawRoundRect(RectF(cx - 44f * scale - alternatingLeg * 18f * scale, ground - 20f * scale - leftLift, cx - 4f * scale - alternatingLeg * 18f * scale, ground - leftLift), 8f, 8f, paint)
+            canvas.drawRoundRect(RectF(cx + 4f * scale - alternatingLeg * 18f * scale, ground - 20f * scale - rightLift, cx + 44f * scale - alternatingLeg * 18f * scale, ground - rightLift), 8f, 8f, paint)
         } else if (plantedWork) {
             val shift = if (action == 22 || action == 23 || action == 24 || action == 25 || action == 48) workCycle * 3f * scale else workCycle * 7f * scale
-            val kneeBend = workDip
+            // Alternate knee compression to show weight transfer while the feet stay grounded.
+            val leftBend = workDip + maxOf(0f, workCycle) * 5f * scale
+            val rightBend = workDip + maxOf(0f, -workCycle) * 5f * scale
             val leftKneeX = cx - 42f * scale - shift
             val rightKneeX = cx + 42f * scale + shift
-            val kneeY = ground - 76f * scale + kneeBend
-            canvas.drawLine(cx - 18f * scale, hip, leftKneeX, kneeY, paint)
-            canvas.drawLine(leftKneeX, kneeY, cx - 28f * scale - shift, ground - 10f * scale, paint)
-            canvas.drawLine(cx + 18f * scale, hip, rightKneeX, kneeY, paint)
-            canvas.drawLine(rightKneeX, kneeY, cx + 28f * scale + shift, ground - 10f * scale, paint)
+            val leftKneeY = ground - 76f * scale + leftBend
+            val rightKneeY = ground - 76f * scale + rightBend
+            canvas.drawLine(cx - 18f * scale, hip, leftKneeX, leftKneeY, paint)
+            canvas.drawLine(leftKneeX, leftKneeY, cx - 28f * scale - shift, ground - 10f * scale, paint)
+            canvas.drawLine(cx + 18f * scale, hip, rightKneeX, rightKneeY, paint)
+            canvas.drawLine(rightKneeX, rightKneeY, cx + 28f * scale + shift, ground - 10f * scale, paint)
             paint.color = palette[4]
             canvas.drawRoundRect(RectF(cx - 50f * scale - shift, ground - 20f * scale, cx - 8f * scale - shift, ground), 9f, 9f, paint)
             canvas.drawRoundRect(RectF(cx + 8f * scale + shift, ground - 20f * scale, cx + 50f * scale + shift, ground), 9f, 9f, paint)
