@@ -40,6 +40,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
+import java.security.MessageDigest
 
 private const val PASSCODE_CONFIG_URL =
     "https://raw.githubusercontent.com/thefactnetwork72/AutoSpace/main/config/passcode.json"
@@ -97,6 +98,16 @@ class MainActivity : ComponentActivity() {
                     loading = false
                     if (requiredPasscode == null) {
                         error = "Unable to load access code. Check your internet connection and retry."
+                    } else {
+                        // Keep only a fingerprint, not the passcode itself.
+                        // Recheck the repository value on every launch.
+                        val fingerprint = MessageDigest.getInstance("SHA-256")
+                            .digest(requiredPasscode!!.toByteArray(Charsets.UTF_8))
+                            .joinToString("") { "%02x".format(it) }
+                        val savedFingerprint = getSharedPreferences("access_gate", MODE_PRIVATE)
+                            .getString("unlocked_passcode_fingerprint", null)
+                        unlocked = savedFingerprint == fingerprint
+                        if (!unlocked) enteredPasscode = ""
                     }
                 }
 
@@ -142,6 +153,13 @@ class MainActivity : ComponentActivity() {
                                 Button(
                                     onClick = {
                                         if (enteredPasscode == requiredPasscode) {
+                                            val fingerprint = MessageDigest.getInstance("SHA-256")
+                                                .digest(requiredPasscode!!.toByteArray(Charsets.UTF_8))
+                                                .joinToString("") { "%02x".format(it) }
+                                            getSharedPreferences("access_gate", MODE_PRIVATE)
+                                                .edit()
+                                                .putString("unlocked_passcode_fingerprint", fingerprint)
+                                                .apply()
                                             unlocked = true
                                         } else {
                                             enteredPasscode = ""
