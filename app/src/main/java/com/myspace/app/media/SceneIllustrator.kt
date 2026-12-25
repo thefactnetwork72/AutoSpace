@@ -1819,6 +1819,10 @@ class SceneIllustrator {
             canvas.drawRoundRect(RectF(rightAnkleX - 18f * scale, ground - 20f * scale, rightAnkleX + 22f * scale, ground), 9f, 9f, paint)
         }
 
+        // Rotate the complete upper-body rig around the hips so torso, shoulders,
+        // articulated arms, held props and head share one coherent lean.
+        canvas.save()
+        canvas.rotate((lean * 0.16f).coerceIn(-2.5f, 2.5f), cx, hip)
         paint.color = palette[0]
         val torso = Path().apply {
             moveTo(cx - 52f * scale + lean, shoulder + bob)
@@ -2216,6 +2220,7 @@ class SceneIllustrator {
             canvas.drawArc(RectF(cx - 12f * scale, headY + 8f * scale, cx + 12f * scale, headY + 25f * scale), 5f, 170f, false, paint)
             paint.style = Paint.Style.FILL
         }
+        canvas.restore()
         canvas.restore()
     }
 
