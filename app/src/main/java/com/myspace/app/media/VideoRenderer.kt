@@ -158,9 +158,10 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         try {
             // Prepare every animated scene before transitions so the incoming scene
             // can keep moving during the transition instead of revealing a frozen still.
-            val transitionDurations = sceneDurationsMs.mapIndexed { index, _ ->
-                if (index == scenes.lastIndex) 0L else 2_000L
-            }
+            // Scene clips already cover the complete narration timeline. Separate
+            // transitions would add extra seconds with no matching speech, so keep
+            // cuts duration-neutral and let every scene occupy its measured voice time.
+            val transitionDurations = List(scenes.size) { 0L }
             val illustrator = SceneIllustrator()
             val animatedScenes = scenes.mapIndexed { index, scene ->
                 val contentDuration = sceneDurationsMs[index].coerceAtLeast(1L)
