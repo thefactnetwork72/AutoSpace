@@ -31,9 +31,12 @@ Return ONLY valid JSON in this exact shape:
 {"title":"short title","scenes":[{"id":1,"narration":"A concise narration line.","scene":"A concise English visual scene description.","durationSec":6}]}
 For EVERY scene:
 - narration MUST be natural, concise spoken narration in the exact language specified by the user (about 11–15 words per scene).
-- scene MUST be ENGLISH ONLY, concise (about 6–12 words), describing the actual visible setting, subjects, objects and action for an illustrator. It is a visual scene description, NOT search keywords.
-- narration and scene must describe the SAME moment. Do not add unrelated visual details.
-- Keep both fields short and concrete. No camera jargon, no captions, no text overlays, no explanations.
+- scene MUST be ENGLISH ONLY (about 15–22 words) and describe one specific, drawable moment: the main person/subject, the exact action they are performing, the important object they interact with, and the setting.
+- narration and scene MUST describe the exact SAME event at the same point in the story. Translate the spoken action into visible physical action; do not merely illustrate the general topic or mood.
+- Every important person, animal, and object explicitly mentioned in that narration line must appear in the scene description when it can be shown visually. Preserve who does what to whom/what.
+- Do not replace a concrete event with a generic landscape, a standing character, symbolic scenery, or unrelated props. Do not invent a different action.
+- Keep the story beats in chronological order. Each scene must advance the story and must not repeat a previous scene's action.
+- No camera jargon, captions, text overlays, or explanations. Before returning JSON, check each narration/scene pair individually for exact event alignment and rewrite any mismatched pair.
 Across all scenes, narration must preserve the complete story in order without adding unrelated content. Keep the combined narration around 110–125 words, enough for approximately one minute of natural narration.
 All durationSec values must be positive integers and their sum should be approximately 60 seconds; any total from 55 to 65 seconds is acceptable. Prefer balanced scene durations.
 Do not include markdown fences or text outside the JSON object.
