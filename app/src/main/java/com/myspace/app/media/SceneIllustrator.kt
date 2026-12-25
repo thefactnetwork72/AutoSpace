@@ -1176,7 +1176,13 @@ class SceneIllustrator {
         val cx = (if (city) width * 0.52f else width * 0.48f) + (sceneVariant - 2) * 24f
         val ground = if (indoor) height * 0.88f else height * 0.91f
         val scale = if (indoor) 0.88f else 1f
+        // Full-body travel: the character shifts across the scene with each movement cycle.
+        val locomotion = action in 1..2 || action in 27..67
+        val movementPhase = t * (Math.PI * 2.0).toFloat()
+        val travelX = if (locomotion) kotlin.math.sin(movementPhase) * if (action == 2 || action == 27) 126f else 82f else 0f
+        val jumpLift = if (action == 27) abs(kotlin.math.sin(movementPhase)) * 76f else 0f
         canvas.save()
+        canvas.translate(travelX, -jumpLift)
         canvas.scale(1.18f, 1.18f, cx, ground)
         if (style == IllustrationStyle.STICK_FIGURE) {
             drawStickFigure(canvas, cx, ground, scale, t, action, paint)
@@ -1201,9 +1207,10 @@ class SceneIllustrator {
             else -> wave * 2.5f * scale + breathing
         }
         val stride = when (action) {
-            1 -> wave * 30f * scale
-            2 -> wave * 48f * scale
-            12 -> wave * 24f * scale
+            1 -> wave * 36f * scale
+            2, 27, 53, 59 -> wave * 56f * scale
+            12 -> wave * 30f * scale
+            in 27..67 -> wave * 40f * scale
             else -> wave * 4f * scale
         }
 
@@ -1337,6 +1344,11 @@ class SceneIllustrator {
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 48f * scale, hip - 20f * scale, paint)
                 canvas.drawLine(rightShoulderX, shoulderY, cx + 48f * scale, hip - 20f * scale, paint)
             }
+            in 27..67 -> {
+                val reach = kotlin.math.sin(phase * 2f) * 25f * scale
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 70f * scale - reach, shoulderY + 40f * scale + abs(wave) * 10f, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 70f * scale + reach, shoulderY + 40f * scale - abs(wave) * 10f, paint)
+            }
             else -> {
                 val armSwing = when (action) { 1 -> stride * 0.72f; 2 -> stride * 0.82f; else -> wave * 9f }
                 val lift = if (action == 3) 8f else 0f
@@ -1368,6 +1380,7 @@ class SceneIllustrator {
             23 -> bodyTop + 10f * scale
             25 -> bodyTop + 36f * scale
             26 -> hip - 20f * scale
+            in 27..67 -> shoulderY + 40f * scale + wave * 10f * scale
             else -> ground - 118f * scale
         }
         val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13, 26 -> cx - 12f * scale; 17, 21 -> cx - 104f * scale; 19 -> cx - 70f * scale; 20 -> cx - 92f * scale; 23 -> cx - 34f * scale; else -> cx - 62f * scale }
@@ -1376,7 +1389,7 @@ class SceneIllustrator {
         canvas.drawCircle(leftHandX, handY + if (action == 1 || action == 2) stride * 0.25f else 0f, 9f * scale, paint)
         canvas.drawCircle(rightHandX, handY + if (action == 1 || action == 2) -stride * 0.25f else 0f, 9f * scale, paint)
 
-        val headTilt = when (action) {
+        val headTilt = when (action) { in 27..67 -> wave * 3.5f;
             4, 5 -> -5f + wave * 2f
             6, 10, 12 -> wave * 4f
             7, 9, 11 -> 3f * wave
@@ -1970,6 +1983,47 @@ class SceneIllustrator {
             listOf("खाना खा", "पी रहा", "पी रही", "चाय पी", "पानी पी", "eating", "drinking", "having tea").any(narration::contains) -> 25
             listOf("बॉक्स उठा", "सामान उठा", "डिब्बा उठा", "carrying a box", "lifting a box", "carrying luggage").any(narration::contains) -> 26
             listOf("चल रहा", "चल रही", "चलते हुए", "चलकर", "चल पड़ा", "चल पड़ी", "यात्रा", "सफर", "आगे बढ़", "walk", "walking", "journey", "travel").any(narration::contains) -> 1
+            listOf("jump", "jumping", "leap", "कूद", "छलांग") .any(narration::contains) -> 27
+            listOf("climb", "climbing", "ladder", "चढ़") .any(narration::contains) -> 28
+            listOf("crawl", "crawling", "रेंग") .any(narration::contains) -> 29
+            listOf("cycling", "cycle", "pedal", "साइकिल") .any(narration::contains) -> 30
+            listOf("swim", "swimming", "तैर") .any(narration::contains) -> 31
+            listOf("drive", "driving", "steer", "गाड़ी चला") .any(narration::contains) -> 32
+            listOf("push", "pushing", "धक्का") .any(narration::contains) -> 33
+            listOf("pull", "pulling", "खींच") .any(narration::contains) -> 34
+            listOf("throw", "throwing", "फेंक") .any(narration::contains) -> 35
+            listOf("catch", "catching", "पकड़") .any(narration::contains) -> 36
+            listOf("kick", "kicking", "लात") .any(narration::contains) -> 37
+            listOf("bow", "bowing", "झुक") .any(narration::contains) -> 38
+            listOf("pray", "praying", "प्रार्थना", "दुआ") .any(narration::contains) -> 39
+            listOf("hug", "hugging", "गले लग") .any(narration::contains) -> 40
+            listOf("handshake", "shaking hands", "हाथ मिल") .any(narration::contains) -> 41
+            listOf("open door", "opening door", "दरवाज़ा खोल") .any(narration::contains) -> 42
+            listOf("carrying a child", "holding baby", "बच्चे को गोद") .any(narration::contains) -> 43
+            listOf("stretch", "stretching", "अंगड़ाई") .any(narration::contains) -> 44
+            listOf("yoga", "योगासन", "योग") .any(narration::contains) -> 45
+            listOf("washing", "कपड़े धो") .any(narration::contains) -> 46
+            listOf("ironing", "इस्त्री") .any(narration::contains) -> 47
+            listOf("typing", "टाइप") .any(narration::contains) -> 48
+            listOf("chopping", "सब्जी काट") .any(narration::contains) -> 49
+            listOf("hammering", "कील ठोक") .any(narration::contains) -> 50
+            listOf("sawing", "लकड़ी काट") .any(narration::contains) -> 51
+            listOf("digging", "खुदाई", "खोद") .any(narration::contains) -> 52
+            listOf("skating", "स्केटिंग") .any(narration::contains) -> 53
+            listOf("rowing", "चप्पू चल") .any(narration::contains) -> 54
+            listOf("horse riding", "घुड़सवारी") .any(narration::contains) -> 55
+            listOf("skipping rope", "रस्सी कूद") .any(narration::contains) -> 56
+            listOf("saluting", "सलाम") .any(narration::contains) -> 57
+            listOf("sneaking", "दबे पांव") .any(narration::contains) -> 58
+            listOf("marching", "कदमताल") .any(narration::contains) -> 59
+            listOf("kneeling", "घुटने टेक") .any(narration::contains) -> 60
+            listOf("climbing a ladder", "सीढ़ी पर चढ़") .any(narration::contains) -> 61
+            listOf("long jump", "hurdle", "दौड़कर कूद") .any(narration::contains) -> 62
+            listOf("partner dance", "dancing together", "साथ नाच") .any(narration::contains) -> 63
+            listOf("delivery", "डिलीवरी") .any(narration::contains) -> 64
+            listOf("sweeping floor", "झाड़ू लगा") .any(narration::contains) -> 65
+            listOf("planting seeds", "बीज बो") .any(narration::contains) -> 66
+            listOf("fishing", "मछली पकड़") .any(narration::contains) -> 67
             else -> 0
         }
         val frames = ArrayList<Pair<File, Long>>(frameCount)
