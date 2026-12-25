@@ -559,6 +559,39 @@ class SceneIllustrator {
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 58f * scale, hip - 2f * scale, paint)
                 canvas.drawLine(rightShoulderX, shoulderY, cx + 58f * scale, hip - 2f * scale, paint)
             }
+            19 -> { // painting: one arm reaches toward an imaginary canvas
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 70f * scale, hip - 5f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 112f * scale, bodyTop + 22f * scale + wave * 8f, paint)
+            }
+            20 -> { // cleaning: alternating downward sweeping strokes
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 92f * scale, hip + 28f * scale + wave * 8f, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 78f * scale, hip + 18f * scale - wave * 8f, paint)
+            }
+            21 -> { // exercise: repeated raised-arm movement
+                val lift = abs(wave) * 34f * scale
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 78f * scale, bodyTop - 10f * scale - lift, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 78f * scale, bodyTop - 10f * scale - lift, paint)
+            }
+            22 -> { // playing an instrument
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 70f * scale, hip - 12f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 66f * scale, hip - 28f * scale + wave * 6f, paint)
+            }
+            23 -> { // holding a camera up to take a photo
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 34f * scale, bodyTop + 10f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 34f * scale, bodyTop + 10f * scale, paint)
+            }
+            24 -> { // selecting items while shopping
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 74f * scale, hip - 10f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 82f * scale, hip - 32f * scale + wave * 5f, paint)
+            }
+            25 -> { // eating or drinking
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 72f * scale, hip - 5f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 26f * scale, bodyTop + 36f * scale, paint)
+            }
+            26 -> { // carrying a box with both hands
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 48f * scale, hip - 20f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 48f * scale, hip - 20f * scale, paint)
+            }
             else -> {
                 val armSwing = when (action) { 1 -> stride * 0.72f; 2 -> stride * 0.82f; else -> wave * 9f }
                 val lift = if (action == 3) 8f else 0f
@@ -583,10 +616,17 @@ class SceneIllustrator {
             16 -> hip + 12f * scale
             17 -> shoulderY + 34f * scale
             18 -> hip - 2f * scale
+            19 -> bodyTop + 22f * scale + wave * 8f * scale
+            20 -> hip + 28f * scale + wave * 8f * scale
+            21 -> bodyTop - 10f * scale - abs(wave) * 34f * scale
+            22, 24 -> hip - 20f * scale
+            23 -> bodyTop + 10f * scale
+            25 -> bodyTop + 36f * scale
+            26 -> hip - 20f * scale
             else -> ground - 118f * scale
         }
-        val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13 -> cx - 12f * scale; 17 -> cx - 104f * scale; else -> cx - 62f * scale }
-        val rightHandX = when (action) { 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; 13 -> cx + 12f * scale; 14 -> cx + 40f * scale; 15 -> cx + 72f * scale; 16 -> cx + 68f * scale; 17 -> cx + 104f * scale; else -> cx + 62f * scale }
+        val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13, 26 -> cx - 12f * scale; 17, 21 -> cx - 104f * scale; 19 -> cx - 70f * scale; 20 -> cx - 92f * scale; 23 -> cx - 34f * scale; else -> cx - 62f * scale }
+        val rightHandX = when (action) { 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; 13 -> cx + 12f * scale; 14 -> cx + 40f * scale; 15, 24 -> cx + 72f * scale; 16 -> cx + 68f * scale; 17, 21 -> cx + 104f * scale; 19 -> cx + 112f * scale; 20 -> cx + 78f * scale; 22 -> cx + 66f * scale; 23 -> cx + 34f * scale; 25 -> cx + 26f * scale; 26 -> cx + 12f * scale; else -> cx + 62f * scale }
         paint.color = palette[1]
         canvas.drawCircle(leftHandX, handY + if (action == 1 || action == 2) stride * 0.25f else 0f, 9f * scale, paint)
         canvas.drawCircle(rightHandX, handY + if (action == 1 || action == 2) -stride * 0.25f else 0f, 9f * scale, paint)
@@ -1175,6 +1215,14 @@ class SceneIllustrator {
             listOf("पौधे लगा", "पानी दे रहा", "पानी दे रही", "बागवानी", "gardening", "watering plants", "planting").any(narration::contains) -> 16
             listOf("गेंद खेल", "फुटबॉल", "क्रिकेट", "kick", "kicking", "playing ball", "throwing").any(narration::contains) -> 17
             listOf("सो रहा", "सो रही", "आराम कर रहा", "आराम कर रही", "sleeping", "lying down", "resting").any(narration::contains) -> 18
+            listOf("पेंटिंग", "चित्र बना", "रंग भर", "painting", "paintbrush", "drawing a picture", "sketching").any(narration::contains) -> 19
+            listOf("सफाई कर", "झाड़ू", "पोछा", "cleaning", "sweeping", "mopping", "dusting").any(narration::contains) -> 20
+            listOf("व्यायाम", "कसरत", "पुशअप", "दंड बैठक", "exercise", "workout", "push-up", "lifting weights").any(narration::contains) -> 21
+            listOf("गिटार", "वाद्य", "संगीत बजा", "गाना गा", "playing guitar", "playing music", "singing", "drumming").any(narration::contains) -> 22
+            listOf("फोटो खींच", "तस्वीर ले", "कैमरा", "selfie", "taking a photo", "photographing", "camera").any(narration::contains) -> 23
+            listOf("खरीदारी", "सामान खरीद", "बाजार से", "shopping", "buying groceries", "picking items").any(narration::contains) -> 24
+            listOf("खाना खा", "पी रहा", "पी रही", "चाय पी", "पानी पी", "eating", "drinking", "having tea").any(narration::contains) -> 25
+            listOf("बॉक्स उठा", "सामान उठा", "डिब्बा उठा", "carrying a box", "lifting a box", "carrying luggage").any(narration::contains) -> 26
             listOf("चल रहा", "चल रही", "चलते हुए", "चलकर", "चल पड़ा", "चल पड़ी", "यात्रा", "सफर", "आगे बढ़", "walk", "walking", "journey", "travel").any(narration::contains) -> 1
             else -> 0
         }
