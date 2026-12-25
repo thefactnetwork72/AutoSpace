@@ -1179,7 +1179,6 @@ class SceneIllustrator {
             }
         }
         val contact = interactionHandAnchor(scene, action, t)
-        val x = if (contact != null && !ballPath) contact.first + 18f else legacyX
         val baseY = when (kind) {
             3, 9 -> ground - 245f
             4 -> ground - 214f
@@ -1194,8 +1193,32 @@ class SceneIllustrator {
         }
         val arc = if (ballPath) kotlin.math.sin(ballProgress * Math.PI).toFloat() * 105f else 0f
         val legacyY = baseY - arc + if (kind == 1 && !ballPath) abs(kotlin.math.sin(phase)) * 25f else 0f
-        val y = if (contact != null && !ballPath) contact.second + 18f else legacyY
+        val handX = (contact?.first ?: legacyX) + 18f
+        val handY = (contact?.second ?: legacyY) + 18f
+        val restX = legacyX
+        val restY = ground - when (kind) { 1 -> 36f; 2 -> 48f; 3, 4, 9 -> 42f; else -> 18f }
+        fun smooth(value: Float): Float {
+            val v = value.coerceIn(0f, 1f)
+            return v * v * (3f - 2f * v)
+        }
+        // Give lift/place actions a visible pickup and release instead of teleporting
+        // the prop to the hand for the entire scene.
+        val pickup = smooth((t - 0.08f) / 0.34f)
+        val placement = smooth((t - 0.62f) / 0.34f)
+        val (x, y) = when {
+            ballPath -> legacyX to legacyY
+            contact == null -> legacyX to legacyY
+            action == 70 -> (restX + (handX - restX) * pickup) to (restY + (handY - restY) * pickup)
+            action == 71 -> (handX + (restX - handX) * placement) to (handY + (restY - handY) * placement)
+            action == 33 -> (restX + (handX - restX) * 0.45f + t * 88f) to (restY + (handY - restY) * 0.45f)
+            action == 34 -> (restX - t * 88f + (handX - restX) * smooth(t * 2f)) to (restY + (handY - restY) * 0.45f)
+            else -> handX to handY
+        }
         c.save(); c.translate(x, y)
+        if (action == 73 && contact != null) {
+            val pourPhase = smooth((t - 0.28f) / 0.48f)
+            c.rotate(-58f * pourPhase)
+        }
         when (kind) {
             1 -> { p.color=0xFFE9A93D.toInt(); c.drawCircle(0f,0f,34f,p); p.color=0xFF604A39.toInt(); p.style=Paint.Style.STROKE; p.strokeWidth=3f; c.drawCircle(0f,0f,34f,p); p.style=Paint.Style.FILL }
             2 -> { p.color=0xFFB94F45.toInt(); c.drawRoundRect(RectF(-42f,-52f,42f,4f),5f,5f,p); p.color=0xFFFFE9C2.toInt(); c.drawRect(-35f,-46f,35f,-3f,p); p.color=0xFF76523A.toInt(); c.drawLine(0f,-45f,0f,-4f,p) }
