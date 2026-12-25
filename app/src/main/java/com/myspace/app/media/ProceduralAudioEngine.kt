@@ -104,7 +104,7 @@ class ProceduralAudioEngine {
                     pcm[offset + 1] = ((value ushr 8) and 255).toByte()
                 }
             }
-            sceneStartMs += durationMs
+            sceneStartMs += durationMs + if (index != scenes.lastIndex) 2_000L else 0L
         }
         file.writeBytes(wav.copyOfRange(0, 44) + pcm)
     }
