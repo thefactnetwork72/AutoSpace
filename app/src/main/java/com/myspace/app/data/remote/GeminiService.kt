@@ -28,17 +28,17 @@ Return only the story text.
         private const val SCENE_SYSTEM_PROMPT = """
 Split the supplied story into exactly 8, 9, or 10 short video scenes.
 Return ONLY valid JSON in this exact shape:
-{"title":"short title","scenes":[{"id":1,"narration":"A concise narration line.","scene":"A concise English visual scene description.","durationSec":6}]}
+{"title":"short title","scenes":[{"id":1,"narration":"A concise narration line.","scene":"A concise English visual scene description.","subject":"A specific visible subject.","action":"A single explicit physical action with movement and contact.","objects":["Exact object one"],"environment":"Specific setting and relevant layout.","durationSec":6}]}
 For EVERY scene:
 - narration MUST be natural, concise spoken narration in the exact language specified by the user (about 11–15 words per scene).
-- scene MUST be ENGLISH ONLY (about 25–35 words) and describe one specific, drawable moment: the main person/subject, exact action, object interaction, and setting. Include a compact physical choreography: starting body pose, visible limb/body movement, contact with the target object, and the resulting end pose.
+- scene MUST be ENGLISH ONLY (about 25–35 words) and describe one specific, drawable moment. Also fill subject, action, objects, and environment as separate structured fields. subject identifies every visible actor; action is one precise physical verb phrase; objects lists only the exact named objects the actor touches or uses; environment names the actual place and useful layout.\n- action MUST be animatable as a short sequence: start pose, root/body movement, limb/joint movement, exact contact point, object response/state change, and end pose. For travel, the character's root position must change across the scene; for stationary work, feet remain planted while the relevant joints and tool/object move.
 - narration and scene MUST describe the exact SAME event at the same point in the story. Translate the spoken action into visible physical action; do not merely illustrate the general topic or mood.
-- Every important person, animal, and object explicitly mentioned in that narration line must appear in the scene description when it can be shown visually. Preserve who does what to whom/what.
+- Every important person, animal, and object explicitly mentioned in that narration line must appear in subject/objects/scene as appropriate. Preserve who does what to whom/what; never omit the target of an action.
 - Do not replace a concrete event with a generic landscape, a standing character, symbolic scenery, or unrelated props. Do not invent a different action.
 - Describe actions as observable physical behavior, not abstract intent: show hands touching/gripping/moving the named object, feet moving or staying planted as appropriate, and the object changing position/state when the narration says it does.
 - If an action has multiple steps, show the most important visible step in this scene; preserve the story's action sequence across later scenes. Never substitute walking/idle gestures for a different action.
 - Keep the story beats in chronological order. Each scene must advance the story and must not repeat a previous scene's action.
-- No camera jargon, captions, text overlays, or explanations. Before returning JSON, check each narration/scene pair individually for exact event alignment and rewrite any mismatched pair.
+- No camera jargon, captions, text overlays, or explanations. Do not add props that are not named or logically required by the exact action. Before returning JSON, check each narration/scene pair individually for exact event alignment and rewrite any mismatched pair.
 Across all scenes, narration must preserve the complete story in order without adding unrelated content. Keep the combined narration around 110–125 words, enough for approximately one minute of natural narration.
 All durationSec values must be positive integers and their sum should be approximately 60 seconds; any total from 55 to 65 seconds is acceptable. Prefer balanced scene durations.
 Do not include markdown fences or text outside the JSON object.
@@ -78,7 +78,20 @@ Do not include markdown fences or text outside the JSON object.
         val scenes = buildList {
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
-                add(Scene(id = item.optInt("id", i + 1), narration = item.getString("narration"), visualPrompt = item.optString("scene", item.optString("visualPrompt")), durationSec = item.getInt("durationSec")))
+                val objectsJson = item.optJSONArray("objects") ?: JSONArray()
+                val objects = buildList {
+                    for (objectIndex in 0 until objectsJson.length()) add(objectsJson.optString(objectIndex).trim())
+                }.filter { it.isNotBlank() }.distinct().take(8)
+                add(Scene(
+                    id = item.optInt("id", i + 1),
+                    narration = item.getString("narration"),
+                    visualPrompt = item.optString("scene", item.optString("visualPrompt")),
+                    durationSec = item.getInt("durationSec"),
+                    subjectDescription = item.optString("subject"),
+                    actionDescription = item.optString("action"),
+                    objectDescriptions = objects,
+                    environmentDescription = item.optString("environment")
+                ))
             }
         }
         require(scenes.size in 8..10) { "Gemini must return 8, 9, or 10 scenes for a one-minute video." }
