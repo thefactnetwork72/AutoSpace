@@ -2268,18 +2268,18 @@ class SceneIllustrator {
             listOf("नाच", "नृत्य", "थिरक", "dance", "dancing").any(narration::contains) -> 12
             listOf("पढ़ रहा", "पढ़ रही", "किताब पढ़", "पढ़ाई", "reading", "read a book", "studying").any(narration::contains) -> 13
             listOf("फोन पर", "मोबाइल", "कॉल कर", "बात कर रहा", "बात कर रही", "phone", "calling", "talking on").any(narration::contains) -> 14
-            listOf("खाना बना", "खाना पक", "रसोई", "पका रहा", "पका रही", "cooking", "cook", "stirring").any(narration::contains) -> 15
-            listOf("पौधे लगा", "पानी दे रहा", "पानी दे रही", "बागवानी", "gardening", "watering plants", "planting").any(narration::contains) -> 16
-            listOf("गेंद खेल", "फुटबॉल", "क्रिकेट", "kick", "kicking", "playing ball", "throwing").any(narration::contains) -> 17
+            listOf("खाना बना", "खाना पक", "रसोई", "पका रहा", "पका रही", "चॉप", "काट रहा", "गूंथ", "तल", "परोस", "cooking", "cook", "stirring", "kneading", "baking", "frying", "chopping vegetables", "serving food").any(narration::contains) -> 15
+            listOf("पौधे लगा", "पानी दे रहा", "पानी दे रही", "बागवानी", "बीज बो", "खरपतवार", "मिट्टी खोद", "gardening", "watering plants", "planting", "pruning", "harvesting", "weeding", "raking leaves", "potting plants").any(narration::contains) -> 16
+            listOf("गेंद खेल", "फुटबॉल", "क्रिकेट", "kick", "kicking", "playing ball", "throwing", "bouncing a ball", "dribbling", "shooting a ball", "hitting a ball", "batting").any(narration::contains) -> 17
             listOf("सो रहा", "सो रही", "आराम कर रहा", "आराम कर रही", "sleeping", "lying down", "resting").any(narration::contains) -> 18
-            listOf("पेंटिंग", "चित्र बना", "रंग भर", "painting", "paintbrush", "drawing a picture", "sketching").any(narration::contains) -> 19
-            listOf("सफाई कर", "झाड़ू", "पोछा", "cleaning", "sweeping", "mopping", "dusting").any(narration::contains) -> 20
-            listOf("व्यायाम", "कसरत", "पुशअप", "दंड बैठक", "exercise", "workout", "push-up", "lifting weights").any(narration::contains) -> 21
-            listOf("गिटार", "वाद्य", "संगीत बजा", "गाना गा", "playing guitar", "playing music", "singing", "drumming").any(narration::contains) -> 22
-            listOf("फोटो खींच", "तस्वीर ले", "कैमरा", "selfie", "taking a photo", "photographing", "camera").any(narration::contains) -> 23
-            listOf("खरीदारी", "सामान खरीद", "बाजार से", "shopping", "buying groceries", "picking items").any(narration::contains) -> 24
-            listOf("खाना खा", "पी रहा", "पी रही", "चाय पी", "पानी पी", "eating", "drinking", "having tea").any(narration::contains) -> 25
-            listOf("बॉक्स उठा", "सामान उठा", "डिब्बा उठा", "carrying a box", "lifting a box", "carrying luggage").any(narration::contains) -> 26
+            listOf("पेंटिंग", "चित्र बना", "रंग भर", "ब्रश चला", "कैनवास", "painting", "paintbrush", "drawing a picture", "sketching", "coloring", "illustrating", "painting a wall").any(narration::contains) -> 19
+            listOf("सफाई कर", "झाड़ू", "पोछा", "पोंछ रहा", "बर्तन धो", "कपड़े धो", "cleaning", "sweeping", "mopping", "dusting", "scrubbing", "wiping", "washing dishes", "vacuuming", "polishing").any(narration::contains) -> 20
+            listOf("व्यायाम", "कसरत", "पुशअप", "दंड बैठक", "वजन उठा", "दौड़ लगा", "exercise", "workout", "push-up", "lifting weights", "squatting", "stretching", "doing yoga", "cycling on a bike").any(narration::contains) -> 21
+            listOf("गिटार", "वाद्य", "संगीत बजा", "गाना गा", "तबला", "ढोल", "बांसुरी", "playing guitar", "playing music", "singing", "drumming", "playing piano", "strumming", "playing violin", "playing flute").any(narration::contains) -> 22
+            listOf("फोटो खींच", "तस्वीर ले", "कैमरा", "selfie", "taking a photo", "photographing", "camera", "filming", "recording a video").any(narration::contains) -> 23
+            listOf("खरीदारी", "सामान खरीद", "बाजार से", "shopping", "buying groceries", "picking items", "placing items in a basket", "paying at a counter").any(narration::contains) -> 24
+            listOf("खाना खा", "पी रहा", "पी रही", "चाय पी", "पानी पी", "निवाला", "कौर", "eating", "drinking", "having tea", "taking a bite", "chewing", "serving a meal").any(narration::contains) -> 25
+            listOf("बॉक्स उठा", "सामान उठा", "डिब्बा उठा", "उठाकर ले", "ढो रहा", "carrying a box", "lifting a box", "carrying luggage", "lifting a heavy object", "moving furniture", "carrying a bag").any(narration::contains) -> 26
             listOf("चल रहा", "चल रही", "चलते हुए", "चलकर", "चल पड़ा", "चल पड़ी", "यात्रा", "सफर", "आगे बढ़", "walk", "walking", "journey", "travel").any(narration::contains) -> 1
             listOf("jump", "jumping", "leap", "कूद", "छलांग") .any(narration::contains) -> 27
             listOf("climb", "climbing", "ladder", "चढ़") .any(narration::contains) -> 28
@@ -2302,11 +2302,11 @@ class SceneIllustrator {
             listOf("yoga", "योगासन", "योग") .any(narration::contains) -> 45
             listOf("washing", "कपड़े धो") .any(narration::contains) -> 46
             listOf("ironing", "इस्त्री") .any(narration::contains) -> 47
-            listOf("typing", "टाइप") .any(narration::contains) -> 48
-            listOf("chopping", "सब्जी काट") .any(narration::contains) -> 49
-            listOf("hammering", "कील ठोक") .any(narration::contains) -> 50
-            listOf("sawing", "लकड़ी काट") .any(narration::contains) -> 51
-            listOf("digging", "खुदाई", "खोद") .any(narration::contains) -> 52
+            listOf("typing", "टाइप", "कीबोर्ड पर", "कंप्यूटर पर लिख") .any(narration::contains) -> 48
+            listOf("chopping", "सब्जी काट", "काट रहा है", "काट रही है", "slicing", "cutting vegetables") .any(narration::contains) -> 49
+            listOf("hammering", "कील ठोक", "हथौड़ा मार", "ठोक रहा", "ठोक रही") .any(narration::contains) -> 50
+            listOf("sawing", "लकड़ी काट", "आरी चला", "sawing wood") .any(narration::contains) -> 51
+            listOf("digging", "खुदाई", "खोद", "फावड़ा चला") .any(narration::contains) -> 52
             listOf("skating", "स्केटिंग") .any(narration::contains) -> 53
             listOf("rowing", "चप्पू चल") .any(narration::contains) -> 54
             listOf("horse riding", "घुड़सवारी") .any(narration::contains) -> 55
@@ -2322,7 +2322,17 @@ class SceneIllustrator {
             listOf("sweeping floor", "झाड़ू लगा") .any(narration::contains) -> 65
             listOf("planting seeds", "बीज बो") .any(narration::contains) -> 66
             listOf("fishing", "मछली पकड़") .any(narration::contains) -> 67
-            else -> 0
+            // Unknown but clearly physical verbs should still animate an active
+            // interaction instead of leaving the subject in an idle pose.
+            else -> if (listOf(
+                "repair", "assemble", "build", "fix", "fold", "pack", "unpack",
+                "open", "close", "carry", "lift", "place", "move", "push", "pull",
+                "plant", "water", "wash", "wipe", "scrub", "stir", "mix", "serve",
+                "climb", "throw", "catch", "hold", "grip", "turn", "press",
+                "मरम्मत", "जोड़", "बनाया", "बनाने", "मोड़", "पैक", "खोल", "बंद",
+                "उठा", "रख", "हटाया", "धकेल", "खींच", "धो", "मिला", "घुमाया",
+                "पकड़ा", "थामा", "दबाया", "लगाया", "सजाया"
+            ).any(narration::contains)) 8 else 0
         }
         val action = activityCatalog.firstOrNull { narration.contains(it.phrase) }?.actionId ?: detectedAction
         val frames = ArrayList<Pair<File, Long>>(frameCount)
