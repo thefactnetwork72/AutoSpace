@@ -621,12 +621,13 @@ class SceneIllustrator {
         "nature_nest|bird nest,घोंसला|nature",
         "nature_fallen_leaves|fallen leaves,सूखे पत्ते|nature",
     )
-    fun create(scene: Scene, output: File, includeStaticSubject: Boolean = true, style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR, includeSceneElements: Boolean = true) {
+    fun create(scene: Scene, output: File, includeStaticSubject: Boolean = true, style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR, includeSceneElements: Boolean = true, targetWidth: Int = 720, targetHeight: Int = 1280) {
         output.parentFile?.mkdirs()
-        val width = 720
-        val height = 1280
+        val width = targetWidth.coerceAtLeast(180)
+        val height = targetHeight.coerceAtLeast(320)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        canvas.scale(width / 720f, height / 1280f)
         val seed = (scene.visualPrompt + scene.id).hashCode()
         val random = Random(seed)
         // The concise English scene description controls the visible illustration.
@@ -2024,13 +2025,13 @@ class SceneIllustrator {
     fun renderAnimatedFrames(
         scene: Scene, outputDir: File, durationMs: Long, fps: Int = 8,
         style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR,
-        logoFile: File? = null
+        logoFile: File? = null, targetWidth: Int = 720, targetHeight: Int = 1280
     ): List<Pair<File, Long>> {
         outputDir.mkdirs()
         val baseFile = File(outputDir, "base_${scene.id}.png")
         // Render background only: the animated subject is drawn once per frame below.
         // This prevents the static pose from showing through or ghosting behind motion.
-        create(scene, baseFile, includeStaticSubject = false, style = style, includeSceneElements = false)
+        create(scene, baseFile, includeStaticSubject = false, style = style, includeSceneElements = false, targetWidth = targetWidth, targetHeight = targetHeight)
         val base = android.graphics.BitmapFactory.decodeFile(baseFile.absolutePath)
             ?: throw IllegalStateException("Could not decode illustrated scene.")
         val frameCount = ((durationMs.coerceAtLeast(1L) * fps) / 1000L).toInt().coerceIn(1, 240)
@@ -2281,7 +2282,10 @@ class SceneIllustrator {
                 canvas.scale(zoom, zoom)
                 drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t)
                 drawSupportingCharacters(canvas, p, prompt, base.width, base.height, scene.characterSeed, scene.id, t)
+                canvas.save()
+                canvas.scale(base.width / 720f, base.height / 1280f)
                 drawAnimatedSubject(canvas, scene, t, action, p, style)
+                canvas.restore()
                 canvas.restore()
                 applyStyleTreatment(canvas, base.width, base.height, style)
                 val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
