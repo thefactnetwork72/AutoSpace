@@ -63,6 +63,8 @@ internal object ProceduralMotionEngine {
             else -> Key(t, 0f, 0f, 0f, 0f)
         }
         val datasetProfile = DatasetMotionLibrary.profileFor(action)
+        val contactPulse = if (datasetProfile == null) 0f else
+            (1f - abs(t - datasetProfile.contactPhase) / .28f).coerceIn(0f, 1f)
         val travel = when (action) {
             2, 27, 62 -> 300f
             in setOf(1, 28, 29, 30, 31, 32, 53, 54, 55, 58, 59, 61, 64) -> 230f
@@ -96,8 +98,8 @@ internal object ProceduralMotionEngine {
             },
             stride = stride,
             workBend = if (planted) key.bend * 58f * scale + abs(fast) * 5f * scale else 0f,
-            armReach = key.armReach * 190f * scale * (datasetProfile?.reach ?: 1f),
-            armLift = key.armLift * 150f * scale + (datasetProfile?.toolAmplitude ?: 0f) * fast * scale,
+            armReach = key.armReach * 190f * scale * (datasetProfile?.reach ?: 1f) * (0.82f + contactPulse * 0.18f),
+            armLift = key.armLift * 150f * scale + (datasetProfile?.toolAmplitude ?: 0f) * sin(phase * 2f) * scale * (0.35f + contactPulse * 0.65f),
             alternating = wave,
             footLift = if (climbing) abs(wave) * 34f * scale else if (jumping) abs(wave) * 22f * scale else 0f
         )
@@ -108,7 +110,8 @@ internal object ProceduralMotionEngine {
         27, 62 -> Family.JUMP
         28, 61 -> Family.CLIMB
         15, 16, 19, 20, 22, 23, 24, 25, 26, 48, 49, 50, 51, 52, 65, 66, 67 -> Family.PLANTED_WORK
-        8, 9, 13, 14, 17, 33, 34, 35, 36, 37, 42, 43, 45, 46, 47, 70, 71, 72, 73, 74 -> Family.REACH
+        8, 9, 13, 14, 17, 33, 34, 35, 36, 37, 42, 43, 45, 46, 47 -> Family.REACH
+        70, 71, 72, 73, 74 -> Family.PLANTED_WORK
         6, 7, 10, 11, 39, 40, 41 -> Family.SOCIAL
         12, 21, 44, 56 -> Family.RHYTHMIC
         3, 18 -> Family.REST
