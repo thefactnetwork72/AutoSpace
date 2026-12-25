@@ -344,7 +344,6 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 val save=canvas.save(); canvas.clipPath(path); canvas.drawBitmap(to,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG)); canvas.restoreToCount(save)
             }
         }
-        }
     }
 
     private fun drawFade(canvas: Canvas, from: Bitmap, to: Bitmap, progress: Float) {
