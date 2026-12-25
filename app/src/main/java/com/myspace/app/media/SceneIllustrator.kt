@@ -1839,12 +1839,19 @@ class SceneIllustrator {
             val dy = ey - sy
             val length = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
             val side = if (ex < cx) -1f else 1f
-            val bend = (length * 0.16f).coerceIn(10f * scale, 30f * scale)
+            // Flex the elbow with the active gesture while preserving the
+            // authored wrist/contact endpoint for object interaction.
+            val gestureFlex = (abs(motion.armReach) * 0.035f + abs(motion.armLift) * 0.025f)
+                .coerceIn(0f, 9f * scale)
+            val bend = (length * 0.16f + gestureFlex).coerceIn(10f * scale, 34f * scale)
             val elbowX = (sx + ex) * 0.5f - (dy / length) * bend * side
             val elbowY = (sy + ey) * 0.5f + (dx / length) * bend * side
-            drawArticulatedArm(sx, sy, elbowX, elbowY)
-            drawArticulatedArm(elbowX, elbowY, ex, ey)
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = 18f * scale
+            canvas.drawLine(sx, sy, elbowX, elbowY, paint)
+            canvas.drawLine(elbowX, elbowY, ex, ey, paint)
             canvas.drawCircle(elbowX, elbowY, 7f * scale, paint)
+            canvas.drawCircle(ex, ey, 8f * scale, paint)
         }
         when (action) {
             4 -> {
