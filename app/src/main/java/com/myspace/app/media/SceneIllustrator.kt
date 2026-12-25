@@ -2174,11 +2174,13 @@ class SceneIllustrator {
                 propPaint.color = 0xFFB87948.toInt()
                 canvas.drawRect(rightHandX - 10f * scale, handY - 5f * scale, rightHandX + 12f * scale, handY + 12f * scale, propPaint)
             }
-            26 -> { // carrying: visible box between both hands
-                propPaint.color = 0xFFB98755.toInt()
-                canvas.drawRect(cx - 54f * scale, hip - 20f * scale, cx + 54f * scale, hip + 76f * scale, propPaint)
-                propPaint.color = 0xFFD8B27C.toInt()
-                canvas.drawLine(cx, hip - 20f * scale, cx, hip + 76f * scale, propPaint)
+            26 -> { // use the storyboard prop when present; otherwise draw a box fallback
+                if (scene.objectDescriptions.isEmpty()) {
+                    propPaint.color = 0xFFB98755.toInt()
+                    canvas.drawRect(cx - 54f * scale, hip - 20f * scale, cx + 54f * scale, hip + 76f * scale, propPaint)
+                    propPaint.color = 0xFFD8B27C.toInt()
+                    canvas.drawLine(cx, hip - 20f * scale, cx, hip + 76f * scale, propPaint)
+                }
             }
             48 -> { // typing: keyboard beneath the hands
                 propPaint.color = 0xFF343A43.toInt()
