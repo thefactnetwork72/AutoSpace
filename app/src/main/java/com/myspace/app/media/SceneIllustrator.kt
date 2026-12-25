@@ -1605,7 +1605,9 @@ class SceneIllustrator {
         }
         val palette = characterPalette(scene.characterSeed)
         val phase = t * (Math.PI * 2.0).toFloat()
-        val wave = kotlin.math.sin(phase)
+        // Use the action engine's cadence for gestures too, so hands, torso,
+        // feet and props no longer drift out of sync on repeated actions.
+        val wave = motion.alternating
         val fastWave = kotlin.math.sin(phase * 2f)
         val isSitting = action == 3
         val hip = ground - if (isSitting) 170f * scale else 92f * scale
@@ -1822,8 +1824,9 @@ class SceneIllustrator {
             }
         }
 
-        drawInteractionReachArm(canvas, paint, prompt, action, scene.objectDescriptions.joinToString(","), cx, ground, bodyTop, shoulderY, hip, scale, palette)
-
+        // The action-specific arm pose above already reaches the interaction
+        // point. Drawing a second generic reach arm here created a visible
+        // duplicate/third arm on many object interactions.
         val headY = bodyTop + bob * 0.45f + if (action == 4) -3f * scale else 0f
         val faceX = cx + lean * 0.35f
         // Small hand shapes make gestures readable instead of ending in blunt arm lines.
