@@ -1094,7 +1094,7 @@ class SceneIllustrator {
     }
 
     /** Draw a concrete object named by the current story beat beside the actor. */
-    private fun drawNarratedInteractionObject(c: Canvas, p: Paint, scene: Scene, t: Float) {
+    private fun drawNarratedInteractionObject(c: Canvas, p: Paint, scene: Scene, action: Int, t: Float) {
         val text = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ")).lowercase()
         val kind = when {
             listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(text::contains) -> 1
@@ -1117,9 +1117,16 @@ class SceneIllustrator {
         val indoor = listOf("room", "house", "home", "office", "classroom", "कमरा", "घर", "रसोई").any(text::contains)
         val cx = (if (city) 720f * .52f else 720f * .48f) + (scene.id.absoluteValue % 5 - 2) * 24f
         val ground = if (indoor) 1280f * .88f else 1280f * .91f
-        val x = cx + when (kind) {
-            3, 9 -> 38f; 4 -> 26f; 2 -> 12f; 1 -> 104f
-            6 -> 112f; 7, 8, 5 -> 72f; else -> 48f
+        val ballPath = kind == 1 && action in setOf(35, 36, 37)
+        val ballProgress = t.coerceIn(0f, 1f)
+        val x = cx + when {
+            ballPath && action == 35 -> 82f + ballProgress * 185f
+            ballPath && action == 36 -> 205f - ballProgress * 185f
+            ballPath && action == 37 -> 92f + ballProgress * 210f
+            else -> when (kind) {
+                3, 9 -> 38f; 4 -> 26f; 2 -> 12f; 1 -> 104f
+                6 -> 112f; 7, 8, 5 -> 72f; else -> 48f
+            }
         }
         val baseY = when (kind) {
             3, 9 -> ground - 245f
@@ -1133,7 +1140,8 @@ class SceneIllustrator {
             10, 11 -> ground - 112f
             else -> ground - 110f
         }
-        val y = baseY + if (kind == 1) abs(kotlin.math.sin(phase)) * 25f else 0f
+        val arc = if (ballPath) kotlin.math.sin(ballProgress * Math.PI).toFloat() * 105f else 0f
+        val y = baseY - arc + if (kind == 1 && !ballPath) abs(kotlin.math.sin(phase)) * 25f else 0f
         c.save(); c.translate(x, y)
         when (kind) {
             1 -> { p.color=0xFFE9A93D.toInt(); c.drawCircle(0f,0f,34f,p); p.color=0xFF604A39.toInt(); p.style=Paint.Style.STROKE; p.strokeWidth=3f; c.drawCircle(0f,0f,34f,p); p.style=Paint.Style.FILL }
@@ -2572,7 +2580,7 @@ class SceneIllustrator {
                 canvas.scale(zoom, zoom)
                 drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t)
                 canvas.save(); canvas.scale(base.width / 720f, base.height / 1280f)
-                drawNarratedInteractionObject(canvas, p, scene, t)
+                drawNarratedInteractionObject(canvas, p, scene, action, t)
                 canvas.restore()
                 drawSupportingCharacters(canvas, p, prompt, base.width, base.height, scene.characterSeed, scene.id, t)
                 canvas.save()
