@@ -1139,8 +1139,16 @@ class SceneIllustrator {
             26 -> hip - 20f * scale
             33, 34 -> hip - 20f * scale
             35, 36, 37 -> shoulderY + 34f * scale
-            70 -> hip - 42f * scale - (abs(wave) * 20f * scale + motion.armLift * 0.12f)
-            71 -> hip + 12f * scale
+            70 -> {
+                val raw = ((t - .18f) / .48f).coerceIn(0f, 1f)
+                val eased = raw * raw * (3f - 2f * raw)
+                (ground - 36f * scale) + ((hip - 42f * scale) - (ground - 36f * scale)) * eased
+            }
+            71 -> {
+                val raw = ((t - .62f) / .34f).coerceIn(0f, 1f)
+                val eased = raw * raw * (3f - 2f * raw)
+                (hip - 42f * scale) + ((ground - 36f * scale) - (hip - 42f * scale)) * eased
+            }
             72 -> hip - 24f * scale
             73 -> shoulderY + 42f * scale + motion.armLift * 0.08f
             74 -> hip - 42f * scale + kotlin.math.sin(t * 4f) * 12f * scale
@@ -1240,7 +1248,7 @@ class SceneIllustrator {
         }
         // Give lift/place actions a visible pickup and release instead of teleporting
         // the prop to the hand for the entire scene.
-        val pickup = smooth((t - 0.08f) / 0.34f)
+        val pickup = smooth((t - 0.18f) / 0.48f)
         val placement = smooth((t - 0.62f) / 0.34f)
         val (x, y) = when {
             ballPath -> legacyX to legacyY
@@ -1985,14 +1993,23 @@ class SceneIllustrator {
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 62f * scale, hip - 4f * scale)
                 drawArticulatedArm(rightShoulderX, shoulderY, cx + 58f * scale, hip - 4f * scale)
             }
-            70 -> { // dataset lift: raise a grasped object
-                val lift = abs(wave) * 20f * scale + motion.armLift * .12f
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 46f * scale, hip - 42f * scale - lift)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 46f * scale, hip - 42f * scale - lift)
+            70 -> { // reach down, grasp, then lift with the held object
+                val raw = ((t - .18f) / .48f).coerceIn(0f, 1f)
+                val liftProgress = raw * raw * (3f - 2f * raw)
+                val handStart = ground - 36f * scale
+                val handEnd = hip - 42f * scale
+                val handHeight = handStart + (handEnd - handStart) * liftProgress
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 46f * scale, handHeight)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 46f * scale, handHeight)
             }
-            71 -> { // dataset place: extend and lower the held object
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 82f * scale, hip + 12f * scale)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 82f * scale, hip + 12f * scale)
+            71 -> { // lower the held object to its resting surface before releasing
+                val raw = ((t - .62f) / .34f).coerceIn(0f, 1f)
+                val placeProgress = raw * raw * (3f - 2f * raw)
+                val handStart = hip - 42f * scale
+                val handEnd = ground - 36f * scale
+                val handHeight = handStart + (handEnd - handStart) * placeProgress
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 82f * scale, handHeight)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 82f * scale, handHeight)
             }
             72 -> { // dataset hold: keep both hands in stable contact
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 56f * scale, hip - 24f * scale)
@@ -2055,8 +2072,16 @@ class SceneIllustrator {
             25 -> bodyTop + 36f * scale
             26 -> hip - 20f * scale
             28, 61 -> bodyTop - 48f * scale - kotlin.math.sin(phase) * 18f * scale
-            70 -> hip - 42f * scale - (abs(wave) * 20f * scale + motion.armLift * 0.12f)
-            71 -> hip + 12f * scale
+            70 -> {
+                val raw = ((t - .18f) / .48f).coerceIn(0f, 1f)
+                val eased = raw * raw * (3f - 2f * raw)
+                (ground - 36f * scale) + ((hip - 42f * scale) - (ground - 36f * scale)) * eased
+            }
+            71 -> {
+                val raw = ((t - .62f) / .34f).coerceIn(0f, 1f)
+                val eased = raw * raw * (3f - 2f * raw)
+                (hip - 42f * scale) + ((ground - 36f * scale) - (hip - 42f * scale)) * eased
+            }
             72 -> hip - 24f * scale
             73 -> shoulderY + 42f * scale + motion.armLift * 0.08f
             74 -> hip - 42f * scale + kotlin.math.sin(phase * 4f) * 12f * scale
