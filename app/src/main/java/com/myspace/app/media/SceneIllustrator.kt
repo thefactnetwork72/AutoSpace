@@ -627,7 +627,7 @@ class SceneIllustrator {
         val height = targetHeight.coerceAtLeast(320)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.scale(width / 720f, height / 1280f)
+        // Drawing helpers already use the requested output dimensions; do not scale again.
         val seed = (scene.visualPrompt + scene.id).hashCode()
         val random = Random(seed)
         // The concise English scene description controls the visible illustration.
