@@ -171,7 +171,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             val animatedScenes = scenes.mapIndexed { index, scene ->
                 val contentDuration = (sceneDurationsMs[index] - transitionDurations[index]).coerceAtLeast(1L)
                 val animatedDir = File(folder, "animated_scene_${index}").apply { mkdirs() }
-                illustrator.renderAnimatedFrames(scene, animatedDir, contentDuration, 8, illustrationStyle, logoFile)
+                illustrator.renderAnimatedFrames(scene, animatedDir, contentDuration, 8, illustrationStyle, logoFile, width, height)
             }
 
             scenes.forEachIndexed { index, _ ->
