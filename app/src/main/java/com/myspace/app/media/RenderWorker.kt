@@ -21,47 +21,67 @@ import androidx.media3.common.util.UnstableApi
 @UnstableApi
 class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        // WorkManager Data is limited to 10 KB. Scene descriptions/prompts can exceed
-        // that limit, so the ViewModel stores the payload in app cache and passes a path.
-        val scenesFilePath = inputData.getString(KEY_SCENES_PATH)
-        val json = if (!scenesFilePath.isNullOrBlank()) {
-            val scenesFile = File(scenesFilePath)
-            if (!scenesFile.isFile || scenesFile.length() <= 0L) {
-                return Result.failure(androidx.work.workDataOf(KEY_ERROR to "Scene data file is missing or empty. Please generate the story again."))
-            }
-            scenesFile.readText(Charsets.UTF_8)
-        } else {
-            // Backward compatibility for any already-enqueued older work request.
-            inputData.getString(KEY_SCENES)
-                ?: return Result.failure(androidx.work.workDataOf(KEY_ERROR to "Scene data was not supplied to the renderer."))
-        }
-        val scenes = runCatching { Json.decodeFromString<List<Scene>>(json) }.getOrElse { error ->
-            Log.e("AutoSpaceRender", "Could not decode scene payload", error)
-            return Result.failure(androidx.work.workDataOf(KEY_ERROR to "Scene data is invalid: ${error.message ?: error.javaClass.simpleName}"))
-        }
-        if (scenes.size !in 8..10) {
-            return Result.failure(androidx.work.workDataOf(KEY_ERROR to "Renderer expected 8–10 scenes but received ${scenes.size}."))
-        }
-        val ratio = inputData.getString(KEY_RATIO) ?: "9:16"
-        val language = runCatching { AudioLanguage.valueOf(inputData.getString(KEY_AUDIO_LANGUAGE) ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
-        val frameRate = inputData.getInt(KEY_FRAME_RATE, 30)
-        val quality = inputData.getInt(KEY_VIDEO_QUALITY, 360)
-        val logoPath = inputData.getString(KEY_LOGO_PATH)
-        val logoFile = logoPath?.let(::File)?.takeIf { it.exists() && it.length() > 0L }
         return try {
+            // WorkManager Data is limited to 10 KB. Scene descriptions/prompts are stored
+            // in app cache and only the path is passed to this worker.
+            val scenesFilePath = inputData.getString(KEY_SCENES_PATH)
+            val json = if (!scenesFilePath.isNullOrBlank()) {
+                val scenesFile = File(scenesFilePath)
+                require(scenesFile.isFile && scenesFile.length() > 0L) {
+                    "Scene data file is missing or empty. Please generate the story again."
+                }
+                scenesFile.readText(Charsets.UTF_8).also {
+                    require(it.isNotBlank()) { "Scene data file is blank. Please generate the story again." }
+                }
+            } else {
+                // Backward compatibility for requests queued by older app versions.
+                inputData.getString(KEY_SCENES)
+                    ?: throw IllegalArgumentException("Scene data was not supplied to the renderer.")
+            }
+
+            val scenes = try {
+                Json.decodeFromString<List<Scene>>(json)
+            } catch (error: Exception) {
+                throw IllegalArgumentException(
+                    "Scene data is invalid: ${error.message ?: error.javaClass.simpleName}", error
+                )
+            }
+            require(scenes.size in 8..10) {
+                "Renderer expected 8–10 scenes but received ${scenes.size}."
+            }
+
+            val ratio = inputData.getString(KEY_RATIO) ?: "9:16"
+            val language = runCatching {
+                AudioLanguage.valueOf(inputData.getString(KEY_AUDIO_LANGUAGE) ?: AudioLanguage.HINDI.name)
+            }.getOrDefault(AudioLanguage.HINDI)
+            val frameRate = inputData.getInt(KEY_FRAME_RATE, 30).coerceIn(25, 30)
+            val quality = inputData.getInt(KEY_VIDEO_QUALITY, 360).coerceIn(360, 720)
+            val logoPath = inputData.getString(KEY_LOGO_PATH)
+            val logoFile = logoPath?.let(::File)?.takeIf { it.isFile && it.length() > 0L }
+
             setForeground(foregroundInfo())
             val movieDirectory = applicationContext.getExternalFilesDir("Movies")
                 ?: File(applicationContext.filesDir, "Movies")
-            val output = File(movieDirectory, "MySpace_${System.currentTimeMillis()}.mp4")
-            // Refresh the small online motion catalog before frame generation.
-            // The library falls back to its cached catalog if the network fails.
-            RemoteMotionLibrary.refresh(applicationContext)
-            FineGymPoseLibrary.refresh(applicationContext)
-            VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio, language, frameRate, quality, logoFile)
-            Result.success(androidx.work.workDataOf(KEY_OUTPUT to output.absolutePath))
+            if (!movieDirectory.exists() && !movieDirectory.mkdirs()) {
+                throw IllegalStateException("Could not create the video output folder.")
+            }
+            val output = File(movieDirectory, "AutoSpace_${System.currentTimeMillis()}.mp4")
+
+            // Motion catalogs are optional enhancements. A network/cache failure must
+            // never prevent the offline renderer from producing the video.
+            runCatching { RemoteMotionLibrary.refresh(applicationContext) }
+                .onFailure { Log.w("AutoSpaceRender", "Remote motion catalog unavailable; using built-in motion.", it) }
+            runCatching { FineGymPoseLibrary.refresh(applicationContext) }
+                .onFailure { Log.w("AutoSpaceRender", "Pose catalog unavailable; using built-in poses.", it) }
+
+            val rendered = VideoRenderer(NarrationGenerator()).render(
+                applicationContext, scenes, output, ratio, language, frameRate, quality, logoFile
+            )
+            require(rendered.isFile && rendered.length() > 0L) {
+                "Renderer completed without creating a playable video file."
+            }
+            Result.success(androidx.work.workDataOf(KEY_OUTPUT to rendered.absolutePath))
         } catch (error: Exception) {
-            // Preserve the real failure reason for the UI and Logcat instead of
-            // collapsing message-less Media3/Android exceptions into a generic error.
             Log.e("AutoSpaceRender", "Video rendering failed", error)
             val causes = generateSequence(error as Throwable?) { it.cause }
                 .take(6)
