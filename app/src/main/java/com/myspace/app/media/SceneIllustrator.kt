@@ -746,13 +746,26 @@ class SceneIllustrator {
      * Adds a clear focal subject when the English scene description mentions people.
      * The restrained silhouette style keeps rendering fast and fully offline.
      */
+    // 60 named character presets selected automatically from each story seed.
+    private val characterArchetypes = listOf(
+        "Aarav", "Maya", "Kabir", "Anaya", "Vihaan", "Meera", "Arjun", "Ishita", "Rehan", "Tara",
+        "Dev", "Kiara", "Rohan", "Zoya", "Aditya", "Sana", "Ibrahim", "Diya", "Neel", "Aisha",
+        "Farmer", "Teacher", "Doctor", "Nurse", "Chef", "Artist", "Engineer", "Builder", "Scientist", "Pilot",
+        "Athlete", "Dancer", "Musician", "Photographer", "Explorer", "Gardener", "Shopkeeper", "Mechanic", "Firefighter", "Police Officer",
+        "Grandfather", "Grandmother", "Father", "Mother", "Teenager", "Young Child", "Student", "Professor", "Businessperson", "Volunteer",
+        "Traveler", "Rider", "Fisher", "Craftsperson", "Office Worker", "Delivery Rider", "Coach", "Veterinarian", "Astronaut", "Storyteller"
+    )
+
     private fun characterPalette(seed: Int): IntArray {
-        // Stable palette variants: one seed is shared by all scenes in a story.
         val palettes = arrayOf(
             intArrayOf(0xFFB85F49.toInt(), 0xFFB87958.toInt(), 0xFF302522.toInt(), 0xFF273849.toInt(), 0xFF342C2B.toInt()),
             intArrayOf(0xFF426D91.toInt(), 0xFF8D5B43.toInt(), 0xFF211C1A.toInt(), 0xFF35414D.toInt(), 0xFF292522.toInt()),
             intArrayOf(0xFF6B8B55.toInt(), 0xFFD09A72.toInt(), 0xFF493326.toInt(), 0xFF4B4438.toInt(), 0xFF342B25.toInt()),
-            intArrayOf(0xFF9A6B9B.toInt(), 0xFFA96F50.toInt(), 0xFF17191F.toInt(), 0xFF3D3448.toInt(), 0xFF29242B.toInt())
+            intArrayOf(0xFF9A6B9B.toInt(), 0xFFA96F50.toInt(), 0xFF17191F.toInt(), 0xFF3D3448.toInt(), 0xFF29242B.toInt()),
+            intArrayOf(0xFFCE8A45.toInt(), 0xFF9B6348.toInt(), 0xFF3B211C.toInt(), 0xFF344D43.toInt(), 0xFF292D35.toInt()),
+            intArrayOf(0xFF477C78.toInt(), 0xFFC58D68.toInt(), 0xFF1E252D.toInt(), 0xFF57415A.toInt(), 0xFF29252B.toInt()),
+            intArrayOf(0xFFB85F83.toInt(), 0xFFAA765A.toInt(), 0xFF29202C.toInt(), 0xFF3D526C.toInt(), 0xFF252B36.toInt()),
+            intArrayOf(0xFF7B6CBA.toInt(), 0xFF8B5C45.toInt(), 0xFF29201C.toInt(), 0xFF526B8B.toInt(), 0xFF33303B.toInt())
         )
         return palettes[(seed and Int.MAX_VALUE) % palettes.size]
     }
@@ -1192,7 +1205,7 @@ class SceneIllustrator {
             canvas.restore()
             return
         }
-        val palette = characterPalette(scene.characterSeed xor scene.id)
+        val palette = characterPalette(scene.characterSeed)
         val phase = t * (Math.PI * 2.0).toFloat()
         val wave = kotlin.math.sin(phase)
         val fastWave = kotlin.math.sin(phase * 2f)
@@ -1405,6 +1418,34 @@ class SceneIllustrator {
         paint.color = palette[2]
         canvas.drawArc(RectF(faceX - 37f * scale, headY - 39f * scale,
             faceX + 37f * scale, headY + 19f * scale), 180f, 180f, true, paint)
+
+        // Random preset signatures: varied hair, glasses, facial hair, headwear and clothing.
+        val archetypeIndex = (scene.characterSeed and Int.MAX_VALUE) % characterArchetypes.size
+        paint.color = palette[2]
+        when (archetypeIndex % 6) {
+            0 -> canvas.drawOval(RectF(faceX - 43f * scale, headY - 48f * scale, faceX - 20f * scale, headY + 20f * scale), paint)
+            1 -> canvas.drawOval(RectF(faceX + 20f * scale, headY - 48f * scale, faceX + 43f * scale, headY + 20f * scale), paint)
+            2 -> { canvas.drawCircle(faceX - 25f * scale, headY - 25f * scale, 12f * scale, paint); canvas.drawCircle(faceX + 25f * scale, headY - 25f * scale, 12f * scale, paint) }
+            3 -> canvas.drawRoundRect(RectF(faceX - 40f * scale, headY - 49f * scale, faceX + 40f * scale, headY - 25f * scale), 14f, 14f, paint)
+            4 -> { canvas.drawOval(RectF(faceX - 42f * scale, headY - 47f * scale, faceX + 42f * scale, headY - 24f * scale), paint); canvas.drawCircle(faceX, headY - 43f * scale, 12f * scale, paint) }
+            else -> canvas.drawArc(RectF(faceX - 43f * scale, headY - 52f * scale, faceX + 43f * scale, headY + 8f * scale), 180f, 180f, true, paint)
+        }
+        if (archetypeIndex % 5 == 1 || archetypeIndex % 5 == 3) {
+            paint.color = 0xFF242A32.toInt(); paint.style = Paint.Style.STROKE; paint.strokeWidth = 2.5f * scale
+            canvas.drawCircle(faceX - 12f * scale, headY + 2f * scale, 8f * scale, paint)
+            canvas.drawCircle(faceX + 12f * scale, headY + 2f * scale, 8f * scale, paint)
+            canvas.drawLine(faceX - 4f * scale, headY + 2f * scale, faceX + 4f * scale, headY + 2f * scale, paint)
+            paint.style = Paint.Style.FILL
+        }
+        if (archetypeIndex % 4 == 2) {
+            paint.color = palette[2]
+            canvas.drawArc(RectF(faceX - 15f * scale, headY + 13f * scale, faceX + 15f * scale, headY + 34f * scale), 0f, 180f, true, paint)
+        }
+        paint.color = palette[1]
+        if (archetypeIndex % 3 == 0) canvas.drawCircle(faceX + 30f * scale, headY + 23f * scale, 5f * scale, paint)
+        paint.color = palette[4]
+        if (archetypeIndex % 4 == 1) canvas.drawLine(cx - 24f * scale, bodyTop + 65f * scale, cx + 24f * scale, bodyTop + 65f * scale, paint)
+        else if (archetypeIndex % 4 == 3) canvas.drawCircle(cx, bodyTop + 86f * scale, 7f * scale, paint)
 
         // Periodic natural blink; emotion changes the brows and mouth.
         val blinkPhase = (t * 2.35f + (scene.id % 7) * 0.13f) % 1f
