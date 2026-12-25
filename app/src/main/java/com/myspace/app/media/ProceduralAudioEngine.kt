@@ -31,6 +31,7 @@ class ProceduralAudioEngine {
             size > 0 && 44L + size <= wav.size) { "Narration PCM format is not supported." }
         val frames = size / block
         val pcm = wav.copyOfRange(44, 44 + size)
+        val lowPassState = DoubleArray(channels)
         var sceneStartMs = 0L
 
         scenes.forEachIndexed { index, scene ->
@@ -122,18 +123,27 @@ class ProceduralAudioEngine {
                     else -> 1.0
                 }
                 val melody = sin(2.0 * PI * root * 2.0 * melodyRatio * local)
-                val music = (chord * 0.072 + melody * 0.018) * pulse * fade
+                // Keep the soundtrack well below the narration. The previous bed
+                // was audible between words and could be perceived as a soft hiss.
+                val music = (chord * 0.030 + melody * 0.007) * pulse * fade
                 for (channel in 0 until channels) {
                     val offset = frame * block + channel * 2
                     val raw = (pcm[offset].toInt() and 255) or ((pcm[offset + 1].toInt() and 255) shl 8)
                     val voice = raw.toShort().toDouble() / 32768.0
-                    val duck = if (abs(voice) > 0.012) 0.22 else 1.0
-                    val mixed = voice + music * duck + effect * 0.55
-                    // Smooth saturation preserves peaks without the harsh flat-topping
-                    // caused by hard clipping when narration and effects overlap.
-                    val limiterDrive = 1.15
+                    // Duck ambience continuously under speech and keep scene SFX subtle.
+                    // This prevents ambience from rising in the gaps between syllables.
+                    val duck = if (abs(voice) > 0.008) 0.10 else 0.28
+                    val mixed = voice + music * duck + effect * 0.18
+                    // Soft limiting avoids clipping; a gentle low-pass removes high
+                    // frequency fizz from low-bitrate/system TTS and procedural layers.
+                    val limiterDrive = 1.08
                     val limited = tanh(mixed * limiterDrive) / tanh(limiterDrive)
-                    val value = (limited * 32767.0).toInt().coerceIn(-32768, 32767)
+                    val cutoffHz = minOf(10_000.0, rate * 0.46)
+                    val alpha = 1.0 - exp(-2.0 * PI * cutoffHz / rate)
+                    val previous = lowPassState[channel]
+                    val filtered = previous + alpha * (limited - previous)
+                    lowPassState[channel] = filtered
+                    val value = (filtered * 32767.0).toInt().coerceIn(-32768, 32767)
                     pcm[offset] = (value and 255).toByte()
                     pcm[offset + 1] = ((value ushr 8) and 255).toByte()
                 }
