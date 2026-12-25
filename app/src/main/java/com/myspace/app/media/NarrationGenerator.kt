@@ -51,16 +51,16 @@ class NarrationGenerator @Inject constructor() {
         musicFile: File? = null,
         language: AudioLanguage = AudioLanguage.HINDI
     ): SceneTimelineResult = withContext(Dispatchers.IO) {
-        require(scenes.isNotEmpty()) { "No narration scenes were provided." }
+        require(scenes.size in 8..10) { "A video must contain 8–10 scenes." }
         val timeline = ByteArrayOutputStream()
-        val sceneDurationsMs = mutableListOf<Long>()
+        val sceneDurationsMs = MutableList(scenes.size) { 6_000L }
         var commonSampleRate = 0
         var commonChannels = 0
-        scenes.forEach { scene ->
+        scenes.forEachIndexed { index, scene ->
             require(scene.narration.isNotBlank()) { "Scene ${scene.id} narration is empty." }
             val clip = File(context.cacheDir, "scene_voice_${scene.id}_${UUID.randomUUID()}.wav")
             try {
-                synthesizeWithSystemTts(context, scene.narration, clip, 1.0f, language)
+                synthesizeWithSystemTts(context, scene.narration, clip, 1.20f, language)
                 normalizeOrDecodeToPcm16(clip)
                 val bytes = clip.readBytes()
                 require(bytes.size > 44 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF") {
@@ -85,24 +85,32 @@ class NarrationGenerator @Inject constructor() {
                 require(sampleRate == commonSampleRate && channels == commonChannels) {
                     "The phone's speech engine changed audio format between scenes. Try rendering again."
                 }
-                timeline.write(bytes, 44, dataSize)
-                val byteRate = sampleRate.toLong() * blockAlign
-                sceneDurationsMs += dataSize.toLong() * 1_000L / byteRate
+                val sixSecondBytes = (sampleRate.toLong() * blockAlign * 6L).toInt()
+                val usableBytes = minOf(dataSize, sixSecondBytes) / blockAlign * blockAlign
+                val voice = bytes.copyOfRange(44, 44 + usableBytes)
+                if (usableBytes > 0) {
+                    val fadeFrames = minOf(sampleRate / 12, usableBytes / blockAlign)
+                    for (frame in 0 until fadeFrames) {
+                        val gain = (fadeFrames - frame).toDouble() / fadeFrames
+                        for (channel in 0 until channels) {
+                            val offset = usableBytes - (fadeFrames - frame) * blockAlign + channel * 2
+                            val raw = (voice[offset].toInt() and 0xff) or ((voice[offset + 1].toInt() and 0xff) shl 8)
+                            val value = (raw.toShort().toDouble() * gain).toInt().coerceIn(-32768, 32767)
+                            voice[offset] = (value and 0xff).toByte()
+                            voice[offset + 1] = ((value ushr 8) and 0xff).toByte()
+                        }
+                    }
+                }
+                timeline.write(voice)
+                timeline.write(ByteArray(sixSecondBytes - usableBytes))
+                if (index != scenes.lastIndex) timeline.write(ByteArray(sampleRate * blockAlign * 2))
             } finally {
                 clip.delete()
             }
         }
-        require(timeline.size() > 0 && sceneDurationsMs.all { it > 0L }) {
+        require(timeline.size() > 0 && commonSampleRate > 0 && commonChannels > 0) {
             "Narration audio is empty. Generate the narration again."
         }
-        // Make the final image end on the exact millisecond-rounded audio duration.
-        val totalDurationMs = timeline.size().toLong() * 1_000L /
-            (commonSampleRate.toLong() * commonChannels * 2L)
-        if (sceneDurationsMs.size > 1) {
-            val previousScenesMs = sceneDurationsMs.dropLast(1).sum()
-            sceneDurationsMs[sceneDurationsMs.lastIndex] = totalDurationMs - previousScenesMs
-        }
-        require(sceneDurationsMs.all { it > 0L }) { "A narration scene is too short to render." }
         output.parentFile?.mkdirs()
         writePcm16Wav(output, timeline.toByteArray(), commonSampleRate, commonChannels)
         musicFile?.takeIf { it.exists() && it.length() > 44L }?.let { runCatching { mixBackgroundMusic(output, it) } }
