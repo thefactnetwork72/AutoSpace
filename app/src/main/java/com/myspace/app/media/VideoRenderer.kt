@@ -43,7 +43,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
     }
 
     suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 360, logoFile: File? = null): File {
-        require(scenes.isNotEmpty()) { "No scenes to render." }
+        require(scenes.size in 8..10) { "A video must contain 8–10 scenes." }
         // One random illustration language is selected per export and shared by every scene.
         // Keep exports on the original scene-focused styles. The newer experimental styles
         // paint full-frame geometric motifs (diagonal hatching, circles and contour bands)
@@ -164,13 +164,12 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         try {
             // Prepare every animated scene before transitions so the incoming scene
             // can keep moving during the transition instead of revealing a frozen still.
-            val transitionDurations = sceneDurationsMs.mapIndexed { index, duration ->
-                if (index == scenes.lastIndex) 0L
-                else minOf(2_000L, (duration - 250L).coerceAtLeast(0L))
+            val transitionDurations = sceneDurationsMs.mapIndexed { index, _ ->
+                if (index == scenes.lastIndex) 0L else 2_000L
             }
             val illustrator = SceneIllustrator()
             val animatedScenes = scenes.mapIndexed { index, scene ->
-                val contentDuration = (sceneDurationsMs[index] - transitionDurations[index]).coerceAtLeast(1L)
+                val contentDuration = sceneDurationsMs[index].coerceAtLeast(1L)
                 val animatedDir = File(folder, "animated_scene_${index}").apply { mkdirs() }
                 illustrator.renderAnimatedFrames(scene, animatedDir, contentDuration, frameRate.coerceIn(25, 30), illustrationStyle, logoFile, width, height)
             }
