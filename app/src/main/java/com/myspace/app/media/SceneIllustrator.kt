@@ -1679,43 +1679,55 @@ class SceneIllustrator {
         val leftShoulderX = cx - 44f * scale + lean
         val rightShoulderX = cx + 44f * scale + lean
         val shoulderY = shoulder + bob
+        fun drawArticulatedArm(sx: Float, sy: Float, ex: Float, ey: Float) {
+            val dx = ex - sx
+            val dy = ey - sy
+            val length = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+            val side = if (ex < cx) -1f else 1f
+            val bend = (length * 0.16f).coerceIn(10f * scale, 30f * scale)
+            val elbowX = (sx + ex) * 0.5f - (dy / length) * bend * side
+            val elbowY = (sy + ey) * 0.5f + (dx / length) * bend * side
+            drawArticulatedArm(sx, sy, elbowX, elbowY)
+            drawArticulatedArm(elbowX, elbowY, ex, ey)
+            canvas.drawCircle(elbowX, elbowY, 7f * scale, paint)
+        }
         when (action) {
             4 -> {
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 66f * scale, hip - 25f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 58f * scale, bodyTop + 25f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 66f * scale, hip - 25f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 58f * scale, bodyTop + 25f * scale)
             }
             5 -> {
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 58f * scale, bodyTop + 28f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 62f * scale, hip - 15f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 58f * scale, bodyTop + 28f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 62f * scale, hip - 15f * scale)
             }
             6 -> {
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 88f * scale, shoulderY + 55f * scale + wave * 8f, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 88f * scale, shoulderY + 55f * scale - wave * 8f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 88f * scale, shoulderY + 55f * scale + wave * 8f)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 88f * scale, shoulderY + 55f * scale - wave * 8f)
             }
             7 -> {
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 62f * scale, ground - 115f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 72f * scale, bodyTop - 28f * scale + wave * 13f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 62f * scale, ground - 115f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 72f * scale, bodyTop - 28f * scale + wave * 13f)
             }
             8 -> {
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 72f * scale, hip - 4f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 92f * scale, hip - 34f * scale + wave * 9f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 72f * scale, hip - 4f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 92f * scale, hip - 34f * scale + wave * 9f)
             }
             9 -> {
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 58f * scale, hip - 12f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 142f * scale, shoulderY - 44f * scale + wave * 5f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 58f * scale, hip - 12f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 142f * scale, shoulderY - 44f * scale + wave * 5f)
             }
             10 -> {
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 100f * scale, bodyTop - 34f * scale + wave * 7f, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 100f * scale, bodyTop - 34f * scale - wave * 7f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 100f * scale, bodyTop - 34f * scale + wave * 7f)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 100f * scale, bodyTop - 34f * scale - wave * 7f)
             }
             11 -> {
                 val gesture = if (wave >= 0f) 1f else -1f
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 94f * scale, shoulderY + 22f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + (82f + 24f * gesture) * scale, shoulderY - 24f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 94f * scale, shoulderY + 22f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + (82f + 24f * gesture) * scale, shoulderY - 24f * scale)
             }
             12 -> {
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 88f * scale, shoulderY - 34f * scale + wave * 18f, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 88f * scale, shoulderY - 34f * scale - wave * 18f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 88f * scale, shoulderY - 34f * scale + wave * 18f)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 88f * scale, shoulderY - 34f * scale - wave * 18f)
             }
             13 -> { // reading: both forearms angle toward an imaginary open book
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 55f * scale, shoulderY + 42f * scale, paint)
@@ -1724,103 +1736,103 @@ class SceneIllustrator {
                 canvas.drawLine(cx + 55f * scale, shoulderY + 42f * scale, cx + 12f * scale, shoulderY + 62f * scale, paint)
             }
             14 -> { // phone call: one hand stays beside the ear, the other rests naturally
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 62f * scale, hip - 5f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 40f * scale, bodyTop + 4f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 62f * scale, hip - 5f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 40f * scale, bodyTop + 4f * scale)
             }
             15 -> { // cooking: alternating small stirring movement
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 74f * scale, hip - 12f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 72f * scale, hip - 30f * scale + motion.armLift * 0.18f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 74f * scale, hip - 12f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 72f * scale, hip - 30f * scale + motion.armLift * 0.18f)
             }
             16 -> { // gardening: reaching down toward a plant
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 78f * scale, hip + 12f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 68f * scale + motion.armReach * 0.12f, hip - 8f * scale + motion.armLift * 0.12f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 78f * scale, hip + 12f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 68f * scale + motion.armReach * 0.12f, hip - 8f * scale + motion.armLift * 0.12f)
             }
             17 -> { // ball play: ready stance with arms open
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 104f * scale, shoulderY + 34f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 104f * scale, shoulderY + 34f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 104f * scale, shoulderY + 34f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 104f * scale, shoulderY + 34f * scale)
             }
             18 -> { // resting: relaxed arms close to the body
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 58f * scale, hip - 2f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 58f * scale, hip - 2f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 58f * scale, hip - 2f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 58f * scale, hip - 2f * scale)
             }
             19 -> { // painting: one arm reaches toward an imaginary canvas
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 70f * scale, hip - 5f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 112f * scale + motion.armReach * 0.12f, bodyTop + 22f * scale + motion.armLift * 0.12f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 70f * scale, hip - 5f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 112f * scale + motion.armReach * 0.12f, bodyTop + 22f * scale + motion.armLift * 0.12f)
             }
             20 -> { // cleaning: alternating downward sweeping strokes
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 92f * scale, hip + 28f * scale + wave * 8f, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 78f * scale, hip + 18f * scale - wave * 8f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 92f * scale, hip + 28f * scale + wave * 8f)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 78f * scale, hip + 18f * scale - wave * 8f)
             }
             21 -> { // exercise: repeated raised-arm movement
                 val lift = abs(wave) * 34f * scale
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 78f * scale, bodyTop - 10f * scale - lift, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 78f * scale, bodyTop - 10f * scale - lift, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 78f * scale, bodyTop - 10f * scale - lift)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 78f * scale, bodyTop - 10f * scale - lift)
             }
             22 -> { // playing an instrument
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 70f * scale, hip - 12f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 66f * scale, hip - 28f * scale + wave * 6f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 70f * scale, hip - 12f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 66f * scale, hip - 28f * scale + wave * 6f)
             }
             23 -> { // holding a camera up to take a photo
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 34f * scale, bodyTop + 10f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 34f * scale, bodyTop + 10f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 34f * scale, bodyTop + 10f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 34f * scale, bodyTop + 10f * scale)
             }
             24 -> { // selecting items while shopping
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 74f * scale, hip - 10f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 82f * scale, hip - 32f * scale + wave * 5f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 74f * scale, hip - 10f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 82f * scale, hip - 32f * scale + wave * 5f)
             }
             25 -> { // eating or drinking
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 72f * scale, hip - 5f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 26f * scale, bodyTop + 36f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 72f * scale, hip - 5f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 26f * scale, bodyTop + 36f * scale)
             }
             26 -> { // carrying a box with both hands
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 48f * scale, hip - 20f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 48f * scale, hip - 20f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 48f * scale, hip - 20f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 48f * scale, hip - 20f * scale)
             }
             68 -> { // dataset approach: reach toward the target object
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 68f * scale, hip - 8f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 118f * scale + motion.armReach * .10f, shoulderY + 12f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 68f * scale, hip - 8f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 118f * scale + motion.armReach * .10f, shoulderY + 12f * scale)
             }
             69 -> { // dataset retreat: withdraw hands after contact
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 62f * scale, hip - 4f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 58f * scale, hip - 4f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 62f * scale, hip - 4f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 58f * scale, hip - 4f * scale)
             }
             70 -> { // dataset lift: raise a grasped object
                 val lift = abs(wave) * 20f * scale + motion.armLift * .12f
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 46f * scale, hip - 42f * scale - lift, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 46f * scale, hip - 42f * scale - lift, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 46f * scale, hip - 42f * scale - lift)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 46f * scale, hip - 42f * scale - lift)
             }
             71 -> { // dataset place: extend and lower the held object
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 82f * scale, hip + 12f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 82f * scale, hip + 12f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 82f * scale, hip + 12f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 82f * scale, hip + 12f * scale)
             }
             72 -> { // dataset hold: keep both hands in stable contact
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 56f * scale, hip - 24f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 56f * scale, hip - 24f * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 56f * scale, hip - 24f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 56f * scale, hip - 24f * scale)
             }
             73 -> { // dataset pour: tilt the held container toward its target
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 68f * scale, hip - 6f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 90f * scale, shoulderY + 42f * scale + motion.armLift * .08f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 68f * scale, hip - 6f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 90f * scale, shoulderY + 42f * scale + motion.armLift * .08f)
             }
             74 -> { // dataset screw: short repeated wrist/tool movement
                 val twist = kotlin.math.sin(phase * 4f) * 12f * scale
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 64f * scale, hip - 8f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 86f * scale, hip - 42f * scale + twist, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 64f * scale, hip - 8f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 86f * scale, hip - 42f * scale + twist)
             }
             28, 61 -> { // climbing: alternating overhead handholds and bent reaching arms
                 val reach = kotlin.math.sin(phase) * 18f * scale
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 78f * scale, bodyTop - 48f * scale - reach, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 70f * scale, shoulderY - 8f * scale + reach, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 78f * scale, bodyTop - 48f * scale - reach)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 70f * scale, shoulderY - 8f * scale + reach)
             }
             in 27..74 -> {
                 val reach = kotlin.math.sin(phase * 2f) * 25f * scale
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 70f * scale - reach, shoulderY + 40f * scale + abs(wave) * 10f, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 70f * scale + reach, shoulderY + 40f * scale - abs(wave) * 10f, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 70f * scale - reach, shoulderY + 40f * scale + abs(wave) * 10f)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 70f * scale + reach, shoulderY + 40f * scale - abs(wave) * 10f)
             }
             else -> {
                 val armSwing = when (action) { 1 -> stride * 0.72f; 2 -> stride * 0.82f; else -> wave * 9f }
                 val lift = if (action == 3) 8f else 0f
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 62f * scale - armSwing, ground - (118f - lift) * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 62f * scale + armSwing, ground - (118f - lift) * scale, paint)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 62f * scale - armSwing, ground - (118f - lift) * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 62f * scale + armSwing, ground - (118f - lift) * scale)
             }
         }
 
@@ -1856,23 +1868,6 @@ class SceneIllustrator {
         }
         val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13, 26 -> cx - 12f * scale; 17, 21 -> cx - 104f * scale; 19 -> cx - 70f * scale; 20 -> cx - 92f * scale; 23 -> cx - 34f * scale; else -> cx - 62f * scale }
         val rightHandX = when (action) { 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; 13 -> cx + 12f * scale; 14 -> cx + 40f * scale; 15, 24 -> cx + 72f * scale; 16 -> cx + 68f * scale; 17, 21 -> cx + 104f * scale; 19 -> cx + 112f * scale; 20 -> cx + 78f * scale; 22 -> cx + 66f * scale; 23 -> cx + 34f * scale; 25 -> cx + 26f * scale; 26 -> cx + 12f * scale; else -> cx + 62f * scale }
-        // Add visible elbow articulation to action-specific arm endpoints.
-        paint.color = palette[1]
-        paint.strokeWidth = 18f * scale
-        fun drawElbowJoint(sx: Float, sy: Float, hx: Float, hy: Float, side: Float) {
-            val dx = hx - sx
-            val dy = hy - sy
-            val length = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
-            val bend = (length * 0.16f).coerceIn(10f * scale, 30f * scale)
-            val ex = (sx + hx) * 0.5f - (dy / length) * bend * side
-            val ey = (sy + hy) * 0.5f + (dx / length) * bend * side
-            canvas.drawLine(sx, sy, ex, ey, paint)
-            canvas.drawLine(ex, ey, hx, hy, paint)
-            canvas.drawCircle(ex, ey, 8f * scale, paint)
-        }
-        drawElbowJoint(leftShoulderX, shoulderY, leftHandX, handY, -1f)
-        drawElbowJoint(rightShoulderX, shoulderY, rightHandX, handY, 1f)
-
         paint.color = palette[1]
         canvas.drawCircle(leftHandX, handY + if (action == 1 || action == 2) stride * 0.25f else 0f, 9f * scale, paint)
         canvas.drawCircle(rightHandX, handY + if (action == 1 || action == 2) -stride * 0.25f else 0f, 9f * scale, paint)
