@@ -690,6 +690,7 @@ class SceneIllustrator {
             if (city) drawCity(canvas, paint, random, width, height, night)
             if (mountain && !city) drawTrees(canvas, paint, random, width, height)
             drawForeground(canvas, paint, width, height, city, water)
+            drawEnvironmentDetails(canvas, paint, random, width, height, night, city, water, mountain)
         }
         if (includeStaticSubject) drawStorySubjects(canvas, paint, prompt, width, height, night, indoor, city, scene.characterSeed)
         if (includeSceneElements) {
@@ -770,6 +771,63 @@ class SceneIllustrator {
             c.drawRect(x - 5f, y, x + 5f, y + size, p)
             p.color = if (it % 2 == 0) 0xFF244F40.toInt() else 0xFF35664B.toInt()
             c.drawCircle(x, y - 12f, size * 0.55f, p)
+        }
+    }
+
+    /** Adds restrained mid-ground and foreground detail without obscuring story subjects. */
+    private fun drawEnvironmentDetails(
+        c: Canvas, p: Paint, r: Random, w: Int, h: Int,
+        night: Boolean, city: Boolean, water: Boolean, nature: Boolean
+    ) {
+        val horizon = h * 0.68f
+        if (city) {
+            // Distant skyline creates a second depth plane behind the main buildings.
+            p.color = if (night) 0x55303C55 else 0x55718A91
+            var x = -18f
+            while (x < w) {
+                val bw = r.nextInt(34, 76).toFloat()
+                val bh = r.nextInt(90, 205).toFloat()
+                c.drawRect(x, horizon - bh, x + bw, horizon + 8f, p)
+                x += bw + 9f
+            }
+            // Sidewalk edges and subtle paving joints give streets a readable scale.
+            p.color = if (night) 0xFF59616A.toInt() else 0xFFB8B4A7.toInt()
+            c.drawRect(0f, h * 0.865f, w.toFloat(), h * 0.885f, p)
+            p.color = if (night) 0x66515A62 else 0x556F7777
+            for (i in 0..8) {
+                val y = h * (0.89f + i * 0.014f)
+                c.drawLine(w * 0.08f, y, w * 0.92f, y, p)
+            }
+            // A few warm shopfront lights add detail without introducing text or clutter.
+            p.color = if (night) 0xFFFFD78A.toInt() else 0x6689B6B2
+            for (i in 0..4) {
+                val x0 = w * (0.08f + i * 0.19f)
+                c.drawRoundRect(RectF(x0, h * 0.57f, x0 + w * 0.075f, h * 0.64f), 5f, 5f, p)
+            }
+        } else if (nature) {
+            // Layered field furrows and small shrubs make rural scenes less empty.
+            p.color = if (night) 0x443A684E else 0x554B8654
+            for (i in 0..8) {
+                val y = h * (0.75f + i * 0.027f)
+                c.drawLine(w * 0.04f, y, w * 0.96f, y + h * 0.018f, p)
+            }
+            p.color = if (night) 0xFF244638.toInt() else 0xFF47794A.toInt()
+            for (i in 0..13) {
+                val x0 = (i * 83f + 31f) % w
+                val y0 = h * (0.77f + (i % 4) * 0.035f)
+                c.drawCircle(x0, y0, 8f + (i % 3) * 3f, p)
+            }
+        }
+        if (water) {
+            // A soft shoreline and layered reflections distinguish river, lake and sea scenes.
+            p.color = if (night) 0xFF263E48.toInt() else 0xFFB8A47A.toInt()
+            c.drawRect(0f, h * 0.615f, w.toFloat(), h * 0.635f, p)
+            p.color = if (night) 0x66D5E5F2 else 0x66F4F0D2
+            for (i in 0..17) {
+                val y = h * (0.65f + i * 0.018f)
+                val x0 = (i * 59f) % w
+                c.drawRoundRect(RectF(x0, y, (x0 + w * (0.10f + (i % 3) * 0.035f)).coerceAtMost(w.toFloat()), y + 3f), 2f, 2f, p)
+            }
         }
     }
 
