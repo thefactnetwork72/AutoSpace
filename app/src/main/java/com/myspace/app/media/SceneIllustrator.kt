@@ -1048,6 +1048,50 @@ class SceneIllustrator {
     }
 
 
+    private fun drawInteractionReachArm(
+        c: Canvas, p: Paint, prompt: String, cx: Float, ground: Float,
+        bodyTop: Float, shoulderY: Float, hip: Float, scale: Float, palette: IntArray
+    ) {
+        val text = prompt.lowercase()
+        val kind = when {
+            listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(text::contains) -> 1
+            listOf("book", "किताब", "पुस्तक", "notebook").any(text::contains) -> 2
+            listOf("phone", "mobile", "मोबाइल", "फोन").any(text::contains) -> 3
+            listOf("cup", "glass", "tea", "coffee", "चाय", "गिलास").any(text::contains) -> 4
+            listOf("plant", "seed", "sapling", "पौधा", "बीज").any(text::contains) -> 5
+            listOf("paintbrush", "brush", "paint", "ब्रश", "कूची").any(text::contains) -> 6
+            listOf("hammer", "हथौड़ा", "nail", "कील").any(text::contains) -> 7
+            listOf("broom", "झाड़ू", "mop", "पोछा").any(text::contains) -> 8
+            listOf("camera", "कैमरा", "photo", "तस्वीर").any(text::contains) -> 9
+            listOf("basket", "टोकरी", "harvest", "सब्जी", "vegetable").any(text::contains) -> 10
+            listOf("box", "डिब्बा", "carton", "package").any(text::contains) -> 11
+            listOf("laptop", "computer", "keyboard", "कंप्यूटर", "लैपटॉप").any(text::contains) -> 12
+            else -> 0
+        }
+        if (kind == 0) return
+        val handX = cx + when (kind) { 2 -> 12f; 3, 9 -> 38f; 4 -> 26f; 1 -> 104f; 6 -> 112f; 7, 8, 5 -> 72f; else -> 48f } * scale
+        val handY = when (kind) {
+            3, 9 -> bodyTop + 4f * scale
+            4 -> bodyTop + 36f * scale
+            2 -> shoulderY + 62f * scale
+            1 -> shoulderY + 34f * scale
+            5 -> hip + 12f * scale
+            6 -> bodyTop + 22f * scale
+            7, 12 -> shoulderY + 40f * scale
+            8 -> hip + 18f * scale
+            10, 11 -> hip - 20f * scale
+            else -> shoulderY
+        }
+        val elbowX = cx + 38f * scale
+        val elbowY = shoulderY + (handY - shoulderY) * .55f
+        p.color = palette[1]
+        p.strokeWidth = 18f * scale
+        p.strokeCap = Paint.Cap.ROUND
+        c.drawLine(cx + 44f * scale, shoulderY, elbowX, elbowY, p)
+        c.drawLine(elbowX, elbowY, handX, handY, p)
+        c.drawCircle(handX, handY, 10f * scale, p)
+    }
+
     /** Draw a concrete object named by the current story beat beside the actor. */
     private fun drawNarratedInteractionObject(c: Canvas, p: Paint, scene: Scene, t: Float) {
         val text = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ")).lowercase()
@@ -1072,14 +1116,20 @@ class SceneIllustrator {
         val indoor = listOf("room", "house", "home", "office", "classroom", "कमरा", "घर", "रसोई").any(text::contains)
         val cx = (if (city) 720f * .52f else 720f * .48f) + (scene.id.absoluteValue % 5 - 2) * 24f
         val ground = if (indoor) 1280f * .88f else 1280f * .91f
-        val x = cx + when (kind) { 3, 9 -> 38f; 4 -> 26f; 2 -> 5f; 1 -> 112f; else -> 72f }
+        val x = cx + when (kind) {
+            3, 9 -> 38f; 4 -> 26f; 2 -> 12f; 1 -> 104f
+            6 -> 112f; 7, 8, 5 -> 72f; else -> 48f
+        }
         val baseY = when (kind) {
             3, 9 -> ground - 245f
-            4 -> ground - 205f
-            2, 12 -> ground - 145f
-            1 -> ground - 155f
-            5, 8, 10 -> ground - 92f
-            6, 7 -> ground - 115f
+            4 -> ground - 214f
+            2 -> ground - 136f
+            1 -> ground - 164f
+            5 -> ground - 80f
+            6 -> ground - 228f
+            7, 12 -> ground - 158f
+            8 -> ground - 74f
+            10, 11 -> ground - 112f
             else -> ground - 110f
         }
         val y = baseY + if (kind == 1) abs(kotlin.math.sin(phase)) * 25f else 0f
@@ -1556,6 +1606,8 @@ class SceneIllustrator {
                 canvas.drawLine(rightShoulderX, shoulderY, cx + 62f * scale + armSwing, ground - (118f - lift) * scale, paint)
             }
         }
+
+        drawInteractionReachArm(canvas, paint, prompt, cx, ground, bodyTop, shoulderY, hip, scale, palette)
 
         val headY = bodyTop + bob * 0.45f + if (action == 4) -3f * scale else 0f
         val faceX = cx + lean * 0.35f
