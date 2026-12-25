@@ -418,7 +418,23 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                 Text("Backgrounds are illustrated offline on your device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                 Text("Video details", style = MaterialTheme.typography.titleMedium)
                 Text("Frame rate: ${state.frameRate.label} · Quality: ${state.videoQuality.label} · Ratio: ${state.ratio.label}")
-                Text("Total duration: ${project.scenes.sumOf { it.durationSec }} seconds · Scenes: ${project.scenes.size}")
+                val displayedDurationSeconds = remember(project.videoPath, project.scenes) {
+                    val videoPath = project.videoPath
+                    if (!videoPath.isNullOrBlank()) {
+                        runCatching {
+                            val retriever = android.media.MediaMetadataRetriever()
+                            try {
+                                retriever.setDataSource(videoPath)
+                                (retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L)
+                                    .takeIf { it > 0L }?.let { (it + 500L) / 1000L }
+                            } finally {
+                                retriever.release()
+                            }
+                        }.getOrNull()
+                    } else null
+                }
+                val plannedDurationSeconds = project.scenes.sumOf { it.durationSec }
+                Text("Duration: ${displayedDurationSeconds?.let { "$it seconds (actual)" } ?: "About $plannedDurationSeconds seconds (estimated)"} · Scenes: ${project.scenes.size}")
                 Text("Narration: ${state.audioLanguage.label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Scenes", style = MaterialTheme.typography.titleLarge)
                 Text("Random cinematic transitions: Fade · Zoom · Horizontal/Vertical Slide · Wipe · Circle Reveal · Diagonal Wipe · Flash", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
