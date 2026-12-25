@@ -1805,16 +1805,20 @@ class SceneIllustrator {
             canvas.drawRoundRect(RectF(cx - 50f * scale - shift, ground - 20f * scale, cx - 8f * scale - shift, ground), 9f, 9f, paint)
             canvas.drawRoundRect(RectF(cx + 8f * scale + shift, ground - 20f * scale, cx + 50f * scale + shift, ground), 9f, 9f, paint)
         } else {
-            val leftSwing = stride
-            val rightSwing = -stride
+            val leftSwing = if (motion.family == ProceduralMotionEngine.Family.TRAVEL ||
+                motion.family == ProceduralMotionEngine.Family.SPORT) motion.leftFootOffset else stride
+            val rightSwing = if (motion.family == ProceduralMotionEngine.Family.TRAVEL ||
+                motion.family == ProceduralMotionEngine.Family.SPORT) motion.rightFootOffset else -stride
+            val leftLift = motion.leftFootLift
+            val rightLift = motion.rightFootLift
             val leftKneeX = cx - 28f * scale + leftSwing * 0.42f
             val rightKneeX = cx + 28f * scale + rightSwing * 0.42f
-            val leftKneeY = ground - 82f * scale - maxOf(0f, -leftSwing * 0.30f)
-            val rightKneeY = ground - 82f * scale - maxOf(0f, -rightSwing * 0.30f)
+            val leftKneeY = ground - 82f * scale - leftLift * 0.35f
+            val rightKneeY = ground - 82f * scale - rightLift * 0.35f
             val leftAnkleX = cx - 20f * scale + leftSwing
             val rightAnkleX = cx + 20f * scale + rightSwing
-            val leftAnkleY = ground - 12f * scale - maxOf(0f, leftSwing * 0.20f)
-            val rightAnkleY = ground - 12f * scale - maxOf(0f, rightSwing * 0.20f)
+            val leftAnkleY = ground - 12f * scale - leftLift
+            val rightAnkleY = ground - 12f * scale - rightLift
             canvas.drawLine(cx - 18f * scale, hip, leftKneeX, leftKneeY, paint)
             canvas.drawLine(leftKneeX, leftKneeY, leftAnkleX, leftAnkleY, paint)
             canvas.drawLine(cx + 18f * scale, hip, rightKneeX, rightKneeY, paint)
@@ -1822,8 +1826,8 @@ class SceneIllustrator {
             canvas.drawCircle(leftKneeX, leftKneeY, 10f * scale, paint)
             canvas.drawCircle(rightKneeX, rightKneeY, 10f * scale, paint)
             paint.color = palette[4]
-            canvas.drawRoundRect(RectF(leftAnkleX - 22f * scale, ground - 20f * scale, leftAnkleX + 18f * scale, ground), 9f, 9f, paint)
-            canvas.drawRoundRect(RectF(rightAnkleX - 18f * scale, ground - 20f * scale, rightAnkleX + 22f * scale, ground), 9f, 9f, paint)
+            canvas.drawRoundRect(RectF(leftAnkleX - 22f * scale, leftAnkleY - 8f * scale, leftAnkleX + 18f * scale, leftAnkleY + 10f * scale), 9f, 9f, paint)
+            canvas.drawRoundRect(RectF(rightAnkleX - 18f * scale, rightAnkleY - 8f * scale, rightAnkleX + 22f * scale, rightAnkleY + 10f * scale), 9f, 9f, paint)
         }
 
         canvas.restore()
