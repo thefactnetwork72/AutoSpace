@@ -1111,7 +1111,13 @@ class SceneIllustrator {
             listOf("laptop", "computer", "keyboard", "कंप्यूटर", "लैपटॉप").any(text::contains) -> 12
             else -> 0
         }
-        if (kind == 0) return
+        val explicitObjects = scene.objectDescriptions.map { it.lowercase() }
+        val expandedProp = expandedObjectCatalog.firstOrNull { entry ->
+            val parts = entry.split('|')
+            val keywords = parts.getOrNull(1).orEmpty().split(',')
+            explicitObjects.any { named -> keywords.any { key -> key.isNotBlank() && named.contains(key) } }
+        }?.substringBefore('|')
+        if (kind == 0 && expandedProp == null) return
         val phase = t * (Math.PI * 2.0).toFloat()
         val city = listOf("city", "town", "street", "market", "शहर", "सड़क", "बाजार").any(text::contains)
         val indoor = listOf("room", "house", "home", "office", "classroom", "कमरा", "घर", "रसोई").any(text::contains)
@@ -1154,6 +1160,7 @@ class SceneIllustrator {
             10 -> { p.color=0xFFB47A43.toInt(); c.drawRoundRect(RectF(-40f,-24f,40f,8f),7f,7f,p); p.color=0xFFE0A54E.toInt(); c.drawCircle(-17f,-31f,13f,p); c.drawCircle(13f,-36f,14f,p) }
             11 -> { p.color=0xFFB9824F.toInt(); c.drawRect(-36f,-40f,36f,8f,p); p.color=0xFF805638.toInt(); c.drawLine(0f,-40f,0f,8f,p); c.drawLine(-36f,-17f,36f,-17f,p) }
             12 -> { p.color=0xFF394B5B.toInt(); c.drawRoundRect(RectF(-42f,-52f,42f,-4f),5f,5f,p); p.color=0xFF8CCBD2.toInt(); c.drawRect(-35f,-46f,35f,-12f,p) }
+            else -> if (expandedProp != null) drawExpandedProp(c, p, expandedProp)
         }
         c.restore()
     }
