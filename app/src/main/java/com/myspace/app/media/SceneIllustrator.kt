@@ -1470,6 +1470,94 @@ class SceneIllustrator {
      * Narration-driven character acting. Each action has a distinct readable pose
      * and a small looped movement; all drawing remains procedural and offline.
      */
+    /**
+     * Draws the actual 17-joint FineGym pose sequence for explicitly gymnastic
+     * narration. Other story actions continue using the general 2D motion rig.
+     */
+    private fun drawFineGymPose(
+        canvas: Canvas, scene: Scene, t: Float, paint: Paint, prompt: String
+    ): Boolean {
+        val pose = FineGymPoseLibrary.frameFor(scene.id, t) ?: return false
+        val width = 720f
+        val height = 1280f
+        val indoor = listOf("gym", "hall", "indoor", "arena", "कक्ष").any(prompt::contains)
+        val cx = width * 0.5f
+        val ground = if (indoor) height * 0.88f else height * 0.91f
+        val actorWidth = 270f
+        val actorHeight = 420f
+        val palette = characterPalette(scene.characterSeed)
+        val points = pose.points
+        fun point(index: Int): Pair<Float, Float> {
+            val joint = points[index]
+            return (cx + (joint.x - 0.5f) * actorWidth) to (ground - joint.y * actorHeight)
+        }
+        val bones = arrayOf(
+            5 to 6, 5 to 7, 7 to 9, 6 to 8, 8 to 10,
+            5 to 11, 6 to 12, 11 to 12,
+            11 to 13, 13 to 15, 12 to 14, 14 to 16,
+            0 to 1, 0 to 2, 1 to 3, 2 to 4
+        )
+
+        paint.style = Paint.Style.FILL
+        paint.color = 0x44000000
+        canvas.drawOval(RectF(cx - 92f, ground - 12f, cx + 92f, ground + 10f), paint)
+
+        // A filled torso keeps the source skeleton readable as a story character.
+        if (points[5].confidence > 0.2f && points[6].confidence > 0.2f &&
+            points[11].confidence > 0.2f && points[12].confidence > 0.2f) {
+            val leftShoulder = point(5)
+            val rightShoulder = point(6)
+            val leftHip = point(11)
+            val rightHip = point(12)
+            val torso = Path().apply {
+                moveTo(leftShoulder.first, leftShoulder.second)
+                lineTo(rightShoulder.first, rightShoulder.second)
+                lineTo(rightHip.first, rightHip.second)
+                lineTo(leftHip.first, leftHip.second)
+                close()
+            }
+            paint.color = palette[0]
+            canvas.drawPath(torso, paint)
+        }
+
+        paint.color = palette[1]
+        paint.strokeWidth = 20f
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        for ((from, to) in bones) {
+            if (points[from].confidence < 0.18f || points[to].confidence < 0.18f) continue
+            val a = point(from)
+            val b = point(to)
+            paint.strokeWidth = if (from in 5..12 && to in 5..12) 24f else 17f
+            canvas.drawLine(a.first, a.second, b.first, b.second, paint)
+        }
+
+        // Draw the head from the face landmarks when present, otherwise shoulder midpoint.
+        val headCenter = when {
+            points[0].confidence > 0.18f -> point(0)
+            points[1].confidence > 0.18f && points[2].confidence > 0.18f -> {
+                val left = point(1); val right = point(2)
+                ((left.first + right.first) / 2f) to ((left.second + right.second) / 2f)
+            }
+            else -> {
+                val left = point(5); val right = point(6)
+                ((left.first + right.first) / 2f) to ((left.second + right.second) / 2f - 42f)
+            }
+        }
+        paint.style = Paint.Style.FILL
+        paint.color = palette[1]
+        canvas.drawCircle(headCenter.first, headCenter.second, 25f, paint)
+
+        paint.color = palette[4]
+        for (joint in points) {
+            if (joint.confidence < 0.35f) continue
+            val x = cx + (joint.x - 0.5f) * actorWidth
+            val y = ground - joint.y * actorHeight
+            canvas.drawCircle(x, y, 5.5f, paint)
+        }
+        return true
+    }
+
     private fun drawAnimatedSubject(
         canvas: Canvas, scene: Scene, t: Float, action: Int, paint: Paint, style: IllustrationStyle
     ) {
@@ -1478,7 +1566,7 @@ class SceneIllustrator {
             "student", "teacher", "farmer", "worker", "family", "mother", "father",
             "friend", "traveler", "traveller", "character", "hero", "doctor", "nurse",
             "chef", "artist", "musician", "shopkeeper", "vendor", "mechanic", "driver",
-            "व्यक्ति", "लड़का", "लड़की", "महिला", "आदमी", "बच्चा", "परिवार", "दोस्त",
+            "gymnast", "gymnastics", "acrobat", "acrobatics", "व्यक्ति", "लड़का", "लड़की", "महिला", "आदमी", "बच्चा", "परिवार", "दोस्त",
             "किसान", "शिक्षक", "डॉक्टर", "रसोइया").any(prompt::contains)
         val animal = listOf("dog", "puppy", "cat", "kitten", "horse", "cow", "bull", "goat",
             "sheep", "deer", "elephant", "lion", "tiger", "rabbit", "monkey", "bird",
@@ -1489,6 +1577,10 @@ class SceneIllustrator {
             return
         }
         if (animal) drawAnimalSubject(canvas, scene, t, action, paint, prompt)
+
+        if (FineGymPoseLibrary.shouldUse(prompt) && drawFineGymPose(canvas, scene, t, paint, prompt)) {
+            return
+        }
 
         val width = 720f
         val height = 1280f
