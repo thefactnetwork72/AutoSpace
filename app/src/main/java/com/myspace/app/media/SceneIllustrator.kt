@@ -2034,7 +2034,8 @@ class SceneIllustrator {
         create(scene, baseFile, includeStaticSubject = false, style = style, includeSceneElements = false, targetWidth = targetWidth, targetHeight = targetHeight)
         val base = android.graphics.BitmapFactory.decodeFile(baseFile.absolutePath)
             ?: throw IllegalStateException("Could not decode illustrated scene.")
-        val frameCount = ((durationMs.coerceAtLeast(1L) * fps) / 1000L).toInt().coerceIn(1, 240)
+        val safeFps = fps.coerceIn(25, 30)
+        val frameCount = ((durationMs.coerceAtLeast(1L) * safeFps) / 1000L).toInt().coerceIn(1, 3_600)
         val frameDuration = durationMs / frameCount
         val remainder = durationMs % frameCount
         // The storyboard visual prompt can describe an action that the spoken line does not repeat.
@@ -2289,7 +2290,7 @@ class SceneIllustrator {
                 canvas.restore()
                 applyStyleTreatment(canvas, base.width, base.height, style)
                 val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
-                FileOutputStream(file).use { check(frame.compress(Bitmap.CompressFormat.JPEG, 88, it)) { "Could not write animated scene frame." } }
+                FileOutputStream(file).use { check(frame.compress(Bitmap.CompressFormat.JPEG, 78, it)) { "Could not write animated scene frame." } }
                 frame.recycle()
                 if (logoFile != null && logoFile.exists()) SceneImageLabeler.applyLogo(file, logoFile)
                 frames += file to (frameDuration + if (index == frameCount - 1) remainder else 0L)
