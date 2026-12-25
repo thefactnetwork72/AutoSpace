@@ -23,7 +23,11 @@ internal object ProceduralMotionEngine {
         val armReach: Float,
         val armLift: Float,
         val alternating: Float,
-        val footLift: Float
+        val footLift: Float,
+        val leftFootOffset: Float,
+        val rightFootOffset: Float,
+        val leftFootLift: Float,
+        val rightFootLift: Float
     )
 
     // Each grammar is a compact set of normalized pose keyframes. Values are
@@ -109,6 +113,24 @@ internal object ProceduralMotionEngine {
             else -> 0f
         }
         val planted = family == Family.PLANTED_WORK
+        // A walk cycle has a short airborne swing followed by a longer planted
+        // stance. During stance the foot travels backward relative to the body,
+        // counteracting root travel and preventing the familiar skating effect.
+        fun footPose(offset: Float): Pair<Float, Float> {
+            val cycle = ((t * cycles + offset) % 1f + 1f) % 1f
+            val swingFraction = 0.38f
+            return if (cycle < swingFraction) {
+                val u = cycle / swingFraction
+                val eased = u * u * (3f - 2f * u)
+                (-30f + 60f * eased) to (sin(u * Math.PI).toFloat() * 18f * scale)
+            } else {
+                val u = (cycle - swingFraction) / (1f - swingFraction)
+                (30f - 60f * u) to 0f
+            }
+        }
+        val leftFoot = if (family == Family.TRAVEL || family == Family.SPORT) footPose(0f) else 0f to 0f
+        val rightFoot = if (family == Family.TRAVEL || family == Family.SPORT) footPose(0.5f) else 0f to 0f
+        val travelDirection = if (action % 2 == 0) 1f else -1f
         return MotionFrame(
             family = family,
             rootX = rootX,
@@ -125,7 +147,11 @@ internal object ProceduralMotionEngine {
             armReach = key.armReach * 190f * scale * profileReach * (0.82f + contactPulse * 0.18f),
             armLift = key.armLift * 150f * scale + profileToolAmplitude * sin(phase * 2f) * scale * (0.35f + contactPulse * 0.65f),
             alternating = wave,
-            footLift = if (climbing) abs(wave) * 34f * scale else if (jumping) abs(wave) * 22f * scale else 0f
+            footLift = if (climbing) abs(wave) * 34f * scale else if (jumping) abs(wave) * 22f * scale else 0f,
+            leftFootOffset = leftFoot.first * scale * travelDirection,
+            rightFootOffset = rightFoot.first * scale * travelDirection,
+            leftFootLift = leftFoot.second,
+            rightFootLift = rightFoot.second
         )
     }
 
