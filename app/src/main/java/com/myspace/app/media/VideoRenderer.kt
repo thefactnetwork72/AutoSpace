@@ -192,7 +192,15 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                         val frameCount = minOf(desiredFrames, transitionDuration.toInt().coerceAtLeast(1))
                         val frameDuration = transitionDuration / frameCount
                         val remainder = transitionDuration % frameCount
-                        val effect = TransitionEffect.values().random()
+                        // Restrained, deterministic transitions keep the film coherent;
+                        // avoid glitch/flash effects that distract from the story action.
+                        val transitionSet = listOf(
+                            TransitionEffect.FADE,
+                            TransitionEffect.ZOOM,
+                            TransitionEffect.PUSH_LEFT,
+                            TransitionEffect.WIPE
+                        )
+                        val effect = transitionSet[Math.floorMod(index, transitionSet.size)]
                         repeat(frameCount) { frame ->
                             // Advance through the next scene's animation while transitioning.
                             val nextIndex = ((frame.toLong() * nextFrames.size) / frameCount)
