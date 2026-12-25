@@ -77,7 +77,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             val images = visualClips.map { clip ->
                 val item = MediaItem.Builder().setUri(Uri.fromFile(clip.file))
                     .setImageDurationMs(clip.durationMs).build()
-                val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP)
+                val presentation = Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)
                 EditedMediaItem.Builder(item).setFrameRate(frameRate.coerceIn(25, 30))
                     .setEffects(Effects(emptyList(), listOf(presentation))).build()
             }
@@ -171,7 +171,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                     require(animatedFrames.isNotEmpty() && nextFrames.isNotEmpty()) {
                         "Scene animation frames are missing for transition."
                     }
-                    val firstBitmap = decodeCover(animatedFrames.last().first, width, height)
+                    val firstBitmap = decodeFit(animatedFrames.last().first, width, height)
                     var incomingBitmap: Bitmap? = null
                     try {
                         val frameCount = ((transitionDuration * 30L) / 1000L).toInt().coerceAtLeast(6)
@@ -183,7 +183,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                             val nextIndex = ((frame.toLong() * nextFrames.size) / frameCount)
                                 .toInt().coerceIn(0, nextFrames.lastIndex)
                             incomingBitmap?.recycle()
-                            incomingBitmap = decodeCover(nextFrames[nextIndex].first, width, height)
+                            incomingBitmap = decodeFit(nextFrames[nextIndex].first, width, height)
                             val progress = (frame + 1f) / (frameCount + 1f)
                             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                             try {
@@ -213,20 +213,20 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         }
     }
 
-    private fun decodeCover(file: File, width: Int, height: Int): Bitmap {
+    private fun decodeFit(file: File, width: Int, height: Int): Bitmap {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= width && bounds.outHeight / (sample * 2) >= height) sample *= 2
         val decoded = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: throw IllegalStateException("Could not decode scene image: ${file.name}")
-        val scale = max(width.toFloat() / decoded.width, height.toFloat() / decoded.height)
+        val scale = minOf(width.toFloat() / decoded.width, height.toFloat() / decoded.height)
         val matrix = Matrix().apply {
             setScale(scale, scale)
             postTranslate((width - decoded.width * scale) / 2f, (height - decoded.height * scale) / 2f)
         }
         val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        Canvas(result).drawBitmap(decoded, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
+        Canvas(result).apply {\n            // Preserve the complete 9:16 illustration when exporting to landscape or square.\n            drawColor(0xFF101820.toInt())\n            drawBitmap(decoded, matrix, Paint(Paint.FILTER_BITMAP_FLAG))\n        }
         decoded.recycle()
         return result
     }
