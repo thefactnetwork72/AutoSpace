@@ -26,6 +26,10 @@ object GalleryExporter {
     }
 
     fun publish(context: Context, source: File): String? {
+        require(source.isFile && source.length() > 0L) {
+            "Rendered video is missing or empty. Render the video again before saving."
+        }
+        val expectedBytes = source.length()
         val values = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, source.name)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
@@ -36,12 +40,18 @@ object GalleryExporter {
         }
         val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return null
         return try {
-            context.contentResolver.openOutputStream(uri)?.use { output ->
-                source.inputStream().use { input -> input.copyTo(output) }
-            } ?: throw IllegalStateException("Unable to export video to gallery.")
+            val copiedBytes = context.contentResolver.openOutputStream(uri)?.use { output ->
+                source.inputStream().use { input ->
+                    input.copyTo(output).also { output.flush() }
+                }
+            } ?: throw IllegalStateException("Unable to open the gallery video file.")
+            check(copiedBytes == expectedBytes) {
+                "Gallery export was incomplete ($copiedBytes of $expectedBytes bytes). Check storage and try again."
+            }
             if (Build.VERSION.SDK_INT >= 29) {
                 val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
-                context.contentResolver.update(uri, ready, null, null)
+                val updatedRows = context.contentResolver.update(uri, ready, null, null)
+                check(updatedRows > 0) { "Gallery could not publish the exported video." }
             }
             uri.toString()
         } catch (error: Exception) {
