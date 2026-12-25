@@ -21,8 +21,27 @@ import androidx.media3.common.util.UnstableApi
 @UnstableApi
 class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        val json = inputData.getString(KEY_SCENES) ?: return Result.failure()
-        val scenes = runCatching { Json.decodeFromString<List<Scene>>(json) }.getOrElse { return Result.failure() }
+        // WorkManager Data is limited to 10 KB. Scene descriptions/prompts can exceed
+        // that limit, so the ViewModel stores the payload in app cache and passes a path.
+        val scenesFilePath = inputData.getString(KEY_SCENES_PATH)
+        val json = if (!scenesFilePath.isNullOrBlank()) {
+            val scenesFile = File(scenesFilePath)
+            if (!scenesFile.isFile || scenesFile.length() <= 0L) {
+                return Result.failure(androidx.work.workDataOf(KEY_ERROR to "Scene data file is missing or empty. Please generate the story again."))
+            }
+            scenesFile.readText(Charsets.UTF_8)
+        } else {
+            // Backward compatibility for any already-enqueued older work request.
+            inputData.getString(KEY_SCENES)
+                ?: return Result.failure(androidx.work.workDataOf(KEY_ERROR to "Scene data was not supplied to the renderer."))
+        }
+        val scenes = runCatching { Json.decodeFromString<List<Scene>>(json) }.getOrElse { error ->
+            Log.e("AutoSpaceRender", "Could not decode scene payload", error)
+            return Result.failure(androidx.work.workDataOf(KEY_ERROR to "Scene data is invalid: ${error.message ?: error.javaClass.simpleName}"))
+        }
+        if (scenes.size !in 8..10) {
+            return Result.failure(androidx.work.workDataOf(KEY_ERROR to "Renderer expected 8–10 scenes but received ${scenes.size}."))
+        }
         val ratio = inputData.getString(KEY_RATIO) ?: "9:16"
         val language = runCatching { AudioLanguage.valueOf(inputData.getString(KEY_AUDIO_LANGUAGE) ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
         val frameRate = inputData.getInt(KEY_FRAME_RATE, 30)
@@ -82,6 +101,7 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
 
     companion object {
         const val KEY_SCENES = "scenes_json"
+        const val KEY_SCENES_PATH = "scenes_json_path"
         const val KEY_RATIO = "video_ratio"
         const val KEY_AUDIO_LANGUAGE = "audio_language"
         const val KEY_FRAME_RATE = "frame_rate"
