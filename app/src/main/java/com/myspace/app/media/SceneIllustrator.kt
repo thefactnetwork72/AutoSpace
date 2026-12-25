@@ -1176,11 +1176,14 @@ class SceneIllustrator {
         val cx = (if (city) width * 0.52f else width * 0.48f) + (sceneVariant - 2) * 24f
         val ground = if (indoor) height * 0.88f else height * 0.91f
         val scale = if (indoor) 0.88f else 1f
-        // Full-body travel: the character shifts across the scene with each movement cycle.
-        val locomotion = action in 1..2 || action in 27..67
+        // Real locomotion: advance across the scene instead of oscillating around one point.
+        // Keep non-travel gestures in place; only walking/running/traversal actions translate.
+        val locomotion = action in setOf(1, 2, 27, 28, 29, 30, 31, 32, 53, 55, 56, 58, 59, 61, 62, 64)
         val movementPhase = t * (Math.PI * 2.0).toFloat()
-        val travelX = if (locomotion) kotlin.math.sin(movementPhase) * if (action == 2 || action == 27) 126f else 82f else 0f
-        val jumpLift = if (action == 27) abs(kotlin.math.sin(movementPhase)) * 76f else 0f
+        val travelDirection = if (scene.id % 2 == 0) 1f else -1f
+        val travelDistance = if (action == 2 || action == 27 || action == 62) 300f else 230f
+        val travelX = if (locomotion) (t.coerceIn(0f, 1f) - 0.5f) * travelDistance * travelDirection else 0f
+        val jumpLift = if (action == 27 || action == 62) abs(kotlin.math.sin(movementPhase)) * 76f else 0f
         canvas.save()
         canvas.translate(travelX, -jumpLift)
         canvas.scale(1.18f, 1.18f, cx, ground)
@@ -2176,9 +2179,16 @@ class SceneIllustrator {
                     }
                 }
                 val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior").any(prompt::contains)
+                // Apply the same camera transform to foreground actors and props as the
+                // background. Previously only the background used this transform, making
+                // the world appear to slide while the character stayed pinned to the screen.
+                canvas.save()
+                canvas.translate((base.width - sw) / 2f + panX, (base.height - sh) / 2f + panY)
+                canvas.scale(zoom, zoom)
                 drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t)
                 drawSupportingCharacters(canvas, p, prompt, base.width, base.height, scene.characterSeed, scene.id, t)
                 drawAnimatedSubject(canvas, scene, t, action, p, style)
+                canvas.restore()
                 applyStyleTreatment(canvas, base.width, base.height, style)
                 val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
                 FileOutputStream(file).use { frame.compress(Bitmap.CompressFormat.JPEG, 88, it) }
