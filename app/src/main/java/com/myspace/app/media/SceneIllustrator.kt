@@ -1068,8 +1068,21 @@ class SceneIllustrator {
         }
         if (kind == 0) return
         val phase = t * (Math.PI * 2.0).toFloat()
-        val x = 470f
-        val y = 870f + if (kind == 1) abs(kotlin.math.sin(phase)) * 25f else 0f
+        val city = listOf("city", "town", "street", "market", "शहर", "सड़क", "बाजार").any(text::contains)
+        val indoor = listOf("room", "house", "home", "office", "classroom", "कमरा", "घर", "रसोई").any(text::contains)
+        val cx = (if (city) 720f * .52f else 720f * .48f) + (scene.id.absoluteValue % 5 - 2) * 24f
+        val ground = if (indoor) 1280f * .88f else 1280f * .91f
+        val x = cx + when (kind) { 3, 9 -> 38f; 4 -> 26f; 2 -> 5f; 1 -> 112f; else -> 72f }
+        val baseY = when (kind) {
+            3, 9 -> ground - 245f
+            4 -> ground - 205f
+            2, 12 -> ground - 145f
+            1 -> ground - 155f
+            5, 8, 10 -> ground - 92f
+            6, 7 -> ground - 115f
+            else -> ground - 110f
+        }
+        val y = baseY + if (kind == 1) abs(kotlin.math.sin(phase)) * 25f else 0f
         c.save(); c.translate(x, y)
         when (kind) {
             1 -> { p.color=0xFFE9A93D.toInt(); c.drawCircle(0f,0f,34f,p); p.color=0xFF604A39.toInt(); p.style=Paint.Style.STROKE; p.strokeWidth=3f; c.drawCircle(0f,0f,34f,p); p.style=Paint.Style.FILL }
