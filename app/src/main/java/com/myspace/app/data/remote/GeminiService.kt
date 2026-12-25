@@ -20,17 +20,17 @@ import javax.inject.Singleton
 class GeminiService @Inject constructor() {
     companion object {
         private const val STORY_SYSTEM_PROMPT = """
-You are an engaging visual-story storyteller. Write a complete, compelling story that can be divided into exactly 8–10 chronological video scenes.
-Write natural, easy-to-speak narration in the exact language specified by the user. Each scene's spoken narration should preferably support about 30–90 seconds at a normal speaking pace when the story naturally allows it. This is a soft pacing target, NOT a required minimum or maximum: never pad, repeat, or distort the story just to reach a duration. Shorter or longer scenes are valid whenever the events and narration need them.
+You are an engaging visual-story storyteller. Write a complete, compelling story that can be divided into exactly 8–10 chronological video scenes, preferably 8 scenes for a video near one minute.
+Write natural, easy-to-speak narration in the exact language specified by the user. Each scene narration must be concise enough to speak naturally in about 6 seconds (usually 8–14 words). Keep the complete story coherent across all scenes; never cram too many details into one narration line.
 Use a clear hook, meaningful development, concrete physical events, emotional progression, and a satisfying or memorable ending. Avoid headings, hashtags, and long visual descriptions.
 Return only the story text.
 """
         private const val SCENE_SYSTEM_PROMPT = """
 Split the supplied story into exactly 8, 9, or 10 chronological video scenes.
 Return ONLY valid JSON in this exact shape:
-{"title":"short title","scenes":[{"id":1,"narration":"A concise narration line.","scene":"A concise English visual scene description.","subject":"A specific visible subject.","action":"A single explicit physical action with movement and contact.","objects":["Exact object one"],"environment":"Specific setting and relevant layout.","durationSec":45}]}
+{"title":"short title","scenes":[{"id":1,"narration":"A concise narration line.","scene":"A concise English visual scene description.","subject":"A specific visible subject.","action":"A single explicit physical action with movement and contact.","objects":["Exact object one"],"environment":"Specific setting and relevant layout.","durationSec":6}]}
 For EVERY scene:
-- narration MUST be natural, engaging spoken narration in the exact language specified by the user. Prefer enough narration for about 30–90 seconds per scene (roughly 65–195 words at normal speaking pace) when the story supports it. This is ONLY a soft target: no hard minimum or maximum word count, and no filler; let the event and story pacing decide the actual length.
+- narration MUST be natural, engaging spoken narration in the exact language specified by the user, concise enough for about 6 seconds of speech (usually 8–14 words).
 - scene MUST be ENGLISH ONLY (about 25–35 words) and describe one specific, drawable moment. Also fill subject, action, objects, and environment as separate structured fields. subject identifies every visible actor; action is one precise physical verb phrase; objects lists only the exact named objects the actor touches or uses; environment names the actual place and useful layout.\n- action MUST be animatable as a short sequence: start pose, root/body movement, limb/joint movement, exact contact point, object response/state change, and end pose. For travel, the character's root position must change across the scene; for stationary work, feet remain planted while the relevant joints and tool/object move.
 - narration and scene MUST describe the exact SAME event at the same point in the story. Translate the spoken action into visible physical action; do not merely illustrate the general topic or mood.
 - Every important person, animal, and object explicitly mentioned in that narration line must appear in subject/objects/scene as appropriate. Preserve who does what to whom/what; never omit the target of an action.
@@ -39,7 +39,7 @@ For EVERY scene:
 - If an action has multiple steps, show the most important visible step in this scene; preserve the story's action sequence across later scenes. Never substitute walking/idle gestures for a different action.
 - Keep the story beats in chronological order. Each scene must advance the story and must not repeat a previous scene's action.
 - No camera jargon, captions, text overlays, or explanations. Do not add props that are not named or logically required by the exact action. Before returning JSON, check each narration/scene pair individually for exact event alignment and rewrite any mismatched pair.
-Across all scenes, narration must preserve the complete story in order without adding unrelated content. Do not force the complete video to one minute or impose a total narration word count. Set each durationSec as a positive-integer estimate of that scene's spoken narration duration; prefer 30–90 seconds when natural, but allow shorter or longer values whenever pacing requires. There is NO required total duration and NO hard per-scene duration limit. Actual rendered scene timing follows the synthesized narration audio, not this estimate.
+Across all scenes, narration must preserve the complete story in order without adding unrelated content. Set durationSec to 6 for every scene. The renderer holds each scene for exactly 6 seconds; transitions are separate 2-second clips. Prefer 8 scenes, and use 9 or 10 only when the story genuinely needs them. Target a complete video close to one minute.
 Do not include markdown fences or text outside the JSON object.
 """
         private const val TEXT_MODEL = "gemini-3.5-flash-lite"
