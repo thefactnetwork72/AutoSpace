@@ -12,6 +12,37 @@ from pathlib import Path
 import numpy as np
 
 
+class TrustedNumpyUnpickler(pickle.Unpickler):
+    """Allow only NumPy constructors used by the official pose archive."""
+
+    ALLOWED = {
+        ("numpy", "ndarray"),
+        ("numpy", "dtype"),
+        ("numpy.core.multiarray", "_reconstruct"),
+        ("numpy.core.multiarray", "scalar"),
+        ("numpy._core.multiarray", "_reconstruct"),
+        ("numpy._core.multiarray", "scalar"),
+        ("numpy.core.numeric", "_frombuffer"),
+        ("numpy._core.numeric", "_frombuffer"),
+    }
+
+    def find_class(self, module, name):
+        if (module, name) not in self.ALLOWED:
+            raise pickle.UnpicklingError(
+                f"Blocked non-NumPy pickle global: {module}.{name}"
+            )
+        return super().find_class(module, name)
+
+
+def load_official_dataset(path):
+    # Never use unrestricted pickle.load on user-supplied files.
+    with path.open("rb") as handle:
+        dataset = TrustedNumpyUnpickler(handle).load()
+    if not isinstance(dataset, dict) or not isinstance(dataset.get("annotations"), list):
+        raise ValueError("Unexpected FineGym archive structure")
+    return dataset
+
+
 def compact_sequence(annotation, max_frames):
     points = np.asarray(annotation["keypoint"], dtype=np.float32)[0]
     scores = np.asarray(annotation["keypoint_score"], dtype=np.float32)[0]
@@ -55,9 +86,7 @@ def main():
         parser.error("max-frames must be >= 2 and samples-per-class >= 1")
     allowed = {int(x) for x in args.labels.split(",") if x.strip()} or None
 
-    # Pickle must come from the official dataset source; never process user uploads.
-    with args.pickle_file.open("rb") as handle:
-        dataset = pickle.load(handle)
+    dataset = load_official_dataset(args.pickle_file)
 
     counts = {}
     output = []
@@ -82,10 +111,19 @@ def main():
                       "left_wrist", "right_wrist", "left_hip", "right_hip",
                       "left_knee", "right_knee", "left_ankle", "right_ankle"],
         "coordinate_space": "per-sequence normalized 2D x,y plus confidence",
+        "attribution": "FineGym-skeleton V2, Lozumi, licensed under CC BY 4.0",
+        "dataset_url": "https://huggingface.co/datasets/Lozumi/FineGym-skeleton",
+        "license_url": "https://creativecommons.org/licenses/by/4.0/",
+        "citations": [
+            "Shao et al. (2020), FineGym: A Hierarchical Video Dataset for Fine-grained Action Understanding, CVPR, 2616-2625.",
+            "Shao, Shi and Liu (2026), FineTec, AAAI 2026, DOI: 10.1609/aaai.v40i11.37838."
+        ],
         "sequences": output,
     }
     args.output_json.parent.mkdir(parents=True, exist_ok=True)
     args.output_json.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+    if len(counts) < 20:
+        raise SystemExit(f"Refusing incomplete export: only {len(counts)} classes were usable")
     print(f"Exported {len(output)} sequences from {len(counts)} classes to {args.output_json}")
 
 
