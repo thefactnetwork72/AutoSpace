@@ -1049,9 +1049,10 @@ class SceneIllustrator {
 
 
     private fun drawInteractionReachArm(
-        c: Canvas, p: Paint, prompt: String, cx: Float, ground: Float,
+        c: Canvas, p: Paint, prompt: String, action: Int, cx: Float, ground: Float,
         bodyTop: Float, shoulderY: Float, hip: Float, scale: Float, palette: IntArray
     ) {
+        if (action !in setOf(13, 14, 15, 16, 17, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67)) return
         val text = prompt.lowercase()
         val kind = when {
             listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(text::contains) -> 1
