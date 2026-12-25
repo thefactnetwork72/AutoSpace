@@ -198,7 +198,11 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                             TransitionEffect.PUSH_LEFT,
                             TransitionEffect.WIPE
                         )
-                        val effect = transitionSet[Math.floorMod(index, transitionSet.size)]
+                        // Select a restrained transition from the visual relationship
+                        // between adjacent scenes, rather than cycling by scene number.
+                        val transitionSeed = (scenes[index].visualPrompt + scenes[index + 1].visualPrompt +
+                            scenes[index].environmentDescription + scenes[index + 1].environmentDescription).hashCode()
+                        val effect = transitionSet[Math.floorMod(transitionSeed, transitionSet.size)]
                         repeat(frameCount) { frame ->
                             // Advance through the next scene's animation while transitioning.
                             val nextIndex = ((frame.toLong() * nextFrames.size) / frameCount)
