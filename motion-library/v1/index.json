@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "libraryVersion": "1.0.0",
+  "dataset": "KIT Bimanual Actions",
+  "datasetUrl": "https://bimanual-actions.humanoids.kit.edu/original_dataset",
+  "license": "CC0-1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "attribution": "Dreher, Wächter and Asfour (2020), Learning Object-Action Relations from Bimanual Human Demonstration Using Graph Networks, IEEE RA-L 5(1), 187–194. DOI: 10.1109/LRA.2019.2949221.",
+  "profiles": [
+    {
+      "actionId": 68,
+      "name": "approach",
+      "contactPhase": 0.62,
+      "reach": 0.82,
+      "toolAmplitude": 5,
+      "rootTravel": 105
+    },
+    {
+      "actionId": 69,
+      "name": "retreat",
+      "contactPhase": 0.38,
+      "reach": 0.34,
+      "toolAmplitude": 3,
+      "rootTravel": 85
+    },
+    {
+      "actionId": 70,
+      "name": "lift",
+      "contactPhase": 0.58,
+      "reach": 0.92,
+      "toolAmplitude": 16,
+      "rootTravel": 0
+    },
+    {
+      "actionId": 71,
+      "name": "place",
+      "contactPhase": 0.72,
+      "reach": 0.78,
+      "toolAmplitude": 9,
+      "rootTravel": 0
+    },
+    {
+      "actionId": 72,
+      "name": "hold",
+      "contactPhase": 0.52,
+      "reach": 0.68,
+      "toolAmplitude": 2,
+      "rootTravel": 0
+    },
+    {
+      "actionId": 73,
+      "name": "pour",
+      "contactPhase": 0.66,
+      "reach": 0.88,
+      "toolAmplitude": 18,
+      "rootTravel": 0
+    },
+    {
+      "actionId": 49,
+      "name": "cut",
+      "contactPhase": 0.62,
+      "reach": 0.82,
+      "toolAmplitude": 22,
+      "rootTravel": 0
+    },
+    {
+      "actionId": 50,
+      "name": "hammer",
+      "contactPhase": 0.58,
+      "reach": 0.78,
+      "toolAmplitude": 25,
+      "rootTravel": 0
+    },
+    {
+      "actionId": 51,
+      "name": "saw",
+      "contactPhase": 0.55,
+      "reach": 0.84,
+      "toolAmplitude": 20,
+      "rootTravel": 0
+    },
+    {
+      "actionId": 15,
+      "name": "stir",
+      "contactPhase": 0.52,
+      "reach": 0.62,
+      "toolAmplitude": 12,
+      "rootTravel": 0
+    },
+    {
+      "actionId": 74,
+      "name": "screw",
+      "contactPhase": 0.6,
+      "reach": 0.74,
+      "toolAmplitude": 13,
+      "rootTravel": 0
+    },
+    {
+      "actionId": 25,
+      "name": "drink",
+      "contactPhase": 0.7,
+      "reach": 0.9,
+      "toolAmplitude": 8,
+      "rootTravel": 0
+    },
+    {
+      "actionId": 20,
+      "name": "wipe",
+      "contactPhase": 0.56,
+      "reach": 0.8,
+      "toolAmplitude": 17,
+      "rootTravel": 0
+    }
+  ]
+}
