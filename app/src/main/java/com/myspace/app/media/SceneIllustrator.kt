@@ -213,6 +213,8 @@ class SceneIllustrator {
         val cx = if (city) w * 0.52f else w * 0.48f
         val ground = if (indoor) h * 0.88f else h * 0.91f
         val scale = if (indoor) 0.88f else 1f
+        c.save()
+        c.scale(1.16f, 1.16f, cx, ground)
         val head = 34f * scale
         val bodyTop = ground - 250f * scale
         val shoulder = bodyTop + 52f * scale
@@ -268,6 +270,7 @@ class SceneIllustrator {
         p.strokeWidth = 3f * scale
         c.drawLine(cx - 25f * scale, shoulder + 15f * scale, cx - 12f * scale, ground - 105f * scale, p)
         c.drawLine(cx + 25f * scale, shoulder + 15f * scale, cx + 12f * scale, ground - 105f * scale, p)
+        c.restore()
     }
 
 
@@ -317,7 +320,7 @@ class SceneIllustrator {
             val phase = t * (Math.PI * 2.0).toFloat() + index * 1.37f + (sceneId % 7)
             val bob = kotlin.math.sin(phase) * if (prop == "ball") 15f else 3.5f
             val sway = kotlin.math.sin(phase * 0.7f) * if (prop in listOf("plant", "tree", "flower", "sailboat", "boat", "candle")) 5f else 1.5f
-            c.save(); c.translate(x + sway, y + bob); c.rotate(if (prop == "ball") kotlin.math.sin(phase) * 18f else sway * 0.35f); c.scale(0.72f + random.nextFloat() * 0.32f, 0.72f + random.nextFloat() * 0.32f)
+            c.save(); c.translate(x + sway, y + bob); c.rotate(if (prop == "ball") kotlin.math.sin(phase) * 18f else sway * 0.35f); c.scale((0.72f + random.nextFloat() * 0.32f) * 1.20f, (0.72f + random.nextFloat() * 0.32f) * 1.20f)
             when (prop) {
                 "book" -> { p.color = 0xFFB94F45.toInt(); c.drawRoundRect(RectF(0f,-95f,86f,0f),6f,6f,p); p.color=0xFFFFE5B5.toInt(); c.drawRect(8f,-87f,78f,-8f,p); p.color=0xFF76523A.toInt(); c.drawLine(43f,-85f,43f,-10f,p) }
                 "laptop" -> { p.color=0xFF394B5B.toInt(); c.drawRoundRect(RectF(0f,-82f,112f,-8f),7f,7f,p); p.color=0xFF8CCBD2.toInt(); c.drawRoundRect(RectF(8f,-74f,104f,-18f),4f,4f,p) }
@@ -372,7 +375,7 @@ class SceneIllustrator {
             val phase = t * (Math.PI * 2.0).toFloat() + i * 1.8f
             val bob = kotlin.math.sin(phase) * 4f
             val armSwing = kotlin.math.sin(phase) * 7f
-            c.save(); c.translate(0f, bob)
+            c.save(); c.translate(0f, bob); c.scale(1.16f, 1.16f, x, ground)
             p.color = 0x44000000
             c.drawOval(RectF(x-35f,ground-5f,x+35f,ground+8f),p)
             p.color = palette[3]
@@ -434,8 +437,11 @@ class SceneIllustrator {
         val cx = (if (city) width * 0.52f else width * 0.48f) + (sceneVariant - 2) * 24f
         val ground = if (indoor) height * 0.88f else height * 0.91f
         val scale = if (indoor) 0.88f else 1f
+        canvas.save()
+        canvas.scale(1.18f, 1.18f, cx, ground)
         if (style == IllustrationStyle.STICK_FIGURE) {
             drawStickFigure(canvas, cx, ground, scale, t, action, paint)
+            canvas.restore()
             return
         }
         val palette = characterPalette(scene.characterSeed xor scene.id)
@@ -694,6 +700,7 @@ class SceneIllustrator {
             canvas.drawArc(RectF(cx - 12f * scale, headY + 8f * scale, cx + 12f * scale, headY + 25f * scale), 5f, 170f, false, paint)
             paint.style = Paint.Style.FILL
         }
+        canvas.restore()
     }
 
     /**
