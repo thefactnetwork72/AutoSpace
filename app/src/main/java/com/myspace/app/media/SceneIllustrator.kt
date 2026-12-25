@@ -935,6 +935,7 @@ class SceneIllustrator {
             "bookstack" to listOf("library", "books", "knowledge", "education"),
             "stethoscope" to listOf("doctor", "medical", "health", "hospital")
         )
+        val random = Random(sceneId xor prompt.hashCode())
         val expandedMatches = expandedObjectCatalog.mapNotNull { entry ->
             val parts = entry.split('|')
             val keywords = parts.getOrNull(1).orEmpty().split(',')
