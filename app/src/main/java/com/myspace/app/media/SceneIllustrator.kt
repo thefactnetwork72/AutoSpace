@@ -1657,11 +1657,23 @@ class SceneIllustrator {
         } else {
             val leftSwing = stride
             val rightSwing = -stride
-            canvas.drawLine(cx - 18f * scale, hip, cx - 20f * scale + leftSwing, ground - 12f * scale, paint)
-            canvas.drawLine(cx + 18f * scale, hip, cx + 20f * scale + rightSwing, ground - 12f * scale, paint)
+            val leftKneeX = cx - 28f * scale + leftSwing * 0.42f
+            val rightKneeX = cx + 28f * scale + rightSwing * 0.42f
+            val leftKneeY = ground - 82f * scale - maxOf(0f, -leftSwing * 0.30f)
+            val rightKneeY = ground - 82f * scale - maxOf(0f, -rightSwing * 0.30f)
+            val leftAnkleX = cx - 20f * scale + leftSwing
+            val rightAnkleX = cx + 20f * scale + rightSwing
+            val leftAnkleY = ground - 12f * scale - maxOf(0f, leftSwing * 0.20f)
+            val rightAnkleY = ground - 12f * scale - maxOf(0f, rightSwing * 0.20f)
+            canvas.drawLine(cx - 18f * scale, hip, leftKneeX, leftKneeY, paint)
+            canvas.drawLine(leftKneeX, leftKneeY, leftAnkleX, leftAnkleY, paint)
+            canvas.drawLine(cx + 18f * scale, hip, rightKneeX, rightKneeY, paint)
+            canvas.drawLine(rightKneeX, rightKneeY, rightAnkleX, rightAnkleY, paint)
+            canvas.drawCircle(leftKneeX, leftKneeY, 10f * scale, paint)
+            canvas.drawCircle(rightKneeX, rightKneeY, 10f * scale, paint)
             paint.color = palette[4]
-            canvas.drawRoundRect(RectF(cx - 42f * scale + leftSwing, ground - 20f * scale, cx - 2f * scale + leftSwing, ground), 9f, 9f, paint)
-            canvas.drawRoundRect(RectF(cx + 2f * scale + rightSwing, ground - 20f * scale, cx + 44f * scale + rightSwing, ground), 9f, 9f, paint)
+            canvas.drawRoundRect(RectF(leftAnkleX - 22f * scale, ground - 20f * scale, leftAnkleX + 18f * scale, ground), 9f, 9f, paint)
+            canvas.drawRoundRect(RectF(rightAnkleX - 18f * scale, ground - 20f * scale, rightAnkleX + 22f * scale, ground), 9f, 9f, paint)
         }
 
         paint.color = palette[0]
