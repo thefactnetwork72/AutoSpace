@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -140,8 +139,25 @@ class MainActivity : ComponentActivity() {
                                 OutlinedTextField(
                                     value = enteredPasscode,
                                     onValueChange = { value ->
-                                        enteredPasscode = value.filter(Char::isDigit).take(4)
+                                        val digits = value.filter(Char::isDigit).take(4)
+                                        enteredPasscode = digits
                                         error = null
+                                        // Unlock immediately when the fourth digit is entered or pasted.
+                                        if (digits.length == 4) {
+                                            if (digits == requiredPasscode) {
+                                                val fingerprint = MessageDigest.getInstance("SHA-256")
+                                                    .digest(requiredPasscode!!.toByteArray(Charsets.UTF_8))
+                                                    .joinToString("") { "%02x".format(it) }
+                                                getSharedPreferences("access_gate", MODE_PRIVATE)
+                                                    .edit()
+                                                    .putString("unlocked_passcode_fingerprint", fingerprint)
+                                                    .apply()
+                                                unlocked = true
+                                            } else {
+                                                enteredPasscode = ""
+                                                error = "Incorrect passcode. Try again."
+                                            }
+                                        }
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true,
@@ -149,28 +165,6 @@ class MainActivity : ComponentActivity() {
                                     visualTransformation = PasswordVisualTransformation(),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
                                 )
-                                Spacer(Modifier.height(16.dp))
-                                Button(
-                                    onClick = {
-                                        if (enteredPasscode == requiredPasscode) {
-                                            val fingerprint = MessageDigest.getInstance("SHA-256")
-                                                .digest(requiredPasscode!!.toByteArray(Charsets.UTF_8))
-                                                .joinToString("") { "%02x".format(it) }
-                                            getSharedPreferences("access_gate", MODE_PRIVATE)
-                                                .edit()
-                                                .putString("unlocked_passcode_fingerprint", fingerprint)
-                                                .apply()
-                                            unlocked = true
-                                        } else {
-                                            enteredPasscode = ""
-                                            error = "Incorrect passcode. Try again."
-                                        }
-                                    },
-                                    enabled = enteredPasscode.length == 4,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Unlock")
-                                }
                                 error?.let {
                                     Spacer(Modifier.height(12.dp))
                                     Text(it, color = MaterialTheme.colorScheme.error)
