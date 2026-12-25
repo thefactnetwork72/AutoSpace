@@ -54,7 +54,7 @@ class NarrationGenerator @Inject constructor() {
     ): SceneTimelineResult = withContext(Dispatchers.IO) {
         require(scenes.size in 8..10) { "A video must contain 8–10 scenes." }
         val timeline = ByteArrayOutputStream()
-        val sceneDurationsMs = MutableList(scenes.size) { 6_000L }
+        val sceneDurationsMs = MutableList(scenes.size) { 0L }
         var commonSampleRate = 0
         var commonChannels = 0
         scenes.forEachIndexed { index, scene ->
@@ -89,6 +89,8 @@ class NarrationGenerator @Inject constructor() {
                 }
                 // Keep the complete spoken clip; fixed six-second padding caused artificial pauses.
                 val usableBytes = dataSize / blockAlign * blockAlign
+                sceneDurationsMs[index] = (usableBytes.toLong() * 1_000L) / (sampleRate.toLong() * blockAlign)
+                require(sceneDurationsMs[index] > 0L) { "Scene ${scene.id} narration duration is empty." }
                 val voice = bytes.copyOfRange(44, 44 + usableBytes)
                 if (usableBytes > 0) {
                     val fadeFrames = minOf(sampleRate / 12, usableBytes / blockAlign)
