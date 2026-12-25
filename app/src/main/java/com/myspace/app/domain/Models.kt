@@ -20,7 +20,11 @@ data class Scene(
     val isFallbackImage: Boolean = false,
     val imageAttribution: String? = null,
     val imageAttributionUrl: String? = null,
-    val characterSeed: Int = 0
+    val characterSeed: Int = 0,
+    val subjectDescription: String = "",
+    val actionDescription: String = "",
+    val objectDescriptions: List<String> = emptyList(),
+    val environmentDescription: String = ""
 )
 
 @Serializable
