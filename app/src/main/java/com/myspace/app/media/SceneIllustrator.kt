@@ -278,7 +278,307 @@ class SceneIllustrator {
         "lunch_bag|lunch bag,lunch_bag|office_school",
         "globe|globe|office_school",
         "whiteboard|whiteboard|office_school",
-        "chalk|chalk|office_school"
+        "chalk|chalk|office_school",
+        "animal_dog|dog,puppy,कुत्ता|animals",
+        "animal_cat|cat,kitten,बिल्ली|animals",
+        "animal_lion|lion,शेर|animals",
+        "animal_tiger|tiger,बाघ|animals",
+        "animal_elephant|elephant,हाथी|animals",
+        "animal_giraffe|giraffe,जिराफ|animals",
+        "animal_zebra|zebra,ज़ेब्रा|animals",
+        "animal_horse|horse,घोड़ा|animals",
+        "animal_cow|cow,गाय|animals",
+        "animal_buffalo|buffalo,भैंस|animals",
+        "animal_goat|goat,बकरी|animals",
+        "animal_sheep|sheep,भेड़|animals",
+        "animal_camel|camel,ऊँट|animals",
+        "animal_deer|deer,हिरण|animals",
+        "animal_monkey|monkey,बंदर|animals",
+        "animal_gorilla|gorilla|animals",
+        "animal_bear|bear,भालू|animals",
+        "animal_panda|panda|animals",
+        "animal_fox|fox,लोमड़ी|animals",
+        "animal_wolf|wolf,भेड़िया|animals",
+        "animal_rabbit|rabbit,bunny,खरगोश|animals",
+        "animal_squirrel|squirrel,गिलहरी|animals",
+        "animal_mouse|mouse,चूहा|animals",
+        "animal_hedgehog|hedgehog|animals",
+        "animal_kangaroo|kangaroo|animals",
+        "animal_koala|koala|animals",
+        "animal_pig|pig,सूअर|animals",
+        "animal_donkey|donkey,गधा|animals",
+        "animal_dog_puppy|puppy dog|animals",
+        "animal_chicken|chicken,मुर्गी|animals",
+        "animal_rooster|rooster,मुर्गा|animals",
+        "animal_duck|duck,बतख|animals",
+        "animal_goose|goose|animals",
+        "animal_peacock|peacock,मोर|animals",
+        "animal_parrot|parrot,तोता|animals",
+        "animal_eagle|eagle,गरुड़|animals",
+        "animal_owl|owl,उल्लू|animals",
+        "animal_pigeon|pigeon,कबूतर|animals",
+        "animal_swan|swan,हंस|animals",
+        "animal_flamingo|flamingo|animals",
+        "animal_penguin|penguin|animals",
+        "animal_crocodile|crocodile,मगरमच्छ|animals",
+        "animal_turtle|turtle,कछुआ|animals",
+        "animal_snake|snake,साँप|animals",
+        "animal_frog|frog,मेंढक|animals",
+        "animal_dolphin|dolphin,डॉल्फिन|animals",
+        "animal_whale|whale,व्हेल|animals",
+        "animal_shark|shark,शार्क|animals",
+        "animal_octopus|octopus,ऑक्टोपस|animals",
+        "animal_butterfly|butterfly,तितली|animals",
+        "vehicle_car|car,automobile,कार|vehicles",
+        "vehicle_sedan|sedan|vehicles",
+        "vehicle_suv|suv|vehicles",
+        "vehicle_sports_car|sports car|vehicles",
+        "vehicle_vintage_car|vintage car|vehicles",
+        "vehicle_taxi|taxi,cab|vehicles",
+        "vehicle_police_car|police car|vehicles",
+        "vehicle_ambulance|ambulance,एम्बुलेंस|vehicles",
+        "vehicle_fire_engine|fire engine,fire truck|vehicles",
+        "vehicle_bus|bus,बस|vehicles",
+        "vehicle_school_bus|school bus|vehicles",
+        "vehicle_minibus|minibus|vehicles",
+        "vehicle_coach|coach bus|vehicles",
+        "vehicle_truck|truck,ट्रक|vehicles",
+        "vehicle_pickup|pickup truck|vehicles",
+        "vehicle_tanker|tanker truck|vehicles",
+        "vehicle_garbage_truck|garbage truck|vehicles",
+        "vehicle_tractor|tractor,ट्रैक्टर|vehicles",
+        "vehicle_harvester|combine harvester|vehicles",
+        "vehicle_motorcycle|motorcycle,motorbike,मोटरसाइकिल|vehicles",
+        "vehicle_scooter|scooter,स्कूटर|vehicles",
+        "vehicle_moped|moped|vehicles",
+        "vehicle_auto_rickshaw|auto rickshaw,ऑटो|vehicles",
+        "vehicle_cycle_rickshaw|cycle rickshaw|vehicles",
+        "vehicle_bicycle|bicycle,cycle,साइकिल|vehicles",
+        "vehicle_mountain_bike|mountain bike|vehicles",
+        "vehicle_train|train,रेल|vehicles",
+        "vehicle_metro|metro train|vehicles",
+        "vehicle_tram|tram|vehicles",
+        "vehicle_locomotive|locomotive|vehicles",
+        "vehicle_airplane|airplane,plane,हवाई जहाज|vehicles",
+        "vehicle_jet|jet aircraft|vehicles",
+        "vehicle_helicopter|helicopter,हेलीकॉप्टर|vehicles",
+        "vehicle_hot_air_balloon|hot air balloon|vehicles",
+        "vehicle_glider|glider|vehicles",
+        "vehicle_drone|drone|vehicles",
+        "vehicle_rocket|rocket,रॉकेट|vehicles",
+        "vehicle_spaceship|spaceship|vehicles",
+        "vehicle_boat|boat,नाव|vehicles",
+        "vehicle_ship|ship,जहाज|vehicles",
+        "vehicle_sailboat|sailboat|vehicles",
+        "vehicle_ferry|ferry|vehicles",
+        "vehicle_yacht|yacht|vehicles",
+        "vehicle_submarine|submarine,पनडुब्बी|vehicles",
+        "vehicle_canoe|canoe|vehicles",
+        "vehicle_kayak|kayak|vehicles",
+        "vehicle_jet_ski|jet ski|vehicles",
+        "vehicle_snowmobile|snowmobile|vehicles",
+        "vehicle_golf_cart|golf cart|vehicles",
+        "vehicle_forklift|forklift|vehicles",
+        "food_apple|apple,सेब|food_agriculture",
+        "food_banana|banana,केला|food_agriculture",
+        "food_orange|orange fruit,संतरा|food_agriculture",
+        "food_mango|mango,आम|food_agriculture",
+        "food_grapes|grapes,अंगूर|food_agriculture",
+        "food_watermelon|watermelon,तरबूज|food_agriculture",
+        "food_papaya|papaya,पपीता|food_agriculture",
+        "food_pineapple|pineapple,अनानास|food_agriculture",
+        "food_strawberry|strawberry|food_agriculture",
+        "food_coconut|coconut,नारियल|food_agriculture",
+        "food_guava|guava,अमरूद|food_agriculture",
+        "food_pomegranate|pomegranate,अनार|food_agriculture",
+        "food_lemon|lemon,नींबू|food_agriculture",
+        "food_potato|potato,आलू|food_agriculture",
+        "food_tomato|tomato,टमाटर|food_agriculture",
+        "food_onion|onion,प्याज|food_agriculture",
+        "food_carrot|carrot,गाजर|food_agriculture",
+        "food_cauliflower|cauliflower,फूलगोभी|food_agriculture",
+        "food_cabbage|cabbage,पत्तागोभी|food_agriculture",
+        "food_spinach|spinach,पालक|food_agriculture",
+        "food_brinjal|eggplant,brinjal,बैंगन|food_agriculture",
+        "food_cucumber|cucumber,खीरा|food_agriculture",
+        "food_chilli|chilli,मिर्च|food_agriculture",
+        "food_peas|peas,मटर|food_agriculture",
+        "food_corn|corn,maize,मक्का|food_agriculture",
+        "food_wheat|wheat,गेहूं|food_agriculture",
+        "food_rice|rice,चावल|food_agriculture",
+        "food_millet|millet,बाजरा|food_agriculture",
+        "food_lentils|lentils,दाल|food_agriculture",
+        "food_chickpeas|chickpeas,चना|food_agriculture",
+        "food_bread|bread,रोटी|food_agriculture",
+        "food_rice_bowl|cooked rice bowl|food_agriculture",
+        "food_pizza|pizza|food_agriculture",
+        "food_burger|burger|food_agriculture",
+        "food_sandwich|sandwich|food_agriculture",
+        "food_noodles|noodles|food_agriculture",
+        "food_pasta|pasta|food_agriculture",
+        "food_samosa|samosa,समोसा|food_agriculture",
+        "food_dosa|dosa,डोसा|food_agriculture",
+        "food_idli|idli,इडली|food_agriculture",
+        "food_pancake|pancake|food_agriculture",
+        "food_cake|cake,केक|food_agriculture",
+        "food_ice_cream|ice cream|food_agriculture",
+        "food_milk|milk,दूध|food_agriculture",
+        "food_egg|egg,अंडा|food_agriculture",
+        "food_cheese|cheese|food_agriculture",
+        "food_honey|honey,शहद|food_agriculture",
+        "food_farmer_plough|plough,हल|food_agriculture",
+        "food_seedling_tray|seedling tray|food_agriculture",
+        "food_grain_sack|grain sack,अनाज की बोरी|food_agriculture",
+        "medical_stethoscope|stethoscope,स्टेथोस्कोप|medical",
+        "medical_thermometer|thermometer,थर्मामीटर|medical",
+        "medical_syringe|syringe,सिरिंज|medical",
+        "medical_bandage|bandage,पट्टी|medical",
+        "medical_first_aid|first aid kit,प्राथमिक उपचार|medical",
+        "medical_wheelchair|wheelchair,व्हीलचेयर|medical",
+        "medical_crutches|crutches,बैसाखी|medical",
+        "medical_walker|walking frame,walker|medical",
+        "medical_hospital_bed|hospital bed|medical",
+        "medical_iv_stand|iv stand,drip stand|medical",
+        "medical_iv_bag|iv bag|medical",
+        "medical_oxygen_cylinder|oxygen cylinder|medical",
+        "medical_oxygen_mask|oxygen mask|medical",
+        "medical_inhaler|inhaler|medical",
+        "medical_blood_pressure|blood pressure monitor|medical",
+        "medical_pulse_oximeter|pulse oximeter|medical",
+        "medical_glucometer|glucometer,blood sugar meter|medical",
+        "medical_stethoscope_case|medical kit|medical",
+        "medical_scalpel|scalpel|medical",
+        "medical_forceps|forceps|medical",
+        "medical_tweezers|medical tweezers|medical",
+        "medical_surgical_scissors|surgical scissors|medical",
+        "medical_surgical_mask|surgical mask|medical",
+        "medical_gloves|medical gloves|medical",
+        "medical_lab_coat|lab coat|medical",
+        "medical_microscope|microscope,सूक्ष्मदर्शी|medical",
+        "medical_test_tube|test tube|medical",
+        "medical_beaker|laboratory beaker|medical",
+        "medical_flask|lab flask|medical",
+        "medical_petrii|petri dish|medical",
+        "medical_xray|x ray,x-ray|medical",
+        "medical_scan_machine|mri scanner|medical",
+        "medical_ultrasound|ultrasound machine|medical",
+        "medical_ecg|ecg machine|medical",
+        "medical_defibrillator|defibrillator|medical",
+        "medical_dental_chair|dental chair|medical",
+        "medical_dental_mirror|dental mirror|medical",
+        "medical_tooth_model|tooth model|medical",
+        "medical_hearing_aid|hearing aid|medical",
+        "medical_prosthetic_leg|prosthetic leg|medical",
+        "medical_eye_chart|eye chart|medical",
+        "medical_glasses|medical glasses|medical",
+        "medical_medicine_bottle|medicine bottle|medical",
+        "medical_pill_blister|pill blister|medical",
+        "medical_tablet_pill|medicine pill|medical",
+        "medical_vaccine_vial|vaccine vial|medical",
+        "medical_urine_cup|specimen cup|medical",
+        "medical_stretcher|stretcher|medical",
+        "medical_ambulance_bag|emergency medical bag|medical",
+        "medical_sanitizer|hand sanitizer|medical",
+        "music_acoustic_guitar|acoustic guitar,गिटार|music",
+        "music_electric_guitar|electric guitar|music",
+        "music_bass_guitar|bass guitar|music",
+        "music_piano|piano,पियानो|music",
+        "music_keyboard|musical keyboard|music",
+        "music_grand_piano|grand piano|music",
+        "music_violin|violin,वायलिन|music",
+        "music_cello|cello|music",
+        "music_ukulele|ukulele|music",
+        "music_harp|harp|music",
+        "music_flute|flute,बांसुरी|music",
+        "music_bansuri|bansuri,बांसुरी|music",
+        "music_clarinet|clarinet|music",
+        "music_saxophone|saxophone|music",
+        "music_trumpet|trumpet|music",
+        "music_trombone|trombone|music",
+        "music_tuba|tuba|music",
+        "music_harmonica|harmonica|music",
+        "music_accordion|accordion|music",
+        "music_sitar|sitar,सितार|music",
+        "music_tabla|tabla,तबला|music",
+        "music_dholak|dholak,ढोलक|music",
+        "music_dhol|dhol,ढोल|music",
+        "music_mridangam|mridangam|music",
+        "music_mridanga|mridanga|music",
+        "music_drum_kit|drum kit|music",
+        "music_snare_drum|snare drum|music",
+        "music_bass_drum|bass drum|music",
+        "music_cymbals|cymbals|music",
+        "music_tambourine|tambourine|music",
+        "music_xylophone|xylophone|music",
+        "music_marimba|marimba|music",
+        "music_synthesizer|synthesizer|music",
+        "music_dj_deck|dj controller,dj deck|music",
+        "music_turntable|turntable|music",
+        "music_microphone|microphone,माइक|music",
+        "music_studio_headphones|studio headphones|music",
+        "music_speaker|music speaker|music",
+        "music_amplifier|guitar amplifier|music",
+        "music_music_stand|music stand|music",
+        "music_sheet_music|sheet music|music",
+        "music_metronome|metronome|music",
+        "music_tuning_fork|tuning fork|music",
+        "music_triangle|musical triangle|music",
+        "music_castanets|castanets|music",
+        "music_maracas|maracas|music",
+        "music_bell|handbell,musical bell|music",
+        "music_kazoo|kazoo|music",
+        "music_recorder|recorder flute|music",
+        "music_ocarina|ocarina|music",
+        "nature_oak_tree|oak tree,ओक का पेड़|nature",
+        "nature_pine_tree|pine tree,चीड़|nature",
+        "nature_palm_tree|palm tree,ताड़|nature",
+        "nature_banyan|banyan tree,बरगद|nature",
+        "nature_neem|neem tree,नीम|nature",
+        "nature_bamboo|bamboo,बांस|nature",
+        "nature_cactus|cactus,कैक्टस|nature",
+        "nature_sunflower|sunflower,सूरजमुखी|nature",
+        "nature_rose|rose,गुलाब|nature",
+        "nature_lotus|lotus,कमल|nature",
+        "nature_tulip|tulip|nature",
+        "nature_daisy|daisy|nature",
+        "nature_lily|lily|nature",
+        "nature_marigold|marigold,गेंदा|nature",
+        "nature_mushroom|mushroom,कुकुरमुत्ता|nature",
+        "nature_fern|fern|nature",
+        "nature_grass|grass,घास|nature",
+        "nature_vine|vine,बेल|nature",
+        "nature_ivy|ivy|nature",
+        "nature_rock|rock,चट्टान|nature",
+        "nature_boulder|boulder|nature",
+        "nature_pebble|pebble,कंकड़|nature",
+        "nature_mountain_peak|mountain peak,पहाड़|nature",
+        "nature_volcano|volcano,ज्वालामुखी|nature",
+        "nature_waterfall|waterfall,झरना|nature",
+        "nature_river|river,नदी|nature",
+        "nature_lake|lake,झील|nature",
+        "nature_pond|pond,तालाब|nature",
+        "nature_stream|stream,नाला|nature",
+        "nature_ocean_wave|ocean wave,समुद्र की लहर|nature",
+        "nature_beach_sand|beach sand,रेत|nature",
+        "nature_snowflake|snowflake,बर्फ का फाहा|nature",
+        "nature_iceberg|iceberg,हिमखंड|nature",
+        "nature_cloud|cloud,बादल|nature",
+        "nature_rainbow|rainbow,इंद्रधनुष|nature",
+        "nature_lightning|lightning,बिजली|nature",
+        "nature_sun|sun,सूरज|nature",
+        "nature_moon|moon,चाँद|nature",
+        "nature_stars|stars,तारे|nature",
+        "nature_planet|planet,ग्रह|nature",
+        "nature_comet|comet,धूमकेतु|nature",
+        "nature_galaxy|galaxy,आकाशगंगा|nature",
+        "nature_cave|cave,गुफा|nature",
+        "nature_desert_dune|desert dune,रेगिस्तान|nature",
+        "nature_ice_cave|ice cave|nature",
+        "nature_reef|coral reef,मूंगा चट्टान|nature",
+        "nature_seaweed|seaweed,समुद्री शैवाल|nature",
+        "nature_seashell|seashell,सीप|nature",
+        "nature_nest|bird nest,घोंसला|nature",
+        "nature_fallen_leaves|fallen leaves,सूखे पत्ते|nature",
     )
     fun create(scene: Scene, output: File, includeStaticSubject: Boolean = true, style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR, includeSceneElements: Boolean = true) {
         output.parentFile?.mkdirs()
@@ -696,6 +996,91 @@ class SceneIllustrator {
                 p.color=accent; c.drawRoundRect(RectF(0f,-80f,120f,-22f),15f,15f,p)
                 p.color=dark; c.drawCircle(26f,-14f,15f,p); c.drawCircle(94f,-14f,15f,p)
                 p.color=0xFFE7F0F2.toInt(); c.drawRect(18f,-72f,48f,-46f,p); c.drawRect(70f,-72f,100f,-46f,p)
+            }
+
+            "animals" -> {
+                p.color = 0xFFB77A45.toInt()
+                val body = RectF(12f,-78f,104f,-22f)
+                c.drawOval(body,p)
+                p.color = 0xFFE6B18A.toInt()
+                c.drawCircle(91f,-83f,28f,p)
+                p.color = dark
+                c.drawCircle(99f,-88f,3.5f,p)
+                p.strokeWidth=5f; c.drawLine(25f,-28f,22f,0f,p); c.drawLine(78f,-28f,82f,0f,p)
+                if (prop.contains("bird") || prop.contains("parrot") || prop.contains("eagle") || prop.contains("owl") || prop.contains("duck") || prop.contains("peacock") || prop.contains("penguin") || prop.contains("swan") || prop.contains("flamingo")) {
+                    p.color=0xFF4B7898.toInt(); c.drawOval(RectF(8f,-100f,95f,-35f),p)
+                    p.color=0xFFFFC35C.toInt(); val beak=Path().apply { moveTo(106f,-84f); lineTo(128f,-77f); lineTo(106f,-70f); close() }; c.drawPath(beak,p)
+                    p.color=dark; c.drawLine(45f,-38f,45f,0f,p); c.drawLine(72f,-38f,72f,0f,p)
+                }
+                if (prop.contains("fish") || prop.contains("shark") || prop.contains("whale") || prop.contains("dolphin") || prop.contains("octopus")) {
+                    p.color=0xFF5AAFC2.toInt(); c.drawOval(RectF(5f,-92f,112f,-30f),p)
+                    val tail=Path().apply { moveTo(8f,-62f); lineTo(-18f,-86f); lineTo(-18f,-38f); close() }; c.drawPath(tail,p)
+                    p.color=dark; c.drawCircle(88f,-68f,3f,p)
+                }
+            }
+            "vehicles" -> {
+                p.color=accent; c.drawRoundRect(RectF(0f,-82f,132f,-20f),15f,15f,p)
+                p.color=0xFFBFE0E8.toInt(); c.drawRoundRect(RectF(20f,-105f,108f,-62f),9f,9f,p)
+                p.color=dark; c.drawCircle(28f,-14f,17f,p); c.drawCircle(104f,-14f,17f,p)
+                if (prop.contains("airplane") || prop.contains("jet") || prop.contains("helicopter") || prop.contains("rocket") || prop.contains("spaceship") || prop.contains("balloon") || prop.contains("glider") || prop.contains("drone")) {
+                    p.color=metal; val wing=Path().apply { moveTo(55f,-110f); lineTo(5f,-145f); lineTo(38f,-105f); lineTo(8f,-72f); lineTo(62f,-91f); lineTo(118f,-72f); lineTo(82f,-108f); close() }; c.drawPath(wing,p)
+                }
+                if (prop.contains("boat") || prop.contains("ship") || prop.contains("ferry") || prop.contains("yacht") || prop.contains("canoe") || prop.contains("kayak") || prop.contains("submarine")) {
+                    p.color=0xFF8E5140.toInt(); val hull=Path().apply { moveTo(0f,-35f); lineTo(132f,-35f); lineTo(105f,0f); lineTo(24f,0f); close() }; c.drawPath(hull,p)
+                    p.color=0xFFBFE0E8.toInt(); c.drawRect(48f,-95f,92f,-36f,p)
+                }
+            }
+            "food_agriculture" -> {
+                p.color=when { prop.contains("apple") || prop.contains("tomato") -> 0xFFD94F45.toInt(); prop.contains("banana") -> 0xFFFFD34F.toInt(); prop.contains("leaf") || prop.contains("spinach") || prop.contains("cabbage") -> 0xFF4E965C.toInt(); else -> accent }
+                if (prop.contains("corn") || prop.contains("wheat") || prop.contains("millet") || prop.contains("grain") || prop.contains("plough") || prop.contains("seedling")) {
+                    c.drawRoundRect(RectF(12f,-72f,108f,-8f),12f,12f,p)
+                    p.color=0xFF6F9A4B.toInt(); for(n in 0..4) c.drawLine(28f+n*17f,-70f,35f+n*17f,-112f,p)
+                } else {
+                    c.drawOval(RectF(10f,-100f,110f,-5f),p)
+                    p.color=0xFF5A8B48.toInt(); c.drawLine(60f,-96f,68f,-120f,p)
+                    p.color=0x44FFFFFF; c.drawOval(RectF(30f,-82f,55f,-55f),p)
+                }
+            }
+            "medical" -> {
+                p.color=0xFFF0F1ED.toInt(); c.drawRoundRect(RectF(8f,-112f,108f,-4f),12f,12f,p)
+                p.color=0xFFD95155.toInt(); c.drawRect(49f,-90f,67f,-24f,p); c.drawRect(25f,-66f,91f,-48f,p)
+                if (prop.contains("wheelchair") || prop.contains("stretcher") || prop.contains("walker") || prop.contains("crutch")) {
+                    p.color=metal; p.style=Paint.Style.STROKE; p.strokeWidth=7f
+                    c.drawCircle(30f,-5f,24f,p); c.drawCircle(92f,-5f,24f,p); p.style=Paint.Style.FILL
+                }
+            }
+            "music" -> {
+                p.color=0xFFB87843.toInt()
+                c.drawOval(RectF(15f,-90f,92f,-12f),p)
+                c.drawRoundRect(RectF(58f,-132f,112f,-104f),8f,8f,p)
+                p.color=metal; p.strokeWidth=2f
+                for(n in 0..4) c.drawLine(52f+n*5f,-118f,52f+n*5f,-24f,p)
+                if (prop.contains("drum") || prop.contains("tabla") || prop.contains("dhol") || prop.contains("cymbal")) {
+                    p.color=0xFF9B6948.toInt(); c.drawOval(RectF(5f,-92f,112f,-45f),p)
+                    p.color=0xFFE8D6B8.toInt(); c.drawOval(RectF(5f,-105f,112f,-65f),p)
+                }
+                if (prop.contains("microphone")) {
+                    p.color=dark; c.drawRoundRect(RectF(42f,-128f,68f,-48f),13f,13f,p); c.drawLine(55f,-48f,55f,0f,p)
+                }
+            }
+            "nature" -> {
+                p.color=0xFF76533B.toInt(); c.drawRect(48f,-70f,60f,0f,p)
+                p.color=0xFF43845B.toInt()
+                if (prop.contains("mountain") || prop.contains("volcano") || prop.contains("cave") || prop.contains("dune") || prop.contains("iceberg")) {
+                    val peak=Path().apply { moveTo(-5f,0f); lineTo(48f,-125f); lineTo(112f,0f); close() }; c.drawPath(peak,p)
+                    p.color=0xFFE8E8E0.toInt(); val snow=Path().apply { moveTo(30f,-82f); lineTo(48f,-125f); lineTo(70f,-80f); lineTo(52f,-91f); close() }; c.drawPath(snow,p)
+                } else if (prop.contains("cloud") || prop.contains("rainbow") || prop.contains("lightning") || prop.contains("sun") || prop.contains("moon") || prop.contains("star") || prop.contains("planet") || prop.contains("galaxy") || prop.contains("comet")) {
+                    p.color=0xFFFFD16D.toInt(); c.drawCircle(58f,-68f,42f,p)
+                    if (prop.contains("cloud")) { p.color=0xFFEAF2F5.toInt(); c.drawCircle(28f,-70f,25f,p); c.drawCircle(58f,-88f,32f,p); c.drawCircle(88f,-68f,25f,p) }
+                } else if (prop.contains("waterfall") || prop.contains("river") || prop.contains("lake") || prop.contains("stream") || prop.contains("ocean") || prop.contains("reef") || prop.contains("seaweed")) {
+                    p.color=0xFF55AFC5.toInt(); c.drawRoundRect(RectF(0f,-92f,118f,-5f),22f,22f,p)
+                    p.color=0xFFB9E8EF.toInt(); c.drawLine(15f,-55f,98f,-55f,p); c.drawLine(30f,-32f,110f,-32f,p)
+                } else {
+                    c.drawCircle(54f,-88f,42f,p); c.drawCircle(24f,-62f,28f,p); c.drawCircle(84f,-62f,28f,p)
+                    if (prop.contains("rose") || prop.contains("lotus") || prop.contains("tulip") || prop.contains("daisy") || prop.contains("lily") || prop.contains("marigold") || prop.contains("sunflower")) {
+                        p.color=0xFFE5A0B0.toInt(); c.drawCircle(54f,-95f,19f,p); c.drawCircle(34f,-95f,14f,p); c.drawCircle(74f,-95f,14f,p)
+                    }
+                }
             }
             "office_school" -> {
                 p.color=if(prop.contains("pen") || prop.contains("pencil") || prop.contains("marker") || prop.contains("crayon")) accent else 0xFF547A9B.toInt()
