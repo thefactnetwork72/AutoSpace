@@ -419,10 +419,11 @@ class SceneIllustrator {
     private fun drawAnimatedSubject(
         canvas: Canvas, scene: Scene, t: Float, action: Int, paint: Paint, style: IllustrationStyle
     ) {
-        val prompt = scene.visualPrompt.lowercase()
+        val prompt = (scene.visualPrompt + " " + scene.narration).lowercase()
         val people = listOf("person", "people", "man", "woman", "boy", "girl", "child",
             "student", "teacher", "farmer", "worker", "family", "mother", "father",
-            "friend", "traveler", "traveller", "character", "hero").any(prompt::contains)
+            "friend", "traveler", "traveller", "character", "hero", "व्यक्ति", "लड़का", "लड़की",
+            "महिला", "आदमी", "बच्चा", "परिवार", "दोस्त", "किसान", "शिक्षक").any(prompt::contains)
         if (!people) return
 
         val width = 720f
@@ -445,14 +446,19 @@ class SceneIllustrator {
         val hip = ground - if (isSitting) 170f * scale else 92f * scale
         val bodyTop = hip - 158f * scale
         val shoulder = bodyTop + 52f * scale
-        val lean = when (action) { 2 -> 9f * scale; 8 -> 7f * scale; else -> 0f }
+        val lean = when (action) { 2 -> 9f * scale; 8 -> 7f * scale; 12 -> wave * 8f * scale; else -> 0f }
         val bob = when (action) {
             2 -> abs(wave) * 9f * scale
             5 -> abs(fastWave) * 3f * scale
-            6 -> wave * 5f * scale
+            6, 10, 12 -> abs(wave) * 7f * scale
             else -> wave * 2.5f * scale
         }
-        val stride = when (action) { 1 -> wave * 30f * scale; 2 -> wave * 48f * scale; else -> wave * 4f * scale }
+        val stride = when (action) {
+            1 -> wave * 30f * scale
+            2 -> wave * 48f * scale
+            12 -> wave * 24f * scale
+            else -> wave * 4f * scale
+        }
 
         paint.color = palette[3]
         paint.strokeWidth = 25f * scale
@@ -507,6 +513,23 @@ class SceneIllustrator {
             8 -> {
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 72f * scale, hip - 4f * scale, paint)
                 canvas.drawLine(rightShoulderX, shoulderY, cx + 92f * scale, hip - 34f * scale + wave * 9f, paint)
+            }
+            9 -> {
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 58f * scale, hip - 12f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 142f * scale, shoulderY - 44f * scale + wave * 5f, paint)
+            }
+            10 -> {
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 100f * scale, bodyTop - 34f * scale + wave * 7f, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 100f * scale, bodyTop - 34f * scale - wave * 7f, paint)
+            }
+            11 -> {
+                val gesture = if (wave >= 0f) 1f else -1f
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 94f * scale, shoulderY + 22f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + (82f + 24f * gesture) * scale, shoulderY - 24f * scale, paint)
+            }
+            12 -> {
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 88f * scale, shoulderY - 34f * scale + wave * 18f, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 88f * scale, shoulderY - 34f * scale - wave * 18f, paint)
             }
             else -> {
                 val armSwing = when (action) { 1 -> stride * 0.72f; 2 -> stride * 0.82f; else -> wave * 9f }
@@ -1056,6 +1079,10 @@ class SceneIllustrator {
             listOf("हँस", "हंस", "मुस्क", "खुश", "laugh", "laughing", "smile", "happy").any(narration::contains) -> 6
             listOf("नमस्ते", "सलाम", "स्वागत", "अभिवादन", "हाथ हिल", "greet", "wave", "hello").any(narration::contains) -> 7
             listOf("काम कर", "काम करते", "काम करती", "मेहनत", "लिख", "बनाता", "बनाती", "work", "working", "write", "writing").any(narration::contains) -> 8
+            listOf("इशारा", "दिखा", "बताया", "उंगली", "point", "pointing", "indicate").any(narration::contains) -> 9
+            listOf("जश्न", "जीत गया", "जीत गई", "तालियाँ", "ताली", "उछल", "celebrate", "celebration", "cheer", "victory").any(narration::contains) -> 10
+            listOf("समझा", "समझाया", "बता रहा", "बता रही", "समझाते", "व्याख्या", "explain", "explaining", "present").any(narration::contains) -> 11
+            listOf("नाच", "नृत्य", "थिरक", "dance", "dancing").any(narration::contains) -> 12
             listOf("चल रहा", "चल रही", "चलते हुए", "चलकर", "चल पड़ा", "चल पड़ी", "यात्रा", "सफर", "आगे बढ़", "walk", "walking", "journey", "travel").any(narration::contains) -> 1
             else -> 0
         }
