@@ -1726,7 +1726,7 @@ class SceneIllustrator {
         val wave = motion.alternating
         val fastWave = kotlin.math.sin(phase * 2f)
         val isSitting = action == 3
-        val hip = ground - if (isSitting) 170f * scale else 92f * scale
+        val hip = ground - when (action) { 3, 30, 54 -> 170f * scale; 29 -> 142f * scale; 31 -> 180f * scale; else -> 92f * scale }
         val bodyTop = hip - 158f * scale
         val shoulder = bodyTop + 52f * scale
         val lean = motion.torsoLean
@@ -1752,7 +1752,58 @@ class SceneIllustrator {
         paint.color = palette[3]
         paint.strokeWidth = 25f * scale
         paint.strokeCap = Paint.Cap.ROUND
-        if (isSitting) {
+        if (action == 30) {
+            // Cycling: seated pelvis and crank-driven alternating knee/ankle arcs.
+            val crank = phase * 2f
+            val crankX = cx + 4f * scale
+            val crankY = ground - 64f * scale
+            val radius = 48f * scale
+            val leftX = crankX + kotlin.math.cos(crank) * radius
+            val leftY = crankY + kotlin.math.sin(crank) * radius
+            val rightX = crankX + kotlin.math.cos(crank + Math.PI.toFloat()) * radius
+            val rightY = crankY + kotlin.math.sin(crank + Math.PI.toFloat()) * radius
+            canvas.drawLine(cx - 18f * scale, hip, cx - 42f * scale, hip + 42f * scale, paint)
+            canvas.drawLine(cx - 42f * scale, hip + 42f * scale, leftX, leftY, paint)
+            canvas.drawLine(cx + 18f * scale, hip, cx + 42f * scale, hip + 42f * scale, paint)
+            canvas.drawLine(cx + 42f * scale, hip + 42f * scale, rightX, rightY, paint)
+            paint.color = palette[4]
+            canvas.drawCircle(crankX, crankY, 7f * scale, paint)
+            canvas.drawRoundRect(RectF(leftX - 17f * scale, leftY - 7f * scale, leftX + 17f * scale, leftY + 7f * scale), 5f, 5f, paint)
+            canvas.drawRoundRect(RectF(rightX - 17f * scale, rightY - 7f * scale, rightX + 17f * scale, rightY + 7f * scale), 5f, 5f, paint)
+        } else if (action == 54) {
+            // Rowing: bent seated legs brace against the boat during each stroke.
+            val compression = (0.5f + 0.5f * wave) * 24f * scale
+            val kneeY = ground - 76f * scale + compression
+            canvas.drawLine(cx - 18f * scale, hip, cx - 54f * scale, kneeY, paint)
+            canvas.drawLine(cx - 54f * scale, kneeY, cx - 70f * scale, ground - 12f * scale, paint)
+            canvas.drawLine(cx + 18f * scale, hip, cx + 54f * scale, kneeY, paint)
+            canvas.drawLine(cx + 54f * scale, kneeY, cx + 70f * scale, ground - 12f * scale, paint)
+            paint.color = palette[4]
+            canvas.drawRoundRect(RectF(cx - 92f * scale, ground - 20f * scale, cx - 52f * scale, ground), 8f, 8f, paint)
+            canvas.drawRoundRect(RectF(cx + 52f * scale, ground - 20f * scale, cx + 92f * scale, ground), 8f, 8f, paint)
+        } else if (action == 29) {
+            // Crawling: low pelvis, alternating bent knees and palms close to floor.
+            val crawl = wave * 18f * scale
+            val leftKneeX = cx - 44f * scale + crawl
+            val rightKneeX = cx + 44f * scale - crawl
+            canvas.drawLine(cx - 18f * scale, hip, leftKneeX, ground - 48f * scale, paint)
+            canvas.drawLine(leftKneeX, ground - 48f * scale, cx - 62f * scale - crawl, ground - 8f * scale, paint)
+            canvas.drawLine(cx + 18f * scale, hip, rightKneeX, ground - 48f * scale, paint)
+            canvas.drawLine(rightKneeX, ground - 48f * scale, cx + 62f * scale + crawl, ground - 8f * scale, paint)
+            paint.color = palette[4]
+            canvas.drawRoundRect(RectF(cx - 80f * scale - crawl, ground - 15f * scale, cx - 42f * scale - crawl, ground + 2f * scale), 7f, 7f, paint)
+            canvas.drawRoundRect(RectF(cx + 42f * scale + crawl, ground - 15f * scale, cx + 80f * scale + crawl, ground + 2f * scale), 7f, 7f, paint)
+        } else if (action == 31) {
+            // Swimming: flutter kick, alternating lower-leg extension.
+            val flutter = wave * 28f * scale
+            canvas.drawLine(cx - 18f * scale, hip, cx - 48f * scale, ground - 58f * scale - flutter, paint)
+            canvas.drawLine(cx - 48f * scale, ground - 58f * scale - flutter, cx - 88f * scale, ground - 24f * scale + flutter, paint)
+            canvas.drawLine(cx + 18f * scale, hip, cx + 48f * scale, ground - 58f * scale + flutter, paint)
+            canvas.drawLine(cx + 48f * scale, ground - 58f * scale + flutter, cx + 88f * scale, ground - 24f * scale - flutter, paint)
+            paint.color = palette[4]
+            canvas.drawRoundRect(RectF(cx - 106f * scale, ground - 32f * scale + flutter, cx - 72f * scale, ground - 15f * scale + flutter), 7f, 7f, paint)
+            canvas.drawRoundRect(RectF(cx + 72f * scale, ground - 32f * scale - flutter, cx + 106f * scale, ground - 15f * scale - flutter), 7f, 7f, paint)
+        } else if (isSitting) {
             canvas.drawLine(cx - 18f * scale, hip, cx - 68f * scale, hip + 45f * scale, paint)
             canvas.drawLine(cx - 68f * scale, hip + 45f * scale, cx - 68f * scale, ground - 10f * scale, paint)
             canvas.drawLine(cx + 18f * scale, hip, cx + 72f * scale, hip + 45f * scale, paint)
@@ -2024,6 +2075,25 @@ class SceneIllustrator {
                 val twist = kotlin.math.sin(phase * 4f) * 12f * scale
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 64f * scale, hip - 8f * scale)
                 drawArticulatedArm(rightShoulderX, shoulderY, cx + 86f * scale, hip - 42f * scale + twist)
+            }
+            29 -> { // Crawling: alternating forearm support and forward reach.
+                val reach = wave * 22f * scale
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 92f * scale - reach, ground - 28f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 92f * scale + reach, ground - 28f * scale)
+            }
+            30 -> { // Cycling: both hands stay on the handlebar.
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 78f * scale, shoulderY + 32f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 78f * scale, shoulderY + 32f * scale)
+            }
+            31 -> { // Swimming: alternating freestyle recovery and underwater pull.
+                val stroke = kotlin.math.sin(phase * 2f)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 92f * scale, shoulderY - 68f * scale + stroke * 34f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 92f * scale, shoulderY + 42f * scale - stroke * 34f * scale)
+            }
+            54 -> { // Rowing: hands pull toward torso then extend forward.
+                val pull = (0.5f + 0.5f * wave) * 34f * scale
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 102f * scale + pull, shoulderY + 66f * scale - pull * .45f)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 102f * scale - pull, shoulderY + 66f * scale - pull * .45f)
             }
             28, 61 -> { // climbing: alternating overhead handholds and bent reaching arms
                 val reach = kotlin.math.sin(phase) * 18f * scale
