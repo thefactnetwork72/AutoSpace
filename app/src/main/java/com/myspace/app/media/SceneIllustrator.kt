@@ -1856,7 +1856,7 @@ class SceneIllustrator {
             }
         }
 
-        val headTilt = when (action) { in 27..67 -> wave * 3.5f;
+        val headTilt = when (action) { in 27..74 -> wave * 3.5f;
             4, 5 -> -5f + wave * 2f
             6, 10, 12 -> wave * 4f
             7, 9, 11 -> 3f * wave
