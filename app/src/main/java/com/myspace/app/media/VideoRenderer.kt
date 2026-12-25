@@ -285,7 +285,8 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 canvas.clipRect(inset, inset, width - inset, height - inset)
                 canvas.drawBitmap(to, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
                 canvas.restoreToCount(save)
-                TransitionEffect.SHUTTER -> {
+            }
+            TransitionEffect.SHUTTER -> {
                 canvas.drawBitmap(from,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG))
                 for(i in 0 until 12) { val top=i*height.toFloat()/12f; val save=canvas.save()
                     val offset=if(i%2==0) -width*(1f-progress) else width*(1f-progress)
