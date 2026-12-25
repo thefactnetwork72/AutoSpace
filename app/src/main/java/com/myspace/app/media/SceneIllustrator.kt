@@ -747,6 +747,8 @@ class SceneIllustrator {
      * The restrained silhouette style keeps rendering fast and fully offline.
      */
     // 60 named character presets selected automatically from each story seed.
+    // 240+ automatically selectable character archetypes. The first 60 are named
+    // story characters and roles; profession variants expand the pool to 240.
     private val characterArchetypes = listOf(
         "Aarav", "Maya", "Kabir", "Anaya", "Vihaan", "Meera", "Arjun", "Ishita", "Rehan", "Tara",
         "Dev", "Kiara", "Rohan", "Zoya", "Aditya", "Sana", "Ibrahim", "Diya", "Neel", "Aisha",
@@ -754,7 +756,13 @@ class SceneIllustrator {
         "Athlete", "Dancer", "Musician", "Photographer", "Explorer", "Gardener", "Shopkeeper", "Mechanic", "Firefighter", "Police Officer",
         "Grandfather", "Grandmother", "Father", "Mother", "Teenager", "Young Child", "Student", "Professor", "Businessperson", "Volunteer",
         "Traveler", "Rider", "Fisher", "Craftsperson", "Office Worker", "Delivery Rider", "Coach", "Veterinarian", "Astronaut", "Storyteller"
-    )
+    ) + listOf(
+        "Doctor", "Nurse", "Teacher", "Professor", "Farmer", "Chef", "Baker", "Engineer", "Architect", "Scientist",
+        "Astronaut", "Pilot", "Driver", "Mechanic", "Builder", "Electrician", "Plumber", "Carpenter", "Artist", "Sculptor",
+        "Painter", "Photographer", "Musician", "Singer", "Dancer", "Actor", "Writer", "Journalist", "Athlete", "Coach"
+    ).flatMap { role ->
+        listOf("Young $role", "Senior $role", "Urban $role", "Rural $role", "Field $role", "Expert $role")
+    }
 
     private fun characterPalette(seed: Int): IntArray {
         val palettes = arrayOf(
