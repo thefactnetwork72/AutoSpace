@@ -1310,10 +1310,14 @@ class SceneIllustrator {
         val movementPhase = t * (Math.PI * 2.0).toFloat()
         val travelDirection = if (scene.id % 2 == 0) 1f else -1f
         val travelDistance = if (action == 2 || action == 27 || action == 62) 300f else 230f
-        val travelX = if (locomotion) (t.coerceIn(0f, 1f) - 0.5f) * travelDistance * travelDirection else 0f
+        val isClimbing = action == 28 || action == 61
+        val travelX = if (locomotion && !isClimbing) (t.coerceIn(0f, 1f) - 0.5f) * travelDistance * travelDirection else 0f
         val jumpLift = if (action == 27 || action == 62) abs(kotlin.math.sin(movementPhase)) * 76f else 0f
+        // Climbers visibly gain height; the alternating reach/foot placement below
+        // is paired with upward body travel instead of the ordinary horizontal walk cycle.
+        val climbLift = if (isClimbing) t.coerceIn(0f, 1f) * 118f else 0f
         canvas.save()
-        canvas.translate(travelX, -jumpLift)
+        canvas.translate(travelX, -jumpLift - climbLift)
         canvas.scale(1.18f, 1.18f, cx, ground)
         if (style == IllustrationStyle.STICK_FIGURE) {
             drawStickFigure(canvas, cx, ground, scale, t, action, paint)
@@ -1353,6 +1357,15 @@ class SceneIllustrator {
             canvas.drawLine(cx - 68f * scale, hip + 45f * scale, cx - 68f * scale, ground - 10f * scale, paint)
             canvas.drawLine(cx + 18f * scale, hip, cx + 72f * scale, hip + 45f * scale, paint)
             canvas.drawLine(cx + 72f * scale, hip + 45f * scale, cx + 72f * scale, ground - 10f * scale, paint)
+        } else if (isClimbing) {
+            val climbStep = kotlin.math.sin(phase) * 34f * scale
+            canvas.drawLine(cx - 18f * scale, hip, cx - 58f * scale + climbStep, hip + 72f * scale, paint)
+            canvas.drawLine(cx - 58f * scale + climbStep, hip + 72f * scale, cx - 42f * scale - climbStep, ground - 8f * scale, paint)
+            canvas.drawLine(cx + 18f * scale, hip, cx + 58f * scale - climbStep, hip + 48f * scale, paint)
+            canvas.drawLine(cx + 58f * scale - climbStep, hip + 48f * scale, cx + 42f * scale + climbStep, ground - 8f * scale, paint)
+            paint.color = palette[4]
+            canvas.drawRoundRect(RectF(cx - 62f * scale + climbStep, ground - 18f * scale, cx - 22f * scale + climbStep, ground + 2f * scale), 8f, 8f, paint)
+            canvas.drawRoundRect(RectF(cx + 22f * scale - climbStep, ground - 18f * scale, cx + 62f * scale - climbStep, ground + 2f * scale), 8f, 8f, paint)
         } else {
             val leftSwing = stride
             val rightSwing = -stride
@@ -1475,6 +1488,11 @@ class SceneIllustrator {
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 48f * scale, hip - 20f * scale, paint)
                 canvas.drawLine(rightShoulderX, shoulderY, cx + 48f * scale, hip - 20f * scale, paint)
             }
+            28, 61 -> { // climbing: alternating overhead handholds and bent reaching arms
+                val reach = kotlin.math.sin(phase) * 18f * scale
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 78f * scale, bodyTop - 48f * scale - reach, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 70f * scale, shoulderY - 8f * scale + reach, paint)
+            }
             in 27..67 -> {
                 val reach = kotlin.math.sin(phase * 2f) * 25f * scale
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 70f * scale - reach, shoulderY + 40f * scale + abs(wave) * 10f, paint)
@@ -1511,6 +1529,7 @@ class SceneIllustrator {
             23 -> bodyTop + 10f * scale
             25 -> bodyTop + 36f * scale
             26 -> hip - 20f * scale
+            28, 61 -> bodyTop - 48f * scale - kotlin.math.sin(phase) * 18f * scale
             in 27..67 -> shoulderY + 40f * scale + wave * 10f * scale
             else -> ground - 118f * scale
         }
