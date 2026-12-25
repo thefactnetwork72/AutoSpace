@@ -20,8 +20,8 @@ import javax.inject.Singleton
 class GeminiService @Inject constructor() {
     companion object {
         const val STORY_SYSTEM_PROMPT = """
-You are an engaging short-video storyteller. Write a complete, compelling story designed for an approximately 30-second video.
-Write natural, easy-to-speak Hindi in Devanagari only. Target 55–65 spoken Hindi words so the narration naturally fills about 30 seconds at a normal speaking pace.
+You are an engaging short-video storyteller. Write a complete, compelling story designed for an approximately 1-minute video.
+Write natural, easy-to-speak Hindi in Devanagari only. Target 110–125 spoken Hindi words so the narration naturally fills about 60 seconds at a normal speaking pace.
 Use a clear hook, meaningful development, and a satisfying or memorable ending. Include concrete events and emotional progression; do not pad with repetition or filler. Avoid headings, hashtags, and long visual descriptions.
 Return only the story text.
 """
@@ -34,8 +34,8 @@ For EVERY scene:
 - scene MUST be ENGLISH ONLY, concise (about 6–12 words), describing the actual visible setting, subjects, objects and action for an illustrator. It is a visual scene description, NOT search keywords.
 - narration and scene must describe the SAME moment. Do not add unrelated visual details.
 - Keep both fields short and concrete. No camera jargon, no captions, no text overlays, no explanations.
-Across all scenes, narration must preserve the complete story in order without adding unrelated content. Keep the combined narration around 55–65 Hindi words, enough for approximately 30 seconds of natural narration.
-All durationSec values must be positive integers and sum to exactly 30. Prefer balanced scene durations of about 3–4 seconds.
+Across all scenes, narration must preserve the complete story in order without adding unrelated content. Keep the combined narration around 110–125 Hindi words, enough for approximately one minute of natural narration.
+All durationSec values must be positive integers and sum to exactly 60. Prefer balanced scene durations of about 5–8 seconds.
 Do not include markdown fences or text outside the JSON object.
 """
         private const val TEXT_MODEL = "gemini-3.5-flash-lite"
@@ -66,9 +66,9 @@ Do not include markdown fences or text outside the JSON object.
                 add(Scene(id = item.optInt("id", i + 1), narration = item.getString("narration"), visualPrompt = item.optString("scene", item.optString("visualPrompt")), durationSec = item.getInt("durationSec")))
             }
         }
-        require(scenes.size in 8..10) { "Gemini must return 8, 9, or 10 scenes for a 30-second video." }
+        require(scenes.size in 8..10) { "Gemini must return 8, 9, or 10 scenes for a one-minute video." }
         require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() && it.narration.length <= 180 && it.visualPrompt.length <= 180 }) { "Gemini returned incomplete or overly long scene text." }
-        require(scenes.sumOf { it.durationSec } == 30) { "Scene durations must total exactly 30 seconds." }
+        require(scenes.sumOf { it.durationSec } == 60) { "Scene durations must total exactly 60 seconds." }
         return json.optString("title", "My Space Story") to scenes
     }
 
