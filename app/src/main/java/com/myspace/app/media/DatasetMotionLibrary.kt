@@ -37,7 +37,22 @@ internal object DatasetMotionLibrary {
 
     fun resolve(text: String): Profile? {
         val value = text.lowercase()
-        return profiles.firstOrNull { profile -> profile.aliases.any { value.contains(it) } }
+        // Prefer the most specific action phrase. English aliases use token
+        // boundaries so words such as "household" cannot accidentally match
+        // the action "hold"; Hindi aliases retain phrase matching.
+        return profiles.mapNotNull { profile ->
+            val matchedAlias = profile.aliases
+                .filter { alias ->
+                    if (alias.any { it in 'a'..'z' }) {
+                        Regex("(?<![a-z])${Regex.escape(alias)}(?:ing|ed|s)?(?![a-z])")
+                            .containsMatchIn(value)
+                    } else {
+                        value.contains(alias)
+                    }
+                }
+                .maxByOrNull { it.length }
+            matchedAlias?.let { profile to it.length }
+        }.maxByOrNull { it.second }?.first
     }
 
     fun profileFor(actionId: Int): Profile? = profiles.firstOrNull { it.actionId == actionId }
