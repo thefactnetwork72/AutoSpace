@@ -1607,7 +1607,7 @@ class SceneIllustrator {
             }
         }
 
-        drawInteractionReachArm(canvas, paint, prompt, cx, ground, bodyTop, shoulderY, hip, scale, palette)
+        drawInteractionReachArm(canvas, paint, prompt, action, cx, ground, bodyTop, shoulderY, hip, scale, palette)
 
         val headY = bodyTop + bob * 0.45f + if (action == 4) -3f * scale else 0f
         val faceX = cx + lean * 0.35f
