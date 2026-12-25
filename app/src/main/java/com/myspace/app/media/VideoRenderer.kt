@@ -39,7 +39,7 @@ import kotlin.math.max
 class VideoRenderer @Inject constructor(private val narrationGenerator: NarrationGenerator) {
     private data class VisualClip(val file: File, val durationMs: Long)
     private enum class TransitionEffect {
-        FADE, ZOOM, SLIDE_HORIZONTAL, SLIDE_VERTICAL, WIPE, CIRCLE_REVEAL, DIAGONAL_WIPE, FLASH
+        FADE, ZOOM, SLIDE_HORIZONTAL, SLIDE_VERTICAL, WIPE, CIRCLE_REVEAL, DIAGONAL_WIPE, FLASH, ROTATE_REVEAL, VERTICAL_WIPE
     }
 
     suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 720): File {
@@ -269,6 +269,22 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                     alpha = (190f * intensity).toInt().coerceIn(0, 190)
                 }
                 canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), overlay)
+            }
+            TransitionEffect.VERTICAL_WIPE -> {
+                canvas.drawBitmap(from, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                val save = canvas.save()
+                canvas.clipRect(0f, height * (1f - progress), width.toFloat(), height.toFloat())
+                canvas.drawBitmap(to, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                canvas.restoreToCount(save)
+            }
+            TransitionEffect.ROTATE_REVEAL -> {
+                canvas.drawBitmap(from, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                val save = canvas.save()
+                canvas.rotate((1f - progress) * -7f, width / 2f, height / 2f)
+                val inset = (1f - progress) * width * 0.12f
+                canvas.clipRect(inset, inset, width - inset, height - inset)
+                canvas.drawBitmap(to, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+                canvas.restoreToCount(save)
             }
         }
     }
