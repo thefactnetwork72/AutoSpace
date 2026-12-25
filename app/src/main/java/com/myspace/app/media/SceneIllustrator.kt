@@ -1048,6 +1048,44 @@ class SceneIllustrator {
     }
 
 
+    /** Draw a concrete object named by the current story beat beside the actor. */
+    private fun drawNarratedInteractionObject(c: Canvas, p: Paint, scene: Scene, t: Float) {
+        val text = (scene.narration + " " + scene.visualPrompt).lowercase()
+        val kind = when {
+            listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(text::contains) -> 1
+            listOf("book", "किताब", "पुस्तक", "notebook").any(text::contains) -> 2
+            listOf("phone", "mobile", "मोबाइल", "फोन").any(text::contains) -> 3
+            listOf("cup", "glass", "tea", "coffee", "चाय", "गिलास").any(text::contains) -> 4
+            listOf("plant", "seed", "sapling", "पौधा", "बीज").any(text::contains) -> 5
+            listOf("paintbrush", "brush", "paint", "ब्रश", "कूची").any(text::contains) -> 6
+            listOf("hammer", "हथौड़ा", "nail", "कील").any(text::contains) -> 7
+            listOf("broom", "झाड़ू", "mop", "पोछा").any(text::contains) -> 8
+            listOf("camera", "कैमरा", "photo", "तस्वीर").any(text::contains) -> 9
+            listOf("basket", "टोकरी", "harvest", "सब्जी", "vegetable").any(text::contains) -> 10
+            listOf("box", "डिब्बा", "carton", "package").any(text::contains) -> 11
+            listOf("laptop", "computer", "keyboard", "कंप्यूटर", "लैपटॉप").any(text::contains) -> 12
+            else -> 0
+        }
+        if (kind == 0) return
+        val phase = t * (Math.PI * 2.0).toFloat()
+        val x = 470f
+        val y = 870f + if (kind == 1) abs(kotlin.math.sin(phase)) * 25f else 0f
+        c.save(); c.translate(x, y)
+        when (kind) {
+            1 -> { p.color=0xFFE9A93D.toInt(); c.drawCircle(0f,0f,34f,p); p.color=0xFF604A39.toInt(); p.style=Paint.Style.STROKE; p.strokeWidth=3f; c.drawCircle(0f,0f,34f,p); p.style=Paint.Style.FILL }
+            2 -> { p.color=0xFFB94F45.toInt(); c.drawRoundRect(RectF(-42f,-52f,42f,4f),5f,5f,p); p.color=0xFFFFE9C2.toInt(); c.drawRect(-35f,-46f,35f,-3f,p); p.color=0xFF76523A.toInt(); c.drawLine(0f,-45f,0f,-4f,p) }
+            3 -> { p.color=0xFF252B35.toInt(); c.drawRoundRect(RectF(-17f,-60f,17f,4f),6f,6f,p); p.color=0xFF79C9D8.toInt(); c.drawRoundRect(RectF(-13f,-53f,13f,-5f),3f,3f,p) }
+            4 -> { p.color=0xFFE8D4B4.toInt(); c.drawRoundRect(RectF(-22f,-40f,22f,4f),5f,5f,p); p.color=0xFF76533B.toInt(); p.style=Paint.Style.STROKE; p.strokeWidth=5f; c.drawCircle(24f,-20f,11f,p); p.style=Paint.Style.FILL }
+            5 -> { p.color=0xFF9A6845.toInt(); c.drawRect(-18f,-3f,18f,12f,p); p.color=0xFF43845B.toInt(); c.drawLine(0f,-3f,0f,-55f,p); c.drawOval(RectF(-34f,-54f,-2f,-30f),p); c.drawOval(RectF(2f,-47f,34f,-22f),p) }
+            6,7,8 -> { p.color=0xFF76523A.toInt(); p.strokeWidth=9f; p.strokeCap=Paint.Cap.ROUND; c.drawLine(-4f,8f,22f,-58f,p); p.color=if(kind==6) 0xFFE1A65D.toInt() else 0xFF9AAAB3.toInt(); c.drawRoundRect(RectF(3f,-72f,38f,-54f),4f,4f,p) }
+            9 -> { p.color=0xFF343A43.toInt(); c.drawRoundRect(RectF(-36f,-28f,36f,5f),6f,6f,p); p.color=0xFF8BC6D2.toInt(); c.drawCircle(0f,-12f,11f,p) }
+            10 -> { p.color=0xFFB47A43.toInt(); c.drawRoundRect(RectF(-40f,-24f,40f,8f),7f,7f,p); p.color=0xFFE0A54E.toInt(); c.drawCircle(-17f,-31f,13f,p); c.drawCircle(13f,-36f,14f,p) }
+            11 -> { p.color=0xFFB9824F.toInt(); c.drawRect(-36f,-40f,36f,8f,p); p.color=0xFF805638.toInt(); c.drawLine(0f,-40f,0f,8f,p); c.drawLine(-36f,-17f,36f,-17f,p) }
+            12 -> { p.color=0xFF394B5B.toInt(); c.drawRoundRect(RectF(-42f,-52f,42f,-4f),5f,5f,p); p.color=0xFF8CCBD2.toInt(); c.drawRect(-35f,-46f,35f,-12f,p) }
+        }
+        c.restore()
+    }
+
     /** Draws additional catalog objects using lightweight Canvas primitives. */
     private fun drawExpandedProp(c: Canvas, p: Paint, prop: String) {
         val category = expandedObjectCatalog.firstOrNull { it.startsWith("$prop|") }?.substringAfterLast('|').orEmpty()
@@ -2467,6 +2505,9 @@ class SceneIllustrator {
                 canvas.translate((base.width - sw) / 2f + panX, (base.height - sh) / 2f + panY)
                 canvas.scale(zoom, zoom)
                 drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t)
+                canvas.save(); canvas.scale(base.width / 720f, base.height / 1280f)
+                drawNarratedInteractionObject(canvas, p, scene, t)
+                canvas.restore()
                 drawSupportingCharacters(canvas, p, prompt, base.width, base.height, scene.characterSeed, scene.id, t)
                 canvas.save()
                 canvas.scale(base.width / 720f, base.height / 1280f)
