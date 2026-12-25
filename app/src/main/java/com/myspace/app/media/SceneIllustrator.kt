@@ -2036,7 +2036,9 @@ class SceneIllustrator {
         val frameCount = ((durationMs.coerceAtLeast(1L) * fps) / 1000L).toInt().coerceIn(1, 240)
         val frameDuration = durationMs / frameCount
         val remainder = durationMs % frameCount
-        val narration = scene.narration.lowercase()
+        // The storyboard visual prompt can describe an action that the spoken line does not repeat.
+        // Use both sources so the character animation follows the actual scene direction.
+        val narration = (scene.narration + " " + scene.visualPrompt).lowercase()
         // Select a motion grammar from the meaning/action of the narration, not storyboard keywords.
         val profile = when {
             listOf("walk", "चल", "यात्रा", "सफर", "आगे बढ़", "journey", "travel").any(narration::contains) -> 1
