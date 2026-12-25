@@ -1128,18 +1128,29 @@ class SceneIllustrator {
         val handY = when (action) {
             13 -> shoulderY + 62f * scale
             14 -> bodyTop + 4f * scale
-            15 -> hip - 30f * scale + wave * 8f * scale
-            16 -> hip + 12f * scale
-            19 -> bodyTop + 22f * scale + wave * 8f * scale
-            20 -> hip + 28f * scale + wave * 8f * scale
-            22, 24, 26 -> hip - 20f * scale
+            15 -> hip - 30f * scale + motion.armLift * 0.18f
+            16 -> hip - 8f * scale + motion.armLift * 0.12f
+            19 -> bodyTop + 22f * scale + motion.armLift * 0.12f
+            20 -> hip + 18f * scale - wave * 8f * scale
+            22 -> hip - 28f * scale + wave * 6f * scale
             23 -> bodyTop + 10f * scale
+            24 -> hip - 32f * scale + wave * 5f * scale
             25 -> bodyTop + 36f * scale
+            26 -> hip - 20f * scale
+            33, 34 -> hip - 20f * scale
+            35, 36, 37 -> shoulderY + 34f * scale
+            70 -> hip - 42f * scale - (abs(wave) * 20f * scale + motion.armLift * 0.12f)
+            71 -> hip + 12f * scale
+            72 -> hip - 24f * scale
+            73 -> shoulderY + 42f * scale + motion.armLift * 0.08f
+            74 -> hip - 42f * scale + kotlin.math.sin(phase * 4f) * 12f * scale
             else -> shoulderY + 40f * scale
         }
         val handX = cx + when (action) {
-            14 -> 40f; 15, 24 -> 72f; 16 -> 68f; 19 -> 112f; 20 -> 78f
-            22 -> 66f; 23 -> 34f; 25 -> 26f; 26 -> 12f
+            14 -> 40f; 15 -> 72f; 16 -> 68f; 19 -> 112f; 20 -> 78f
+            22 -> 66f; 23 -> 34f; 24 -> 82f; 25 -> 26f; 26 -> 48f
+            70 -> 46f; 71 -> 82f; 72 -> 56f; 73 -> 90f; 74 -> 86f
+            33, 34 -> 80f; 35, 36, 37 -> 104f
             else -> 62f
         } * scale
         // Keep the contact point on the same composition transform as the actor.
