@@ -2695,8 +2695,14 @@ class SceneIllustrator {
             ).any(narration::contains)) 8 else 0
         }
         val datasetProfile = DatasetMotionLibrary.resolve(narration + " " + scene.actionDescription)
+        // Prefer a dataset-backed verb, then the most specific catalog phrase;
+        // only fall back to the broad detector when neither finds a clear action.
+        val catalogAction = activityCatalog
+            .filter { narration.contains(it.phrase) }
+            .maxByOrNull { it.phrase.length }
+            ?.actionId
         val action = datasetProfile?.actionId
-            ?: activityCatalog.firstOrNull { narration.contains(it.phrase) }?.actionId
+            ?: catalogAction
             ?: detectedAction
         val frames = ArrayList<Pair<File, Long>>(frameCount)
         try {
