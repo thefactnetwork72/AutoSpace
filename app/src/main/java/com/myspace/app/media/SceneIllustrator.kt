@@ -1305,7 +1305,7 @@ class SceneIllustrator {
         val ground = if (indoor) height * 0.88f else height * 0.91f
         val scale = if (indoor) 0.88f else 1f
         // The hybrid motion engine evaluates deterministic action keyframes for each exported frame.
-        val motion = ProceduralMotionEngine.evaluate(action, t, 1f)
+        val motion = ProceduralMotionEngine.evaluate(action, t, scale)
         val movementPhase = t * (Math.PI * 2.0).toFloat()
         val isClimbing = motion.family == ProceduralMotionEngine.Family.CLIMB
         val travelX = motion.rootX
