@@ -77,7 +77,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 "Narration timeline does not match the scene count. Generate narration again."
             }
 
-            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, illustrationStyle, logoFile)
+            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, frameRate, illustrationStyle, logoFile)
             val images = visualClips.map { clip ->
                 val item = MediaItem.Builder().setUri(Uri.fromFile(clip.file))
                     .setImageDurationMs(clip.durationMs).build()
@@ -155,6 +155,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         sceneDurationsMs: List<Long>,
         width: Int,
         height: Int,
+        frameRate: Int,
         illustrationStyle: IllustrationStyle,
         logoFile: File?
     ): List<VisualClip> = withContext(Dispatchers.IO) {
@@ -171,7 +172,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             val animatedScenes = scenes.mapIndexed { index, scene ->
                 val contentDuration = (sceneDurationsMs[index] - transitionDurations[index]).coerceAtLeast(1L)
                 val animatedDir = File(folder, "animated_scene_${index}").apply { mkdirs() }
-                illustrator.renderAnimatedFrames(scene, animatedDir, contentDuration, 8, illustrationStyle, logoFile, width, height)
+                illustrator.renderAnimatedFrames(scene, animatedDir, contentDuration, frameRate.coerceIn(25, 30), illustrationStyle, logoFile, width, height)
             }
 
             scenes.forEachIndexed { index, _ ->
@@ -188,7 +189,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                     var incomingBitmap: Bitmap? = null
                     try {
                         // Never emit zero-duration transition clips for very short narration scenes.
-                        val desiredFrames = ((transitionDuration * 30L) / 1000L).toInt().coerceAtLeast(1)
+                        val desiredFrames = ((transitionDuration * frameRate.coerceIn(25, 30)) / 1000L).toInt().coerceAtLeast(1)
                         val frameCount = minOf(desiredFrames, transitionDuration.toInt().coerceAtLeast(1))
                         val frameDuration = transitionDuration / frameCount
                         val remainder = transitionDuration % frameCount
