@@ -24,6 +24,262 @@ enum class IllustrationStyle {
 }
 
 class SceneIllustrator {
+
+    // 250+ additional offline props. Each entry is: id|prompt keywords|visual family.
+    private val expandedObjectCatalog = listOf(
+        "shirt|shirt,कपड़े,clothes,clothing|clothing",
+        "tshirt|tshirt|clothing",
+        "jacket|jacket|clothing",
+        "coat|coat|clothing",
+        "dress|dress|clothing",
+        "gown|gown|clothing",
+        "saree|saree,साड़ी|clothing",
+        "kurta|kurta|clothing",
+        "kurti|kurti|clothing",
+        "trousers|trousers|clothing",
+        "jeans|jeans|clothing",
+        "shorts|shorts|clothing",
+        "skirt|skirt|clothing",
+        "sweater|sweater|clothing",
+        "hoodie|hoodie|clothing",
+        "scarf|scarf|clothing",
+        "tie|tie|clothing",
+        "belt|belt|clothing",
+        "cap|cap|clothing",
+        "hat|hat|clothing",
+        "gloves|gloves|clothing",
+        "socks|socks,मोज़े|clothing",
+        "uniform|uniform|clothing",
+        "raincoat|raincoat|clothing",
+        "apron|apron|clothing",
+        "shoes|shoes,जूते,shoe|footwear",
+        "sneakers|sneakers|footwear",
+        "boots|boots,बूट|footwear",
+        "sandals|sandals|footwear",
+        "slippers|slippers|footwear",
+        "heels|heels|footwear",
+        "flip_flops|flip flops,flip_flops|footwear",
+        "loafers|loafers|footwear",
+        "running_shoes|running shoes,running_shoes|footwear",
+        "school_shoes|school shoes,school_shoes|footwear",
+        "safety_boots|safety boots,safety_boots|footwear",
+        "hiking_boots|hiking boots,hiking_boots|footwear",
+        "formal_shoes|formal shoes,formal_shoes|footwear",
+        "sports_shoes|sports shoes,sports_shoes|footwear",
+        "clogs|clogs|footwear",
+        "moccasins|moccasins|footwear",
+        "ankle_boots|ankle boots,ankle_boots|footwear",
+        "wellington_boots|wellington boots,wellington_boots|footwear",
+        "shoe_polish|shoe polish,shoe_polish|footwear",
+        "shoelaces|shoelaces|footwear",
+        "hammer|hammer,हथौड़ा|hand_tools",
+        "wrench|wrench,रिंच,spanner|hand_tools",
+        "spanner|spanner,पाना|hand_tools",
+        "screwdriver|screwdriver,पेचकस|hand_tools",
+        "pliers|pliers,प्लास|hand_tools",
+        "wire_cutter|wire cutter,wire_cutter|hand_tools",
+        "handsaw|handsaw|hand_tools",
+        "hacksaw|hacksaw|hand_tools",
+        "chisel|chisel|hand_tools",
+        "hand_drill|hand drill,hand_drill|hand_tools",
+        "tape_measure|tape measure,tape_measure|hand_tools",
+        "measuring_tape|measuring tape,measuring_tape|hand_tools",
+        "level|level|hand_tools",
+        "utility_knife|utility knife,utility_knife|hand_tools",
+        "claw_hammer|claw hammer,claw_hammer|hand_tools",
+        "rubber_mallet|rubber mallet,rubber_mallet|hand_tools",
+        "adjustable_wrench|adjustable wrench,adjustable_wrench|hand_tools",
+        "socket_wrench|socket wrench,socket_wrench|hand_tools",
+        "allen_key|allen key,allen_key|hand_tools",
+        "hex_key|hex key,hex_key|hand_tools",
+        "file_tool|file tool,file_tool|hand_tools",
+        "clamp|clamp|hand_tools",
+        "vise|vise|hand_tools",
+        "crowbar|crowbar|hand_tools",
+        "pry_bar|pry bar,pry_bar|hand_tools",
+        "paint_scraper|paint scraper,paint_scraper|hand_tools",
+        "putty_knife|putty knife,putty_knife|hand_tools",
+        "staple_gun|staple gun,staple_gun|hand_tools",
+        "electric_drill|electric drill,electric_drill|power_tools",
+        "impact_driver|impact driver,impact_driver|power_tools",
+        "circular_saw|circular saw,circular_saw|power_tools",
+        "jigsaw|jigsaw|power_tools",
+        "angle_grinder|angle grinder,angle_grinder|power_tools",
+        "sander|sander|power_tools",
+        "heat_gun|heat gun,heat_gun|power_tools",
+        "chainsaw|chainsaw|power_tools",
+        "nail_gun|nail gun,nail_gun|power_tools",
+        "air_compressor|air compressor,air_compressor|power_tools",
+        "rotary_tool|rotary tool,rotary_tool|power_tools",
+        "power_washer|power washer,power_washer|power_tools",
+        "welding_machine|welding machine,welding_machine|power_tools",
+        "bench_grinder|bench grinder,bench_grinder|power_tools",
+        "table_saw|table saw,table_saw|power_tools",
+        "saucepan|saucepan|kitchen",
+        "frying_pan|frying pan,frying_pan|kitchen",
+        "pressure_cooker|pressure cooker,pressure_cooker|kitchen",
+        "kettle|kettle|kitchen",
+        "teapot|teapot|kitchen",
+        "plate|plate|kitchen",
+        "bowl|bowl|kitchen",
+        "spoon|spoon|kitchen",
+        "fork|fork|kitchen",
+        "knife|knife,चाकू|kitchen",
+        "ladle|ladle|kitchen",
+        "spatula|spatula|kitchen",
+        "whisk|whisk|kitchen",
+        "rolling_pin|rolling pin,rolling_pin|kitchen",
+        "cutting_board|cutting board,cutting_board|kitchen",
+        "colander|colander|kitchen",
+        "grater|grater|kitchen",
+        "peeler|peeler|kitchen",
+        "mixer|mixer|kitchen",
+        "blender|blender|kitchen",
+        "toaster|toaster|kitchen",
+        "refrigerator|refrigerator|kitchen",
+        "oven|oven|kitchen",
+        "lunchbox|lunchbox|kitchen",
+        "sofa|sofa|furniture",
+        "armchair|armchair|furniture",
+        "stool|stool|furniture",
+        "dining_table|dining table,dining_table|furniture",
+        "desk|desk|furniture",
+        "wardrobe|wardrobe|furniture",
+        "cupboard|cupboard|furniture",
+        "bookshelf|bookshelf|furniture",
+        "bed|bed|furniture",
+        "bunk_bed|bunk bed,bunk_bed|furniture",
+        "mattress|mattress|furniture",
+        "drawer|drawer|furniture",
+        "cabinet|cabinet|furniture",
+        "bench|bench|furniture",
+        "side_table|side table,side_table|furniture",
+        "coffee_table|coffee table,coffee_table|furniture",
+        "shoe_rack|shoe rack,shoe_rack|furniture",
+        "coat_stand|coat stand,coat_stand|furniture",
+        "dresser|dresser|furniture",
+        "shelf|shelf|furniture",
+        "television|television|electronics",
+        "monitor|monitor|electronics",
+        "keyboard|keyboard|electronics",
+        "mouse|mouse|electronics",
+        "printer|printer|electronics",
+        "speaker|speaker|electronics",
+        "headphones|headphones|electronics",
+        "earbuds|earbuds|electronics",
+        "tablet|tablet|electronics",
+        "smartwatch|smartwatch|electronics",
+        "charger|charger|electronics",
+        "power_bank|power bank,power_bank|electronics",
+        "router|router|electronics",
+        "remote_control|remote control,remote_control|electronics",
+        "flashlight|flashlight|electronics",
+        "desk_fan|desk fan,desk_fan|electronics",
+        "air_conditioner|air conditioner,air_conditioner|electronics",
+        "washing_machine|washing machine,washing_machine|electronics",
+        "microwave|microwave|electronics",
+        "vacuum_cleaner|vacuum cleaner,vacuum_cleaner|electronics",
+        "cricket_bat|cricket bat,cricket_bat,बल्ला|sports",
+        "cricket_ball|cricket ball,cricket_ball|sports",
+        "stumps|stumps|sports",
+        "football|football,फुटबॉल|sports",
+        "basketball|basketball|sports",
+        "volleyball|volleyball|sports",
+        "tennis_racket|tennis racket,tennis_racket|sports",
+        "badminton_racket|badminton racket,badminton_racket|sports",
+        "shuttlecock|shuttlecock|sports",
+        "hockey_stick|hockey stick,hockey_stick|sports",
+        "baseball_bat|baseball bat,baseball_bat|sports",
+        "golf_club|golf club,golf_club|sports",
+        "skateboard|skateboard|sports",
+        "skipping_rope|skipping rope,skipping_rope|sports",
+        "dumbbell|dumbbell|sports",
+        "barbell|barbell|sports",
+        "yoga_mat|yoga mat,yoga_mat|sports",
+        "helmet|helmet|sports",
+        "boxing_gloves|boxing gloves,boxing_gloves|sports",
+        "frisbee|frisbee|sports",
+        "watering_can|watering can,watering_can|garden",
+        "garden_hose|garden hose,garden_hose|garden",
+        "spade|spade,फावड़ा|garden",
+        "shovel|shovel,बेलचा|garden",
+        "rake|rake,रेक|garden",
+        "hoe|hoe|garden",
+        "pruning_shears|pruning shears,pruning_shears|garden",
+        "garden_fork|garden fork,garden_fork|garden",
+        "lawn_mower|lawn mower,lawn_mower|garden",
+        "wheelbarrow|wheelbarrow|garden",
+        "flower_pot|flower pot,flower_pot|garden",
+        "seed_packet|seed packet,seed_packet|garden",
+        "plant_sprayer|plant sprayer,plant_sprayer|garden",
+        "garden_gloves|garden gloves,garden_gloves|garden",
+        "trowel|trowel|garden",
+        "axe|axe,कुल्हाड़ी|garden",
+        "sickle|sickle,दरांती|garden",
+        "pitchfork|pitchfork|garden",
+        "hedge_trimmer|hedge trimmer,hedge_trimmer|garden",
+        "compost_bin|compost bin,compost_bin|garden",
+        "brick|brick|construction",
+        "cement_bag|cement bag,cement_bag|construction",
+        "paint_bucket|paint bucket,paint_bucket|construction",
+        "paint_brush|paint brush,paint_brush,ब्रश|construction",
+        "paint_roller|paint roller,paint_roller|construction",
+        "ladder|ladder,सीढ़ी|construction",
+        "scaffolding|scaffolding|construction",
+        "wheelbarrow|wheelbarrow|construction",
+        "concrete_mixer|concrete mixer,concrete_mixer|construction",
+        "hard_hat|hard hat,hard_hat|construction",
+        "safety_vest|safety vest,safety_vest|construction",
+        "safety_goggles|safety goggles,safety_goggles|construction",
+        "pipe|pipe|construction",
+        "wood_plank|wood plank,wood_plank|construction",
+        "steel_beam|steel beam,steel_beam|construction",
+        "tile|tile|construction",
+        "roof_shingle|roof shingle,roof_shingle|construction",
+        "tool_belt|tool belt,tool_belt|construction",
+        "measuring_square|measuring square,measuring_square|construction",
+        "plumb_bob|plumb bob,plumb_bob|construction",
+        "scooter|scooter|transport",
+        "bicycle_helmet|bicycle helmet,bicycle_helmet|transport",
+        "car_tire|car tire,car_tire|transport",
+        "steering_wheel|steering wheel,steering_wheel|transport",
+        "car_battery|car battery,car_battery|transport",
+        "fuel_can|fuel can,fuel_can|transport",
+        "traffic_cone|traffic cone,traffic_cone|transport",
+        "road_sign|road sign,road_sign|transport",
+        "bus|bus|transport",
+        "truck|truck|transport",
+        "van|van|transport",
+        "tractor|tractor|transport",
+        "rickshaw|rickshaw|transport",
+        "delivery_cart|delivery cart,delivery_cart|transport",
+        "shopping_cart|shopping cart,shopping_cart|transport",
+        "stroller|stroller|transport",
+        "skateboard_ramp|skateboard ramp,skateboard_ramp|transport",
+        "suitcase_trolley|suitcase trolley,suitcase_trolley|transport",
+        "life_jacket|life jacket,life_jacket|transport",
+        "paddle|paddle|transport",
+        "pencil|pencil|office_school",
+        "pen|pen|office_school",
+        "marker|marker|office_school",
+        "crayon|crayon|office_school",
+        "eraser|eraser|office_school",
+        "ruler|ruler|office_school",
+        "notebook|notebook|office_school",
+        "diary|diary|office_school",
+        "folder|folder|office_school",
+        "clipboard|clipboard|office_school",
+        "scissors|scissors,कैंची|office_school",
+        "glue_bottle|glue bottle,glue_bottle|office_school",
+        "stapler|stapler|office_school",
+        "paper_clip|paper clip,paper_clip|office_school",
+        "calculator|calculator|office_school",
+        "school_bag|school bag,school_bag|office_school",
+        "lunch_bag|lunch bag,lunch_bag|office_school",
+        "globe|globe|office_school",
+        "whiteboard|whiteboard|office_school",
+        "chalk|chalk|office_school"
+    )
     fun create(scene: Scene, output: File, includeStaticSubject: Boolean = true, style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR, includeSceneElements: Boolean = true) {
         output.parentFile?.mkdirs()
         val width = 720
@@ -311,7 +567,12 @@ class SceneIllustrator {
             "bookstack" to listOf("library", "books", "knowledge", "education"),
             "stethoscope" to listOf("doctor", "medical", "health", "hospital")
         )
-        val candidates = groups.filter { (_, words) -> words.any(prompt::contains) }.map { it.first }.toMutableList()
+        val expandedMatches = expandedObjectCatalog.mapNotNull { entry ->
+            val parts = entry.split('|')
+            val keywords = parts.getOrNull(1).orEmpty().split(',')
+            if (keywords.any { it.isNotBlank() && prompt.contains(it) }) parts.firstOrNull() else null
+        }
+        val candidates = (groups.filter { (_, words) -> words.any(prompt::contains) }.map { it.first } + expandedMatches).toMutableList()
         candidates += if (indoor) listOf("lamp", "chair", "plant", "book", "cup") else listOf("tree", "bicycle", "sign", "ball", "flower")
         val random = Random(sceneId xor prompt.hashCode())
         candidates.distinct().shuffled(random).take(2 + random.nextInt(2)).forEachIndexed { index, prop ->
@@ -352,11 +613,104 @@ class SceneIllustrator {
                 "candle" -> { p.color=0xFFFFE6B0.toInt(); c.drawRoundRect(RectF(20f,-68f,58f,0f),6f,6f,p); p.color=0xFFFFB84D.toInt(); c.drawOval(RectF(28f,-94f,50f,-62f),p) }
                 "binoculars" -> { p.color=0xFF4C5964.toInt(); c.drawRoundRect(RectF(0f,-76f,94f,-24f),14f,14f,p); p.color=0xFF87B8C4.toInt(); c.drawCircle(24f,-50f,18f,p); c.drawCircle(70f,-50f,18f,p) }
                 "bookstack" -> { p.color=0xFFB94F45.toInt(); c.drawRect(0f,-30f,100f,-8f,p); p.color=0xFF527DA8.toInt(); c.drawRect(12f,-58f,108f,-34f,p); p.color=0xFF6B8B55.toInt(); c.drawRect(-4f,-84f,88f,-62f,p) }
+                else -> drawExpandedProp(c, p, prop)
             }
             c.restore()
         }
     }
 
+
+    /** Draws additional catalog objects using lightweight Canvas primitives. */
+    private fun drawExpandedProp(c: Canvas, p: Paint, prop: String) {
+        val category = expandedObjectCatalog.firstOrNull { it.startsWith("$prop|") }?.substringAfterLast('|').orEmpty()
+        val dark = 0xFF39434B.toInt()
+        val metal = 0xFF9AAAB3.toInt()
+        val accent = 0xFFCB7650.toInt()
+        when (category) {
+            "hand_tools", "power_tools" -> {
+                p.color = if (prop.contains("hammer") || prop.contains("mallet")) 0xFF9B6948.toInt() else dark
+                c.drawRoundRect(RectF(35f,-88f,48f,-2f),5f,5f,p)
+                p.color = if (prop.contains("wrench") || prop.contains("spanner") || prop.contains("pliers") || prop.contains("cutter")) metal else accent
+                when {
+                    prop.contains("wrench") || prop.contains("spanner") || prop.contains("pliers") || prop.contains("cutter") -> {
+                        p.style=Paint.Style.STROKE; p.strokeWidth=12f
+                        c.drawOval(RectF(8f,-116f,78f,-60f),p); c.drawLine(43f,-72f,43f,-4f,p); p.style=Paint.Style.FILL
+                    }
+                    prop.contains("saw") || prop.contains("chainsaw") -> {
+                        c.drawRoundRect(RectF(0f,-92f,105f,-72f),5f,5f,p)
+                        p.color=metal; for(i in 0..7) c.drawLine(i*13f,-72f,i*13f+7f,-60f,p)
+                    }
+                    prop.contains("drill") || prop.contains("driver") || prop.contains("grinder") -> {
+                        c.drawRoundRect(RectF(10f,-110f,88f,-65f),9f,9f,p); c.drawRect(42f,-65f,60f,-22f,p); c.drawRect(82f,-96f,108f,-86f,p)
+                    }
+                    else -> c.drawRoundRect(RectF(5f,-122f,100f,-96f),6f,6f,p)
+                }
+            }
+            "clothing" -> {
+                p.color=accent
+                val garment=Path().apply { moveTo(22f,-112f); lineTo(5f,-88f); lineTo(22f,-72f); lineTo(30f,-82f); lineTo(30f,0f); lineTo(82f,0f); lineTo(82f,-82f); lineTo(92f,-72f); lineTo(108f,-88f); lineTo(90f,-112f); lineTo(68f,-124f); lineTo(44f,-124f); close() }
+                c.drawPath(garment,p)
+                p.color=0xFFFFD9B8.toInt(); c.drawLine(56f,-118f,56f,-5f,p)
+            }
+            "footwear" -> {
+                p.color=if(prop.contains("boot")) dark else accent
+                c.drawRoundRect(RectF(8f,-58f,100f,-16f),18f,18f,p)
+                c.drawOval(RectF(58f,-48f,118f,-8f),p)
+                p.color=0xFFE8D8C4.toInt(); c.drawRect(15f,-17f,108f,-9f,p)
+                if(prop.contains("lace") || prop.contains("sneaker") || prop.contains("shoe")) { p.color=0xFFFFFFFF.toInt(); for(i in 0..2)c.drawLine(48f,-48f+i*8f,70f,-42f+i*8f,p) }
+            }
+            "kitchen" -> {
+                p.color=if(prop.contains("knife") || prop.contains("spoon") || prop.contains("fork") || prop.contains("ladle")) metal else accent
+                if(prop.contains("knife") || prop.contains("spoon") || prop.contains("fork") || prop.contains("ladle") || prop.contains("spatula")) {
+                    c.drawRoundRect(RectF(38f,-70f,48f,0f),4f,4f,p); c.drawOval(RectF(22f,-112f,64f,-62f),p)
+                } else {
+                    c.drawRoundRect(RectF(8f,-88f,100f,-8f),14f,14f,p); p.color=metal; c.drawArc(RectF(22f,-112f,86f,-68f),180f,180f,false,p)
+                }
+            }
+            "furniture" -> {
+                p.color=0xFF936A4E.toInt(); c.drawRect(8f,-78f,105f,-66f,p); c.drawRect(12f,-130f,25f,-70f,p)
+                c.drawRect(88f,-130f,101f,-70f,p); c.drawRect(16f,-66f,25f,0f,p); c.drawRect(88f,-66f,97f,0f,p)
+            }
+            "electronics" -> {
+                p.color=dark; c.drawRoundRect(RectF(8f,-112f,105f,-20f),10f,10f,p)
+                p.color=0xFF83C7D5.toInt(); c.drawRoundRect(RectF(15f,-104f,98f,-32f),6f,6f,p)
+                p.color=metal; c.drawRect(48f,-20f,64f,-5f,p); c.drawRect(30f,-5f,82f,0f,p)
+            }
+            "sports" -> {
+                p.color=accent
+                if(prop.contains("bat") || prop.contains("stick") || prop.contains("club") || prop.contains("racket")) {
+                    p.strokeWidth=13f; p.strokeCap=Paint.Cap.ROUND; c.drawLine(22f,-12f,80f,-120f,p)
+                    p.color=metal; p.style=Paint.Style.STROKE; p.strokeWidth=5f; c.drawOval(RectF(45f,-145f,105f,-95f),p); p.style=Paint.Style.FILL
+                } else { c.drawCircle(54f,-62f,43f,p); p.color=0xFFFFFFFF.toInt(); p.style=Paint.Style.STROKE; p.strokeWidth=3f; c.drawCircle(54f,-62f,28f,p); p.style=Paint.Style.FILL }
+            }
+            "garden" -> {
+                p.color=0xFF76533B.toInt(); c.drawRect(43f,-80f,54f,0f,p)
+                p.color=0xFF43845B.toInt(); c.drawCircle(48f,-100f,28f,p)
+                p.color=metal; c.drawLine(48f,-28f,100f,-92f,p); c.drawLine(86f,-105f,108f,-85f,p)
+            }
+            "construction" -> {
+                p.color=0xFFB66F4A.toInt(); c.drawRect(5f,-80f,105f,0f,p)
+                p.color=0xFFFFD7A2.toInt(); c.drawLine(5f,-52f,105f,-52f,p); c.drawLine(54f,-80f,54f,0f,p)
+            }
+            "transport" -> {
+                p.color=accent; c.drawRoundRect(RectF(0f,-80f,120f,-22f),15f,15f,p)
+                p.color=dark; c.drawCircle(26f,-14f,15f,p); c.drawCircle(94f,-14f,15f,p)
+                p.color=0xFFE7F0F2.toInt(); c.drawRect(18f,-72f,48f,-46f,p); c.drawRect(70f,-72f,100f,-46f,p)
+            }
+            "office_school" -> {
+                p.color=if(prop.contains("pen") || prop.contains("pencil") || prop.contains("marker") || prop.contains("crayon")) accent else 0xFF547A9B.toInt()
+                if(prop.contains("pen") || prop.contains("pencil") || prop.contains("marker") || prop.contains("crayon")) {
+                    c.save(); c.rotate(-22f,55f,-55f); c.drawRoundRect(RectF(45f,-120f,62f,-10f),6f,6f,p); p.color=metal; c.drawCircle(53f,-118f,8f,p); c.restore()
+                } else {
+                    c.drawRoundRect(RectF(8f,-110f,100f,-4f),6f,6f,p); p.color=0xFFFFE7B5.toInt(); for(i in 0..4)c.drawLine(20f,-88f+i*18f,88f,-88f+i*18f,p)
+                }
+            }
+        }
+        // Small identifying marks make same-family objects visually distinct.
+        p.color=0x66504A42
+        val mark=(prop.hashCode().absoluteValue%5).toFloat()
+        c.drawCircle(112f,-118f,3f+mark,p)
+    }
 
     /** Adds small supporting people so crowd, family and teamwork scenes are not always solo. */
     private fun drawSupportingCharacters(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, seed: Int, sceneId: Int, t: Float) {
