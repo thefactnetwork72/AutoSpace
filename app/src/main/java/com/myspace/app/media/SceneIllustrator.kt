@@ -1050,7 +1050,7 @@ class SceneIllustrator {
 
     /** Draw a concrete object named by the current story beat beside the actor. */
     private fun drawNarratedInteractionObject(c: Canvas, p: Paint, scene: Scene, t: Float) {
-        val text = (scene.narration + " " + scene.visualPrompt).lowercase()
+        val text = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ")).lowercase()
         val kind = when {
             listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(text::contains) -> 1
             listOf("book", "किताब", "पुस्तक", "notebook").any(text::contains) -> 2
@@ -1327,7 +1327,7 @@ class SceneIllustrator {
     private fun drawAnimatedSubject(
         canvas: Canvas, scene: Scene, t: Float, action: Int, paint: Paint, style: IllustrationStyle
     ) {
-        val prompt = (scene.visualPrompt + " " + scene.narration).lowercase()
+        val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.subjectDescription + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ") + " " + scene.environmentDescription).lowercase()
         val people = listOf("person", "people", "man", "woman", "boy", "girl", "child",
             "student", "teacher", "farmer", "worker", "family", "mother", "father",
             "friend", "traveler", "traveller", "character", "hero", "व्यक्ति", "लड़का", "लड़की",
@@ -2253,7 +2253,7 @@ class SceneIllustrator {
         val remainder = durationMs % frameCount
         // The storyboard visual prompt can describe an action that the spoken line does not repeat.
         // Use both sources so the character animation follows the actual scene direction.
-        val narration = (scene.narration + " " + scene.visualPrompt).lowercase()
+        val narration = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ") + " " + scene.subjectDescription).lowercase()
         // Select a motion grammar from the meaning/action of the narration, not storyboard keywords.
         val profile = when {
             listOf("walk", "चल", "यात्रा", "सफर", "आगे बढ़", "journey", "travel").any(narration::contains) -> 1
@@ -2450,7 +2450,7 @@ class SceneIllustrator {
                         canvas.drawOval(RectF(x, 180f + 70f * kotlin.math.sin(t * 6.28f), x + 110f, 205f + 70f * kotlin.math.sin(t * 6.28f)), p)
                     }
                 }
-                val prompt = scene.visualPrompt.lowercase()
+                val prompt = (scene.visualPrompt + " " + scene.environmentDescription).lowercase()
                 // Lightweight atmosphere follows the scene's visual description.
                 val weather = when {
                     listOf("snow", "winter", "बर्फ", "हिम").any(prompt::contains) -> 1
