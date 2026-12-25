@@ -2031,7 +2031,9 @@ class SceneIllustrator {
         val headY = bodyTop + bob * 0.45f + if (action == 4) -3f * scale else 0f
         val faceX = cx + lean * 0.35f
         // Small hand shapes make gestures readable instead of ending in blunt arm lines.
-        val handY = when (action) {
+        // Hand markers use the same endpoints as the articulated arm rig.
+        // Keeping left/right endpoints separate avoids floating hands on asymmetric tasks.
+        val rightHandY = when (action) {
             4 -> bodyTop + 25f * scale
             5 -> bodyTop + 28f * scale
             7 -> bodyTop - 28f * scale + wave * 13f * scale
@@ -2040,26 +2042,48 @@ class SceneIllustrator {
             11 -> shoulderY - 24f * scale
             13 -> shoulderY + 62f * scale
             14 -> bodyTop + 4f * scale
-            15 -> hip - 30f * scale + wave * 8f * scale
-            16 -> hip + 12f * scale
+            15 -> hip - 30f * scale + motion.armLift * 0.18f
+            16 -> hip - 8f * scale + motion.armLift * 0.12f
             17 -> shoulderY + 34f * scale
             18 -> hip - 2f * scale
-            19 -> bodyTop + 22f * scale + wave * 8f * scale
-            20 -> hip + 28f * scale + wave * 8f * scale
+            19 -> bodyTop + 22f * scale + motion.armLift * 0.12f
+            20 -> hip + 18f * scale - wave * 8f * scale
             21 -> bodyTop - 10f * scale - abs(wave) * 34f * scale
-            22, 24 -> hip - 20f * scale
+            22 -> hip - 28f * scale + wave * 6f * scale
             23 -> bodyTop + 10f * scale
+            24 -> hip - 32f * scale + wave * 5f * scale
             25 -> bodyTop + 36f * scale
             26 -> hip - 20f * scale
             28, 61 -> bodyTop - 48f * scale - kotlin.math.sin(phase) * 18f * scale
+            70 -> hip - 42f * scale - (abs(wave) * 20f * scale + motion.armLift * 0.12f)
+            71 -> hip + 12f * scale
+            72 -> hip - 24f * scale
+            73 -> shoulderY + 42f * scale + motion.armLift * 0.08f
+            74 -> hip - 42f * scale + kotlin.math.sin(phase * 4f) * 12f * scale
             in 27..67 -> shoulderY + 40f * scale + wave * 10f * scale
             else -> ground - 118f * scale
         }
-        val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13, 26 -> cx - 12f * scale; 17, 21 -> cx - 104f * scale; 19 -> cx - 70f * scale; 20 -> cx - 92f * scale; 23 -> cx - 34f * scale; else -> cx - 62f * scale }
-        val rightHandX = when (action) { 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; 13 -> cx + 12f * scale; 14 -> cx + 40f * scale; 15, 24 -> cx + 72f * scale; 16 -> cx + 68f * scale; 17, 21 -> cx + 104f * scale; 19 -> cx + 112f * scale; 20 -> cx + 78f * scale; 22 -> cx + 66f * scale; 23 -> cx + 34f * scale; 25 -> cx + 26f * scale; 26 -> cx + 12f * scale; else -> cx + 62f * scale }
+        val leftHandY = when (action) {
+            15 -> hip - 12f * scale
+            16 -> hip + 12f * scale
+            19 -> hip - 5f * scale
+            20 -> hip + 28f * scale + wave * 8f * scale
+            22 -> hip - 12f * scale
+            24 -> hip - 10f * scale
+            26 -> hip - 20f * scale
+            70 -> rightHandY
+            71 -> rightHandY
+            72 -> rightHandY
+            73 -> hip - 6f * scale
+            74 -> hip - 8f * scale
+            else -> rightHandY
+        }
+        val handY = rightHandY
+        val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13 -> cx - 12f * scale; 15 -> cx - 74f * scale; 16 -> cx - 78f * scale; 17, 21 -> cx - 104f * scale; 19 -> cx - 70f * scale; 20 -> cx - 92f * scale; 22 -> cx - 70f * scale; 23 -> cx - 34f * scale; 24 -> cx - 74f * scale; 26 -> cx - 48f * scale; 70 -> cx - 46f * scale; 71 -> cx - 82f * scale; 72 -> cx - 56f * scale; 73 -> cx - 68f * scale; 74 -> cx - 64f * scale; else -> cx - 62f * scale }
+        val rightHandX = when (action) { 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; 13 -> cx + 12f * scale; 14 -> cx + 40f * scale; 15 -> cx + 72f * scale; 16 -> cx + 68f * scale; 17, 21 -> cx + 104f * scale; 19 -> cx + 112f * scale; 20 -> cx + 78f * scale; 22 -> cx + 66f * scale; 23 -> cx + 34f * scale; 24 -> cx + 82f * scale; 25 -> cx + 26f * scale; 26 -> cx + 48f * scale; 70 -> cx + 46f * scale; 71 -> cx + 82f * scale; 72 -> cx + 56f * scale; 73 -> cx + 90f * scale; 74 -> cx + 86f * scale; else -> cx + 62f * scale }
         paint.color = palette[1]
-        canvas.drawCircle(leftHandX, handY + if (action == 1 || action == 2) stride * 0.25f else 0f, 9f * scale, paint)
-        canvas.drawCircle(rightHandX, handY + if (action == 1 || action == 2) -stride * 0.25f else 0f, 9f * scale, paint)
+        canvas.drawCircle(leftHandX, leftHandY, 9f * scale, paint)
+        canvas.drawCircle(rightHandX, rightHandY, 9f * scale, paint)
 
         // Draw the key prop at the point of interaction so the action reads clearly,
         // rather than showing a generic pose with no visible object being used.
