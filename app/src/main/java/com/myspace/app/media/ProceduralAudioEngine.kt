@@ -7,6 +7,7 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.tanh
 
 /**
  * Offline soundtrack mixer. Adds a quiet tonal background bed and scene-aware
@@ -93,8 +94,12 @@ class ProceduralAudioEngine {
                     val raw = (pcm[offset].toInt() and 255) or ((pcm[offset + 1].toInt() and 255) shl 8)
                     val voice = raw.toShort().toDouble() / 32768.0
                     val duck = if (abs(voice) > 0.012) 0.22 else 1.0
-                    val mixed = (voice + music * duck + effect * 0.55).coerceIn(-0.98, 0.98)
-                    val value = (mixed * 32767.0).toInt().coerceIn(-32768, 32767)
+                    val mixed = voice + music * duck + effect * 0.55
+                    // Smooth saturation preserves peaks without the harsh flat-topping
+                    // caused by hard clipping when narration and effects overlap.
+                    val limiterDrive = 1.15
+                    val limited = tanh(mixed * limiterDrive) / tanh(limiterDrive)
+                    val value = (limited * 32767.0).toInt().coerceIn(-32768, 32767)
                     pcm[offset] = (value and 255).toByte()
                     pcm[offset + 1] = ((value ushr 8) and 255).toByte()
                 }
