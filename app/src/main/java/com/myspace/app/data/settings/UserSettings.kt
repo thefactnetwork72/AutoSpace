@@ -41,7 +41,7 @@ class UserSettings @Inject constructor(
         runCatching { VideoFrameRate.valueOf(it[frameRateKey] ?: VideoFrameRate.FPS_30.name) }.getOrDefault(VideoFrameRate.FPS_30)
     }
     val videoQuality: Flow<VideoQuality> = context.settingsStore.data.map {
-        runCatching { VideoQuality.valueOf(it[videoQualityKey] ?: VideoQuality.P720.name) }.getOrDefault(VideoQuality.P720)
+        runCatching { VideoQuality.valueOf(it[videoQualityKey] ?: VideoQuality.P360.name) }.getOrDefault(VideoQuality.P360)
     }
     val audioLanguage: Flow<AudioLanguage> = context.settingsStore.data.map {
         runCatching { AudioLanguage.valueOf(it[audioLanguageKey] ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
