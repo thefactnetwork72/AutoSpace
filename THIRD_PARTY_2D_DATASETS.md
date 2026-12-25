@@ -14,6 +14,19 @@ The RGB/depth recordings are scientific-use-only and are not included. AutoSpace
 
 Dataset reference: Dreher, C. R. G., Wächter, M. and Asfour, T. (2020), "Learning Object-Action Relations from Bimanual Human Demonstration Using Graph Networks", IEEE RA-L 5(1), 187–194, DOI: 10.1109/LRA.2019.2949221.
 
+## Online hybrid motion library
+
+The Android renderer refreshes a small versioned catalog from:
+`https://raw.githubusercontent.com/thefactnetwork72/AutoSpace/main/motion-library/v1/index.json`
+
+- The online catalog currently contains compact KIT-derived 2D action/contact profiles only (13 actions); it is not raw pose footage or a FineGym keypoint sequence export.
+- `RemoteMotionLibrary` validates the schema and numeric ranges, limits response size, and caches the catalog in app-private storage.
+- `RenderWorker` refreshes the catalog before rendering. `ProceduralMotionEngine` uses online values when present, then falls back to local CC0-derived profiles if the network is unavailable.
+- The catalog can be updated independently of an APK release. Frame generation remains local and deterministic; no per-frame network requests are made.
+- The catalog is hosted in this repository; no third-party service key is required.
+
+FineGym's actual 2D keypoint sequences are **not yet published in this catalog or played by the Android rig**. They require a separate validated pose-to-rig adapter and must retain the CC BY 4.0 attribution below.
+
 ## FineGym-skeleton V2 — CC BY 4.0 2D keypoints
 
 Source: https://huggingface.co/datasets/Lozumi/FineGym-skeleton  
