@@ -36,6 +36,7 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
             // Refresh the small online motion catalog before frame generation.
             // The library falls back to its cached catalog if the network fails.
             RemoteMotionLibrary.refresh(applicationContext)
+            FineGymPoseLibrary.refresh(applicationContext)
             VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio, language, frameRate, quality, logoFile)
             Result.success(androidx.work.workDataOf(KEY_OUTPUT to output.absolutePath))
         } catch (error: Exception) {
