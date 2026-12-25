@@ -533,6 +533,32 @@ class SceneIllustrator {
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 88f * scale, shoulderY - 34f * scale + wave * 18f, paint)
                 canvas.drawLine(rightShoulderX, shoulderY, cx + 88f * scale, shoulderY - 34f * scale - wave * 18f, paint)
             }
+            13 -> { // reading: both forearms angle toward an imaginary open book
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 55f * scale, shoulderY + 42f * scale, paint)
+                canvas.drawLine(cx - 55f * scale, shoulderY + 42f * scale, cx - 12f * scale, shoulderY + 62f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 55f * scale, shoulderY + 42f * scale, paint)
+                canvas.drawLine(cx + 55f * scale, shoulderY + 42f * scale, cx + 12f * scale, shoulderY + 62f * scale, paint)
+            }
+            14 -> { // phone call: one hand stays beside the ear, the other rests naturally
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 62f * scale, hip - 5f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 40f * scale, bodyTop + 4f * scale, paint)
+            }
+            15 -> { // cooking: alternating small stirring movement
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 74f * scale, hip - 12f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 72f * scale, hip - 30f * scale + wave * 8f, paint)
+            }
+            16 -> { // gardening: reaching down toward a plant
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 78f * scale, hip + 12f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 68f * scale, hip - 8f * scale + wave * 5f, paint)
+            }
+            17 -> { // ball play: ready stance with arms open
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 104f * scale, shoulderY + 34f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 104f * scale, shoulderY + 34f * scale, paint)
+            }
+            18 -> { // resting: relaxed arms close to the body
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 58f * scale, hip - 2f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 58f * scale, hip - 2f * scale, paint)
+            }
             else -> {
                 val armSwing = when (action) { 1 -> stride * 0.72f; 2 -> stride * 0.82f; else -> wave * 9f }
                 val lift = if (action == 3) 8f else 0f
@@ -551,10 +577,16 @@ class SceneIllustrator {
             9 -> shoulderY - 44f * scale + wave * 5f * scale
             10, 12 -> bodyTop - 34f * scale
             11 -> shoulderY - 24f * scale
+            13 -> shoulderY + 62f * scale
+            14 -> bodyTop + 4f * scale
+            15 -> hip - 30f * scale + wave * 8f * scale
+            16 -> hip + 12f * scale
+            17 -> shoulderY + 34f * scale
+            18 -> hip - 2f * scale
             else -> ground - 118f * scale
         }
-        val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; else -> cx - 62f * scale }
-        val rightHandX = when (action) { 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; else -> cx + 62f * scale }
+        val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13 -> cx - 12f * scale; 17 -> cx - 104f * scale; else -> cx - 62f * scale }
+        val rightHandX = when (action) { 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; 13 -> cx + 12f * scale; 14 -> cx + 40f * scale; 15 -> cx + 72f * scale; 16 -> cx + 68f * scale; 17 -> cx + 104f * scale; else -> cx + 62f * scale }
         paint.color = palette[1]
         canvas.drawCircle(leftHandX, handY + if (action == 1 || action == 2) stride * 0.25f else 0f, 9f * scale, paint)
         canvas.drawCircle(rightHandX, handY + if (action == 1 || action == 2) -stride * 0.25f else 0f, 9f * scale, paint)
@@ -1137,6 +1169,12 @@ class SceneIllustrator {
             listOf("जश्न", "जीत गया", "जीत गई", "तालियाँ", "ताली", "उछल", "celebrate", "celebration", "cheer", "victory").any(narration::contains) -> 10
             listOf("समझा", "समझाया", "बता रहा", "बता रही", "समझाते", "व्याख्या", "explain", "explaining", "present").any(narration::contains) -> 11
             listOf("नाच", "नृत्य", "थिरक", "dance", "dancing").any(narration::contains) -> 12
+            listOf("पढ़ रहा", "पढ़ रही", "किताब पढ़", "पढ़ाई", "reading", "read a book", "studying").any(narration::contains) -> 13
+            listOf("फोन पर", "मोबाइल", "कॉल कर", "बात कर रहा", "बात कर रही", "phone", "calling", "talking on").any(narration::contains) -> 14
+            listOf("खाना बना", "खाना पक", "रसोई", "पका रहा", "पका रही", "cooking", "cook", "stirring").any(narration::contains) -> 15
+            listOf("पौधे लगा", "पानी दे रहा", "पानी दे रही", "बागवानी", "gardening", "watering plants", "planting").any(narration::contains) -> 16
+            listOf("गेंद खेल", "फुटबॉल", "क्रिकेट", "kick", "kicking", "playing ball", "throwing").any(narration::contains) -> 17
+            listOf("सो रहा", "सो रही", "आराम कर रहा", "आराम कर रही", "sleeping", "lying down", "resting").any(narration::contains) -> 18
             listOf("चल रहा", "चल रही", "चलते हुए", "चलकर", "चल पड़ा", "चल पड़ी", "यात्रा", "सफर", "आगे बढ़", "walk", "walking", "journey", "travel").any(narration::contains) -> 1
             else -> 0
         }
