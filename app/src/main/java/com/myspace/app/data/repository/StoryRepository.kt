@@ -84,8 +84,12 @@ class StoryRepository @Inject constructor(
     suspend fun saveToSaved(project: StoryProject): Long {
         val videoPath = project.videoPath ?: throw IllegalStateException("Render the video before saving.")
         val videoFile = File(videoPath)
-        if (!videoFile.exists()) throw IllegalStateException("Rendered video file is missing.")
-        GalleryExporter.publish(context, videoFile)
+        if (!videoFile.isFile || videoFile.length() <= 0L) {
+            throw IllegalStateException("Rendered video file is missing or empty.")
+        }
+        checkNotNull(GalleryExporter.publish(context, videoFile)) {
+            "Video could not be saved to the phone gallery. Check storage permission and free space, then try again."
+        }
         return dao.insert(StoryEntity(
             title = project.title,
             story = project.story,
