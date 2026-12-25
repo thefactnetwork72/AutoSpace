@@ -96,7 +96,7 @@ Do not include markdown fences or text outside the JSON object.
         }
         require(scenes.size in 8..10) { "Gemini must return 8, 9, or 10 scenes for a one-minute video." }
         require(scenes.map { it.id }.distinct().size == scenes.size) { "Every scene must have a unique ID. Duplicate scene IDs can overwrite scene images." }
-        require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() && it.narration.length <= 180 && it.visualPrompt.length <= 260 }) { "Gemini returned incomplete or overly long scene text." }
+        require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() && it.narration.length <= 180 && it.visualPrompt.length <= 260 && it.subjectDescription.isNotBlank() && it.actionDescription.isNotBlank() && it.environmentDescription.isNotBlank() }) { "Gemini returned an incomplete scene action plan. Regenerate scenes with a subject, physical action, and setting." }
         val totalDuration = scenes.sumOf { it.durationSec }
         require(totalDuration in 55..65) { "Scene durations must total approximately 60 seconds (55–65 seconds)." }
         return json.optString("title", "My Space Story") to scenes
