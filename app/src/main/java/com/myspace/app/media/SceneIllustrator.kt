@@ -1114,9 +1114,12 @@ class SceneIllustrator {
         val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.environmentDescription).lowercase()
         val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "कमरा", "घर", "रसोई").any(prompt::contains)
         val city = listOf("city", "town", "street", "market", "शहर", "सड़क", "बाजार").any(prompt::contains)
-        val scale = if (indoor) .88f else 1f
-        val cx = (if (city) 720f * .52f else 720f * .48f) + (scene.id.absoluteValue % 5 - 2) * 24f
-        val ground = if (indoor) 1280f * .88f else 1280f * .91f
+        val compositionSeed = (scene.visualPrompt + scene.actionDescription + scene.environmentDescription).hashCode()
+        val composition = Math.floorMod(compositionSeed, 5)
+        val centerRatio = floatArrayOf(0.44f, 0.50f, 0.56f, 0.41f, 0.59f)[composition]
+        val cx = 720f * centerRatio + if (city) 12f else 0f
+        val ground = if (indoor) 1280f * 0.88f else 1280f * 0.91f
+        val scale = (if (indoor) .88f else 1f) * floatArrayOf(0.94f, 1.00f, 1.07f, 1.03f, 1.03f)[composition]
         val motion = ProceduralMotionEngine.evaluate(action, t, scale)
         val hip = ground - 92f * scale
         val bodyTop = hip - 158f * scale
@@ -1139,9 +1142,10 @@ class SceneIllustrator {
             22 -> 66f; 23 -> 34f; 25 -> 26f; 26 -> 12f
             else -> 62f
         } * scale
-        // drawAnimatedSubject scales the complete character 1.18x around (cx, ground)
-        val transformedX = cx + (handX - cx) * 1.18f + motion.rootX
-        val transformedY = ground + (handY - ground) * 1.18f + motion.rootY
+        // Keep the contact point on the same composition transform as the actor.
+        val subjectZoom = floatArrayOf(1.02f, 1.10f, 1.16f, 1.06f, 1.12f)[composition]
+        val transformedX = cx + (handX - cx) * subjectZoom + motion.rootX
+        val transformedY = ground + (handY - ground) * subjectZoom + motion.rootY
         return transformedX to transformedY
     }
 
@@ -1174,7 +1178,10 @@ class SceneIllustrator {
         val phase = t * (Math.PI * 2.0).toFloat()
         val city = listOf("city", "town", "street", "market", "शहर", "सड़क", "बाजार").any(text::contains)
         val indoor = listOf("room", "house", "home", "office", "classroom", "कमरा", "घर", "रसोई").any(text::contains)
-        val cx = (if (city) 720f * .52f else 720f * .48f) + (scene.id.absoluteValue % 5 - 2) * 24f
+        val compositionSeed = (scene.visualPrompt + scene.actionDescription + scene.environmentDescription).hashCode()
+        val composition = Math.floorMod(compositionSeed, 5)
+        val centerRatio = floatArrayOf(0.44f, 0.50f, 0.56f, 0.41f, 0.59f)[composition]
+        val cx = 720f * centerRatio + if (city) 12f else 0f
         val ground = if (indoor) 1280f * .88f else 1280f * .91f
         val ballPath = kind == 1 && action in setOf(35, 36, 37)
         val ballProgress = t.coerceIn(0f, 1f)
@@ -2566,6 +2573,49 @@ class SceneIllustrator {
         p.style = Paint.Style.FILL
     }
 
+    /** A restrained screen-space foreground layer; edge framing adds a true near plane. */
+    private fun drawNearCameraDepth(
+        canvas: Canvas, width: Int, height: Int, t: Float, prompt: String, paint: Paint
+    ) {
+        val nature = listOf("forest", "garden", "farm", "tree", "field", "jungle", "जंगल", "बगीचा", "खेत", "पेड़").any(prompt::contains)
+        val indoor = listOf("room", "house", "home", "office", "classroom", "kitchen", "कमरा", "घर", "रसोई", "कक्षा").any(prompt::contains)
+        val water = listOf("river", "lake", "sea", "ocean", "beach", "नदी", "झील", "समुद्र", "तालाब").any(prompt::contains)
+        val sway = kotlin.math.sin(t * Math.PI * 2.0).toFloat()
+        if (nature) {
+            paint.color = 0x99304F35.toInt()
+            val left = Path().apply {
+                moveTo(0f, height.toFloat()); lineTo(0f, height * .88f)
+                quadTo(width * .06f, height * .91f + sway * 8f, width * .13f, height.toFloat()); close()
+            }
+            canvas.drawPath(left, paint)
+            val right = Path().apply {
+                moveTo(width.toFloat(), height.toFloat()); lineTo(width.toFloat(), height * .90f)
+                quadTo(width * .94f, height * .92f - sway * 7f, width * .86f, height.toFloat()); close()
+            }
+            canvas.drawPath(right, paint)
+            paint.color = 0xAA54734A.toInt()
+            repeat(14) { i ->
+                val x = if (i % 2 == 0) 8f + i * 4f else width - 10f - i * 4f
+                val baseY = height * (.96f + (i % 3) * .008f)
+                canvas.drawLine(x, baseY, x + sway * 5f, baseY - 22f - (i % 4) * 7f, paint.apply { strokeWidth = 3f })
+            }
+        } else if (indoor) {
+            paint.color = 0x333A2C22
+            canvas.drawRoundRect(RectF(width * .08f, height * .965f, width * .92f, height * 1.025f), 24f, 24f, paint)
+            paint.color = 0x553D3028
+            canvas.drawRect(0f, height * .988f, width.toFloat(), height.toFloat(), paint)
+        } else if (water) {
+            paint.color = 0x5565A7B5
+            repeat(9) { i ->
+                val y = height * (.91f + i * .012f)
+                val x = ((i * 97f + t * 42f) % (width + 120f)) - 60f
+                paint.strokeWidth = 2f + (i % 3)
+                canvas.drawLine(x, y, x + 48f + (i % 4) * 12f, y, paint)
+            }
+        }
+        paint.strokeWidth = 1f
+    }
+
     private fun drawDepthForeground(
         canvas: Canvas, width: Int, height: Int, t: Float, narration: String, paint: Paint
     ) {
@@ -2912,6 +2962,9 @@ class SceneIllustrator {
                 drawAnimatedSubject(canvas, scene, t, action, p, style)
                 canvas.restore()
                 canvas.restore()
+                // A separate near-camera plane creates foreground occlusion/parallax
+                // after the actor and props, without covering the central action.
+                drawNearCameraDepth(canvas, base.width, base.height, t, prompt, p)
                 applyStyleTreatment(canvas, base.width, base.height, style)
                 val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
                 FileOutputStream(file).use { check(frame.compress(Bitmap.CompressFormat.JPEG, 86, it)) { "Could not write animated scene frame." } }
