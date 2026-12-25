@@ -37,7 +37,7 @@ class ProceduralAudioEngine {
             val durationMs = durationsMs[index].coerceAtLeast(1L)
             val start = (sceneStartMs * rate / 1000L).toInt().coerceIn(0, frames)
             val end = ((sceneStartMs + durationMs) * rate / 1000L).toInt().coerceIn(start, frames)
-            val text = scene.narration.lowercase()
+            val text = (scene.narration + " " + scene.visualPrompt).lowercase()
             val mood = when {
                 listOf("sad", "cry", "death", "loss", "दुख", "रो", "आंसू", "अकेला").any(text::contains) -> 1
                 listOf("suspense", " डर", "रहस्य", "खतरा", "अंधेरा", "चोरी", "secret").any(text::contains) -> 2
