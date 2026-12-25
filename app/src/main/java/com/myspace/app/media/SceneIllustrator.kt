@@ -634,12 +634,13 @@ class SceneIllustrator {
         // Use both the spoken beat and its visual description when selecting visible
         // subjects and props; otherwise Hindi narration details can be silently ignored.
         val prompt = "${scene.visualPrompt} ${scene.narration}".lowercase()
-        val night = listOf("night", "midnight", "dark", "stars", "moon").any(prompt::contains)
-        val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior").any(prompt::contains)
-        val city = listOf("city", "town", "street", "building", "urban", "road", "market").any(prompt::contains)
-        val water = listOf("sea", "ocean", "river", "lake", "beach", "water", "boat").any(prompt::contains)
-        val mountain = listOf("mountain", "hill", "valley", "forest", "village", "nature").any(prompt::contains)
-        val warm = listOf("sunset", "sunrise", "hope", "dream", "success", "golden").any(prompt::contains)
+        // Classify environments from both English visual prompts and Hindi narration.
+        val night = listOf("night", "midnight", "dark", "stars", "moon", "रात", "अंधेरा", "चाँद", "तारे").any(prompt::contains)
+        val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "कमरा", "घर", "रसोई", "दफ्तर", "कार्यालय", "कक्षा").any(prompt::contains)
+        val city = listOf("city", "town", "street", "building", "urban", "road", "market", "शहर", "सड़क", "बाजार", "दुकान", "गली", "स्टेशन").any(prompt::contains)
+        val water = listOf("sea", "ocean", "river", "lake", "beach", "water", "boat", "समुद्र", "नदी", "झील", "तालाब", "नाव", "पानी").any(prompt::contains)
+        val mountain = listOf("mountain", "hill", "valley", "forest", "village", "nature", "पहाड़", "पर्वत", "घाटी", "जंगल", "वन", "गाँव", "खेत", "पेड़").any(prompt::contains)
+        val warm = listOf("sunset", "sunrise", "hope", "dream", "success", "golden", "सूर्योदय", "सूर्यास्त", "सफलता", "सपना", "उम्मीद").any(prompt::contains)
 
         val top = when {
             night -> 0xFF101B3D.toInt()
@@ -1167,7 +1168,7 @@ class SceneIllustrator {
 
     /** Adds small supporting people so crowd, family and teamwork scenes are not always solo. */
     private fun drawSupportingCharacters(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, seed: Int, sceneId: Int, t: Float) {
-        val people = listOf("person","people","man","woman","boy","girl","child","student","teacher","farmer","worker","family","mother","father","friend","team","crowd","group","doctor","nurse","traveler","traveller","character","hero").any(prompt::contains)
+        val people = listOf("person","people","man","woman","boy","girl","child","student","teacher","farmer","worker","family","mother","father","friend","team","crowd","group","doctor","nurse","traveler","traveller","character","hero","व्यक्ति","लड़का","लड़की","महिला","आदमी","बच्चा","परिवार","दोस्त","किसान","शिक्षक","डॉक्टर","नर्स","माँ","पिता").any(prompt::contains)
         if (!people) return
         val random = Random(seed xor sceneId xor prompt.hashCode())
         val count = when {
@@ -1238,8 +1239,8 @@ class SceneIllustrator {
 
         val width = 720f
         val height = 1280f
-        val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior").any(prompt::contains)
-        val city = listOf("city", "town", "street", "building", "urban", "road", "market").any(prompt::contains)
+        val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "कमरा", "घर", "रसोई", "दफ्तर", "कार्यालय", "कक्षा").any(prompt::contains)
+        val city = listOf("city", "town", "street", "building", "urban", "road", "market", "शहर", "सड़क", "बाजार", "दुकान", "गली", "स्टेशन").any(prompt::contains)
         val sceneVariant = (scene.id.absoluteValue % 5).toInt()
         val cx = (if (city) width * 0.52f else width * 0.48f) + (sceneVariant - 2) * 24f
         val ground = if (indoor) height * 0.88f else height * 0.91f
