@@ -1332,7 +1332,14 @@ class SceneIllustrator {
         val hip = ground - if (isSitting) 170f * scale else 92f * scale
         val bodyTop = hip - 158f * scale
         val shoulder = bodyTop + 52f * scale
-        val lean = when (action) { 2 -> 9f * scale; 8 -> 7f * scale; 12 -> wave * 8f * scale; else -> 0f }
+        val lean = when (action) {
+            2 -> 9f * scale
+            8 -> 7f * scale
+            12 -> wave * 8f * scale
+            16, 20, 49, 50, 51, 52, 65, 66, 67 -> 8f * scale + abs(wave) * 4f * scale
+            15, 19, 22, 23, 24, 25, 26, 48 -> wave * 3f * scale
+            else -> 0f
+        }
         // Subtle breathing and weight shifts keep even neutral scenes alive.
         val breathing = kotlin.math.sin(phase * 0.5f) * 2.4f * scale
         val bob = when (action) {
@@ -1341,11 +1348,16 @@ class SceneIllustrator {
             6, 10, 12 -> abs(wave) * 7f * scale
             else -> wave * 2.5f * scale + breathing
         }
+        // Work and hand-tool actions stay planted: their motion comes from
+        // bending, shifting weight and repeated contact, not an unrelated walk cycle.
+        val plantedWork = action in setOf(15, 16, 19, 20, 22, 23, 24, 25, 26, 48, 49, 50, 51, 52, 65, 66, 67)
+        val workCycle = kotlin.math.sin(phase * 2f)
+        val workDip = if (action in setOf(16, 20, 49, 50, 51, 52, 65, 66, 67)) abs(workCycle) * 13f * scale else 0f
         val stride = when (action) {
             1 -> wave * 36f * scale
             2, 27, 53, 59 -> wave * 56f * scale
             12 -> wave * 30f * scale
-            in 27..67 -> wave * 40f * scale
+            in 27..67 -> if (action in setOf(28, 29, 30, 31, 32, 53, 54, 55, 58, 59, 61, 62, 64)) wave * 40f * scale else wave * 3f * scale
             else -> wave * 4f * scale
         }
 
@@ -1366,6 +1378,19 @@ class SceneIllustrator {
             paint.color = palette[4]
             canvas.drawRoundRect(RectF(cx - 62f * scale + climbStep, ground - 18f * scale, cx - 22f * scale + climbStep, ground + 2f * scale), 8f, 8f, paint)
             canvas.drawRoundRect(RectF(cx + 22f * scale - climbStep, ground - 18f * scale, cx + 62f * scale - climbStep, ground + 2f * scale), 8f, 8f, paint)
+        } else if (plantedWork) {
+            val shift = if (action == 22 || action == 23 || action == 24 || action == 25 || action == 48) workCycle * 3f * scale else workCycle * 7f * scale
+            val kneeBend = workDip
+            val leftKneeX = cx - 42f * scale - shift
+            val rightKneeX = cx + 42f * scale + shift
+            val kneeY = ground - 76f * scale + kneeBend
+            canvas.drawLine(cx - 18f * scale, hip, leftKneeX, kneeY, paint)
+            canvas.drawLine(leftKneeX, kneeY, cx - 28f * scale - shift, ground - 10f * scale, paint)
+            canvas.drawLine(cx + 18f * scale, hip, rightKneeX, kneeY, paint)
+            canvas.drawLine(rightKneeX, kneeY, cx + 28f * scale + shift, ground - 10f * scale, paint)
+            paint.color = palette[4]
+            canvas.drawRoundRect(RectF(cx - 50f * scale - shift, ground - 20f * scale, cx - 8f * scale - shift, ground), 9f, 9f, paint)
+            canvas.drawRoundRect(RectF(cx + 8f * scale + shift, ground - 20f * scale, cx + 50f * scale + shift, ground), 9f, 9f, paint)
         } else {
             val leftSwing = stride
             val rightSwing = -stride
