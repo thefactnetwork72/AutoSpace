@@ -45,7 +45,7 @@ data class MainUiState(
     val apiKeyDraft: String = "",
     val ratio: VideoRatio = VideoRatio.PORTRAIT,
     val frameRate: VideoFrameRate = VideoFrameRate.FPS_30,
-    val videoQuality: VideoQuality = VideoQuality.P720,
+    val videoQuality: VideoQuality = VideoQuality.P360,
     val audioLanguage: AudioLanguage = AudioLanguage.HINDI,
     val customLogoPath: String? = null,
     val validatingKey: Boolean = false,
