@@ -158,16 +158,17 @@ class MainViewModel @Inject constructor(
             var scenesFile: File? = null
             try {
                 val scenesJson = Json.encodeToString(project.scenes)
-                scenesFile = withContext(Dispatchers.IO) {
+                val preparedScenesFile = withContext(Dispatchers.IO) {
                     val directory = File(getApplication<Application>().cacheDir, "render_input").apply { mkdirs() }
                     File(directory, "scenes_${System.currentTimeMillis()}.json").apply {
                         writeText(scenesJson, Charsets.UTF_8)
                         check(isFile && length() > 0L) { "Could not prepare scene data for video rendering." }
                     }
                 }
+                scenesFile = preparedScenesFile
                 val request = OneTimeWorkRequestBuilder<RenderWorker>()
                     .setInputData(Data.Builder()
-                        .putString(RenderWorker.KEY_SCENES_PATH, scenesFile.absolutePath)
+                        .putString(RenderWorker.KEY_SCENES_PATH, preparedScenesFile.absolutePath)
                         .putString(RenderWorker.KEY_RATIO, _state.value.ratio.label)
                         .putString(RenderWorker.KEY_AUDIO_LANGUAGE, _state.value.audioLanguage.name)
                         .putInt(RenderWorker.KEY_FRAME_RATE, _state.value.frameRate.fps)
