@@ -1,0 +1,127 @@
+package com.myspace.app.media
+
+import kotlin.math.abs
+import kotlin.math.sin
+
+/**
+ * Lightweight data-driven 2D motion layer.
+ *
+ * Motion is evaluated from normalized scene time (0..1), not wall-clock time,
+ * so every exported frame is deterministic and can be rendered offline.
+ */
+internal object ProceduralMotionEngine {
+    enum class Family { TRAVEL, JUMP, CLIMB, PLANTED_WORK, REACH, SOCIAL, REST, RHYTHMIC, SPORT, NEUTRAL }
+
+    data class MotionFrame(
+        val family: Family,
+        val rootX: Float,
+        val rootY: Float,
+        val torsoLean: Float,
+        val bodyBob: Float,
+        val stride: Float,
+        val workBend: Float,
+        val armReach: Float,
+        val armLift: Float,
+        val alternating: Float,
+        val footLift: Float
+    )
+
+    // Each grammar is a compact set of normalized pose keyframes. Values are
+    // interpolated smoothly; action-specific renderers can add object contact.
+    private data class Key(val at: Float, val lean: Float, val armReach: Float, val armLift: Float, val bend: Float)
+    private val workKeys = listOf(
+        Key(0f, 0.08f, 0.16f, -0.02f, 0.02f),
+        Key(.25f, 0.18f, 0.34f, .10f, .22f),
+        Key(.5f, .10f, 0.22f, -.04f, .05f),
+        Key(.75f, 0.18f, 0.34f, .10f, .22f),
+        Key(1f, 0.08f, 0.16f, -.02f, .02f)
+    )
+    private val reachKeys = listOf(
+        Key(0f, 0f, .18f, .05f, 0f),
+        Key(.32f, .08f, .42f, -.10f, .08f),
+        Key(.62f, .04f, .54f, -.18f, .03f),
+        Key(1f, 0f, .18f, .05f, 0f)
+    )
+    private val socialKeys = listOf(
+        Key(0f, 0f, .12f, .05f, 0f),
+        Key(.25f, -.03f, .30f, .18f, 0f),
+        Key(.5f, 0f, .18f, .08f, 0f),
+        Key(.75f, .03f, .30f, .18f, 0f),
+        Key(1f, 0f, .12f, .05f, 0f)
+    )
+
+    fun evaluate(action: Int, progress: Float, scale: Float): MotionFrame {
+        val t = progress.coerceIn(0f, 1f)
+        val phase = t * (Math.PI * 2.0).toFloat()
+        val wave = sin(phase)
+        val fast = sin(phase * 2f)
+        val family = familyFor(action)
+        val key = when (family) {
+            Family.PLANTED_WORK -> sample(workKeys, t)
+            Family.REACH -> sample(reachKeys, t)
+            Family.SOCIAL, Family.RHYTHMIC -> sample(socialKeys, t)
+            else -> Key(t, 0f, 0f, 0f, 0f)
+        }
+        val travel = when (action) {
+            2, 27, 62 -> 300f
+            in setOf(1, 28, 29, 30, 31, 32, 53, 54, 55, 58, 59, 61, 64) -> 230f
+            else -> 0f
+        }
+        val climbing = family == Family.CLIMB
+        val jumping = family == Family.JUMP
+        val stride = when (family) {
+            Family.TRAVEL, Family.SPORT -> wave * (if (action == 2 || action == 53 || action == 59) 56f else 40f) * scale
+            Family.RHYTHMIC -> wave * 30f * scale
+            Family.JUMP -> wave * 56f * scale
+            else -> wave * 3f * scale
+        }
+        val rootX = if (travel > 0f && !climbing) (t - .5f) * travel * (if (action % 2 == 0) 1f else -1f) else 0f
+        val rootY = when {
+            climbing -> -t * 118f
+            jumping -> -abs(wave) * 76f
+            else -> 0f
+        }
+        val planted = family == Family.PLANTED_WORK
+        return MotionFrame(
+            family = family,
+            rootX = rootX,
+            rootY = rootY,
+            torsoLean = key.lean * 42f * scale + if (action == 2) 9f * scale else 0f,
+            bodyBob = when (family) {
+                Family.JUMP -> abs(wave) * 9f * scale
+                Family.RHYTHMIC, Family.SOCIAL -> abs(wave) * 7f * scale
+                Family.PLANTED_WORK -> abs(fast) * 3f * scale
+                else -> wave * 2.5f * scale + sin(phase * .5f) * 2.4f * scale
+            },
+            stride = stride,
+            workBend = if (planted) key.bend * 58f * scale + abs(fast) * 5f * scale else 0f,
+            armReach = key.armReach * 190f * scale,
+            armLift = key.armLift * 150f * scale,
+            alternating = wave,
+            footLift = if (climbing) abs(wave) * 34f * scale else if (jumping) abs(wave) * 22f * scale else 0f
+        )
+    }
+
+    private fun familyFor(action: Int): Family = when (action) {
+        1, 2, 28, 29, 30, 31, 32, 53, 54, 55, 58, 59, 61, 64 -> Family.TRAVEL
+        27, 62 -> Family.JUMP
+        28, 61 -> Family.CLIMB
+        15, 16, 19, 20, 22, 23, 24, 25, 26, 48, 49, 50, 51, 52, 65, 66, 67 -> Family.PLANTED_WORK
+        8, 9, 13, 14, 17, 33, 34, 35, 36, 37, 42, 43, 45, 46, 47 -> Family.REACH
+        6, 7, 10, 11, 39, 40, 41 -> Family.SOCIAL
+        12, 21, 44, 56 -> Family.RHYTHMIC
+        3, 18 -> Family.REST
+        else -> Family.NEUTRAL
+    }
+
+    private fun sample(keys: List<Key>, t: Float): Key {
+        val index = keys.indexOfFirst { it.at >= t }.let { if (it <= 0) 1 else it }
+        val a = keys[index - 1]
+        val b = keys[index]
+        val span = (b.at - a.at).coerceAtLeast(.0001f)
+        val raw = ((t - a.at) / span).coerceIn(0f, 1f)
+        val eased = raw * raw * (3f - 2f * raw)
+        fun mix(x: Float, y: Float) = x + (y - x) * eased
+        return Key(t, mix(a.lean, b.lean), mix(a.armReach, b.armReach), mix(a.armLift, b.armLift), mix(a.bend, b.bend))
+    }
+}
