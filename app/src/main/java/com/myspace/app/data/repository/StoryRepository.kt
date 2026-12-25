@@ -42,7 +42,16 @@ class StoryRepository @Inject constructor(
         } catch (error: org.json.JSONException) {
             gemini.createScenes(key, "Return corrected valid JSON only. Original story:\n$story\nPrevious JSON parsing error: ${error.message}", language)
         } catch (error: IllegalArgumentException) {
-            gemini.createScenes(key, "Correct this storyboard. It must contain 8, 9, or 10 scenes totaling exactly 60 seconds, with about 110–125 Hindi narration words. Original story:\n$story\nValidation error: ${error.message}", language)
+            val narrationRule = if (language == AudioLanguage.HINDI) {
+                "Keep all narration in natural Hindi using Devanagari script only, about 110–125 words."
+            } else {
+                "Keep all narration in natural English only, about 110–125 words. Do not use Hindi or Devanagari."
+            }
+            gemini.createScenes(
+                key,
+                "Correct this storyboard. It must contain 8, 9, or 10 scenes totaling approximately 60 seconds (55–65 seconds). $narrationRule Scene descriptions must remain concise English. Return corrected JSON only. Original story:\n$story\nValidation error: ${error.message}",
+                language
+            )
         }
 
         onStep("Illustrating scene backgrounds offline")
