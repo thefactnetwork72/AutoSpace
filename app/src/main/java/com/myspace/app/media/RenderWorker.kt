@@ -26,12 +26,14 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         val language = runCatching { AudioLanguage.valueOf(inputData.getString(KEY_AUDIO_LANGUAGE) ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
         val frameRate = inputData.getInt(KEY_FRAME_RATE, 30)
         val quality = inputData.getInt(KEY_VIDEO_QUALITY, 720)
+        val logoPath = inputData.getString(KEY_LOGO_PATH)
+        val logoFile = logoPath?.let(::File)?.takeIf { it.exists() && it.length() > 0L }
         return try {
             setForeground(foregroundInfo())
             val movieDirectory = applicationContext.getExternalFilesDir("Movies")
                 ?: File(applicationContext.filesDir, "Movies")
             val output = File(movieDirectory, "MySpace_${System.currentTimeMillis()}.mp4")
-            VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio, language, frameRate, quality)
+            VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio, language, frameRate, quality, logoFile)
             Result.success(androidx.work.workDataOf(KEY_OUTPUT to output.absolutePath))
         } catch (error: Exception) {
             Result.failure(androidx.work.workDataOf(KEY_ERROR to (error.message ?: "Video rendering failed.")))
@@ -65,6 +67,7 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         const val KEY_AUDIO_LANGUAGE = "audio_language"
         const val KEY_FRAME_RATE = "frame_rate"
         const val KEY_VIDEO_QUALITY = "video_quality"
+        const val KEY_LOGO_PATH = "custom_logo_path"
         const val KEY_OUTPUT = "output_path"
         const val KEY_ERROR = "error"
     }
