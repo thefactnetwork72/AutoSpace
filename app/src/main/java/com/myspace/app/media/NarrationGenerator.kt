@@ -48,7 +48,7 @@ class NarrationGenerator @Inject constructor() {
         context: Context,
         scenes: List<Scene>,
         output: File,
-        musicFile: File,
+        musicFile: File? = null,
         language: AudioLanguage = AudioLanguage.HINDI
     ): SceneTimelineResult = withContext(Dispatchers.IO) {
         require(scenes.isNotEmpty()) { "No narration scenes were provided." }
@@ -105,7 +105,7 @@ class NarrationGenerator @Inject constructor() {
         require(sceneDurationsMs.all { it > 0L }) { "A narration scene is too short to render." }
         output.parentFile?.mkdirs()
         writePcm16Wav(output, timeline.toByteArray(), commonSampleRate, commonChannels)
-        mixBackgroundMusic(output, musicFile)
+        musicFile?.takeIf { it.exists() && it.length() > 44L }?.let { runCatching { mixBackgroundMusic(output, it) } }
         SceneTimelineResult(output, sceneDurationsMs)
     }
 
