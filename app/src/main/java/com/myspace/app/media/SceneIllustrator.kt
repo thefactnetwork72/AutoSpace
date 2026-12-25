@@ -1052,7 +1052,7 @@ class SceneIllustrator {
         c: Canvas, p: Paint, prompt: String, action: Int, explicitObjects: String, cx: Float, ground: Float,
         bodyTop: Float, shoulderY: Float, hip: Float, scale: Float, palette: IntArray
     ) {
-        if (action !in setOf(13, 14, 15, 16, 17, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67)) return
+        if (action !in setOf(13, 14, 15, 16, 17, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74)) return
         val text = prompt.lowercase()
         val kind = when {
             listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(text::contains) -> 1
@@ -1453,7 +1453,7 @@ class SceneIllustrator {
             paint.style = Paint.Style.STROKE; paint.strokeWidth = 13f; paint.strokeCap = Paint.Cap.ROUND
             canvas.drawPath(tailPath, paint); paint.style = Paint.Style.FILL
             paint.color = palette[2]
-            val stride = if (action in setOf(1, 2, 27, 53, 55, 58, 59, 62, 64)) gait * 30f else gait * 5f
+            val stride = if (action in setOf(1, 2, 27, 53, 55, 58, 59, 62, 64, 68, 69)) gait * 30f else gait * 5f
             for (leg in 0..3) {
                 val lx = cx - 48f + leg * 30f
                 val swing = if (leg % 2 == 0) stride else -stride
@@ -1523,7 +1523,7 @@ class SceneIllustrator {
         val bob = motion.bodyBob
         // Work and hand-tool actions stay planted: their motion comes from
         // bending, shifting weight and repeated contact, not an unrelated walk cycle.
-        val plantedWork = action in setOf(15, 16, 19, 20, 22, 23, 24, 25, 26, 48, 49, 50, 51, 52, 65, 66, 67)
+        val plantedWork = action in setOf(15, 16, 19, 20, 22, 23, 24, 25, 26, 48, 49, 50, 51, 52, 65, 66, 67, 70, 71, 72, 73, 74)
         val workCycle = kotlin.math.sin(phase * 2f)
         val workDip = motion.workBend
         val stride = motion.stride
