@@ -1856,6 +1856,23 @@ class SceneIllustrator {
         }
         val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13, 26 -> cx - 12f * scale; 17, 21 -> cx - 104f * scale; 19 -> cx - 70f * scale; 20 -> cx - 92f * scale; 23 -> cx - 34f * scale; else -> cx - 62f * scale }
         val rightHandX = when (action) { 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; 13 -> cx + 12f * scale; 14 -> cx + 40f * scale; 15, 24 -> cx + 72f * scale; 16 -> cx + 68f * scale; 17, 21 -> cx + 104f * scale; 19 -> cx + 112f * scale; 20 -> cx + 78f * scale; 22 -> cx + 66f * scale; 23 -> cx + 34f * scale; 25 -> cx + 26f * scale; 26 -> cx + 12f * scale; else -> cx + 62f * scale }
+        // Add visible elbow articulation to action-specific arm endpoints.
+        paint.color = palette[1]
+        paint.strokeWidth = 18f * scale
+        fun drawElbowJoint(sx: Float, sy: Float, hx: Float, hy: Float, side: Float) {
+            val dx = hx - sx
+            val dy = hy - sy
+            val length = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+            val bend = (length * 0.16f).coerceIn(10f * scale, 30f * scale)
+            val ex = (sx + hx) * 0.5f - (dy / length) * bend * side
+            val ey = (sy + hy) * 0.5f + (dx / length) * bend * side
+            canvas.drawLine(sx, sy, ex, ey, paint)
+            canvas.drawLine(ex, ey, hx, hy, paint)
+            canvas.drawCircle(ex, ey, 8f * scale, paint)
+        }
+        drawElbowJoint(leftShoulderX, shoulderY, leftHandX, handY, -1f)
+        drawElbowJoint(rightShoulderX, shoulderY, rightHandX, handY, 1f)
+
         paint.color = palette[1]
         canvas.drawCircle(leftHandX, handY + if (action == 1 || action == 2) stride * 0.25f else 0f, 9f * scale, paint)
         canvas.drawCircle(rightHandX, handY + if (action == 1 || action == 2) -stride * 0.25f else 0f, 9f * scale, paint)
