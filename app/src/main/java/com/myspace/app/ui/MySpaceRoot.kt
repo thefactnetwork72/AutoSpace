@@ -374,7 +374,7 @@ private fun GenerateScreen(
                                 tint = if (state.step.ordinal >= step.ordinal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text(step.label)
+                            Text(if (step == GenerationStep.IMAGES) "Generating visuals" else step.label)
                         }
                     }
                 }
