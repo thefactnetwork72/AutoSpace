@@ -517,7 +517,6 @@ private fun SavedScreen(state: MainUiState, viewModel: MainViewModel, onPlay: (S
 private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     var showKey by remember { mutableStateOf(false) }
-    var defaultType by remember(state.storyType) { mutableStateOf(state.storyType) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
@@ -554,15 +553,6 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             Button(onClick = viewModel::saveApiKey, enabled = state.apiKeyDraft.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Save key") }
         }
         Text(if (state.apiKeyConfigured) "An API key is saved on this device." else "No API key saved.", color = MaterialTheme.colorScheme.primary)
-        HorizontalDivider()
-        HorizontalDivider()
-        Text("Default story type", style = MaterialTheme.typography.titleMedium)
-        StoryType.entries.forEach { type ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = defaultType == type, onClick = { defaultType = type; viewModel.saveDefaultType(type) })
-                Text(type.name.lowercase().replaceFirstChar { it.uppercase() })
-            }
-        }
         HorizontalDivider()
         Text("Narration language", style = MaterialTheme.typography.titleMedium)
         AudioLanguage.entries.forEach { language ->
