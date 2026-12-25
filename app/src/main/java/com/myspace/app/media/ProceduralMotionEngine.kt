@@ -10,7 +10,7 @@ import kotlin.math.sin
  * so every exported frame is deterministic and can be rendered offline.
  */
 internal object ProceduralMotionEngine {
-    enum class Family { TRAVEL, JUMP, CLIMB, PLANTED_WORK, REACH, SOCIAL, REST, RHYTHMIC, SPORT, NEUTRAL }
+    enum class Family { TRAVEL, CYCLING, SWIMMING, CRAWLING, ROWING, JUMP, CLIMB, PLANTED_WORK, REACH, SOCIAL, REST, RHYTHMIC, SPORT, NEUTRAL }
 
     data class MotionFrame(
         val family: Family,
@@ -102,6 +102,10 @@ internal object ProceduralMotionEngine {
         val jumping = family == Family.JUMP
         val stride = when (family) {
             Family.TRAVEL, Family.SPORT -> wave * (if (action == 2 || action == 53 || action == 59) 56f else 40f) * scale
+            Family.CYCLING -> wave * 22f * scale
+            Family.SWIMMING -> wave * 34f * scale
+            Family.CRAWLING -> wave * 24f * scale
+            Family.ROWING -> wave * 12f * scale
             Family.RHYTHMIC -> wave * 30f * scale
             Family.JUMP -> wave * 56f * scale
             else -> wave * 3f * scale
@@ -138,6 +142,10 @@ internal object ProceduralMotionEngine {
             torsoLean = key.lean * 42f * scale + if (action == 2) 9f * scale else 0f,
             bodyBob = when (family) {
                 Family.JUMP -> abs(wave) * 9f * scale
+                Family.CYCLING -> abs(wave) * 1.8f * scale
+                Family.SWIMMING -> wave * 1.2f * scale
+                Family.CRAWLING -> abs(wave) * 2.8f * scale
+                Family.ROWING -> abs(wave) * 3.5f * scale
                 Family.RHYTHMIC, Family.SOCIAL -> abs(wave) * 7f * scale
                 Family.PLANTED_WORK -> abs(fast) * 3f * scale
                 else -> wave * 2.5f * scale + sin(phase * .5f) * 2.4f * scale
@@ -156,7 +164,11 @@ internal object ProceduralMotionEngine {
     }
 
     private fun familyFor(action: Int): Family = when (action) {
-        1, 2, 29, 30, 31, 32, 53, 54, 55, 58, 59, 64, 68, 69 -> Family.TRAVEL
+        30 -> Family.CYCLING
+        31 -> Family.SWIMMING
+        29 -> Family.CRAWLING
+        54 -> Family.ROWING
+        1, 2, 32, 53, 55, 58, 59, 64, 68, 69 -> Family.TRAVEL
         27, 62 -> Family.JUMP
         28, 61 -> Family.CLIMB
         15, 16, 19, 20, 22, 23, 24, 25, 26, 48, 49, 50, 51, 52, 65, 66, 67 -> Family.PLANTED_WORK
