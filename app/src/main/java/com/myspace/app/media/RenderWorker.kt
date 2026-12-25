@@ -25,7 +25,7 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
         val ratio = inputData.getString(KEY_RATIO) ?: "9:16"
         val language = runCatching { AudioLanguage.valueOf(inputData.getString(KEY_AUDIO_LANGUAGE) ?: AudioLanguage.HINDI.name) }.getOrDefault(AudioLanguage.HINDI)
         val frameRate = inputData.getInt(KEY_FRAME_RATE, 30)
-        val quality = inputData.getInt(KEY_VIDEO_QUALITY, 720)
+        val quality = inputData.getInt(KEY_VIDEO_QUALITY, 360)
         val logoPath = inputData.getString(KEY_LOGO_PATH)
         val logoFile = logoPath?.let(::File)?.takeIf { it.exists() && it.length() > 0L }
         return try {
