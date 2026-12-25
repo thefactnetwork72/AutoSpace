@@ -3,6 +3,7 @@ package com.myspace.app.ui
 import android.app.Application
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import androidx.lifecycle.AndroidViewModel
@@ -152,27 +153,54 @@ class MainViewModel @Inject constructor(
     fun renderVideo() {
         if (_state.value.rendering) return
         val project = _state.value.project ?: return
-        val request = OneTimeWorkRequestBuilder<RenderWorker>()
-            .setInputData(Data.Builder().putString(RenderWorker.KEY_SCENES, Json.encodeToString(project.scenes)).putString(RenderWorker.KEY_RATIO, _state.value.ratio.label)
-                .putString(RenderWorker.KEY_AUDIO_LANGUAGE, _state.value.audioLanguage.name)
-                .putInt(RenderWorker.KEY_FRAME_RATE, _state.value.frameRate.fps)
-                .putInt(RenderWorker.KEY_VIDEO_QUALITY, _state.value.videoQuality.shortSide)
-                .putString(RenderWorker.KEY_LOGO_PATH, _state.value.customLogoPath).build())
-            .build()
-        WorkManager.getInstance(getApplication()).enqueue(request)
-        _state.value = _state.value.copy(rendering = true, step = GenerationStep.RENDERING, progressMessage = "Rendering in background.")
+        // WorkManager Data has a 10 KB limit; keep full scene JSON in app cache.
         viewModelScope.launch {
-            WorkManager.getInstance(getApplication()).getWorkInfoByIdFlow(request.id).collectLatest { info ->
-                if (info?.state?.isFinished == true) {
-                    val path = info.outputData.getString(RenderWorker.KEY_OUTPUT)
-                    val error = info.outputData.getString(RenderWorker.KEY_ERROR)
-                    if (path != null) {
-                        _state.value.project?.let { p -> _state.value = _state.value.copy(project = p.copy(videoPath = path)) }
-                        _state.value = _state.value.copy(rendering = false, step = GenerationStep.COMPLETE, progressMessage = "Video ready.")
-                    } else {
-                        _state.value = _state.value.copy(rendering = false, step = GenerationStep.IDLE, error = error ?: "Video rendering failed.")
+            var scenesFile: File? = null
+            try {
+                val scenesJson = Json.encodeToString(project.scenes)
+                scenesFile = withContext(Dispatchers.IO) {
+                    val directory = File(getApplication<Application>().cacheDir, "render_input").apply { mkdirs() }
+                    File(directory, "scenes_${System.currentTimeMillis()}.json").apply {
+                        writeText(scenesJson, Charsets.UTF_8)
+                        check(isFile && length() > 0L) { "Could not prepare scene data for video rendering." }
                     }
                 }
+                val request = OneTimeWorkRequestBuilder<RenderWorker>()
+                    .setInputData(Data.Builder()
+                        .putString(RenderWorker.KEY_SCENES_PATH, scenesFile.absolutePath)
+                        .putString(RenderWorker.KEY_RATIO, _state.value.ratio.label)
+                        .putString(RenderWorker.KEY_AUDIO_LANGUAGE, _state.value.audioLanguage.name)
+                        .putInt(RenderWorker.KEY_FRAME_RATE, _state.value.frameRate.fps)
+                        .putInt(RenderWorker.KEY_VIDEO_QUALITY, _state.value.videoQuality.shortSide)
+                        .putString(RenderWorker.KEY_LOGO_PATH, _state.value.customLogoPath)
+                        .build())
+                    .build()
+                WorkManager.getInstance(getApplication()).enqueue(request)
+                _state.value = _state.value.copy(rendering = true, step = GenerationStep.RENDERING, error = null, progressMessage = "Rendering in background.")
+                WorkManager.getInstance(getApplication()).getWorkInfoByIdFlow(request.id).collectLatest { info ->
+                    if (info?.state?.isFinished == true) {
+                        val path = info.outputData.getString(RenderWorker.KEY_OUTPUT)
+                        val error = info.outputData.getString(RenderWorker.KEY_ERROR)
+                        if (path != null) {
+                            _state.value.project?.let { p -> _state.value = _state.value.copy(project = p.copy(videoPath = path)) }
+                            _state.value = _state.value.copy(rendering = false, step = GenerationStep.COMPLETE, progressMessage = "Video ready.")
+                        } else {
+                            _state.value = _state.value.copy(
+                                rendering = false,
+                                step = GenerationStep.IDLE,
+                                error = error ?: "Video rendering failed (worker state: ${info.state.name}). Check free storage and retry."
+                            )
+                        }
+                        withContext(Dispatchers.IO) { scenesFile?.delete() }
+                    }
+                }
+            } catch (error: Exception) {
+                withContext(Dispatchers.IO) { scenesFile?.delete() }
+                _state.value = _state.value.copy(
+                    rendering = false,
+                    step = GenerationStep.IDLE,
+                    error = "Could not start video rendering: ${error.message ?: error.javaClass.simpleName}"
+                )
             }
         }
     }
