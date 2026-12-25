@@ -56,7 +56,7 @@ Do not include markdown fences or text outside the JSON object.
         }
         return generateText(
             apiKey, TEXT_MODEL, STORY_SYSTEM_PROMPT,
-            "$languageInstruction\nGenre: \${type.name.lowercase()}.\nTopic/idea: \${topic.ifBlank { "Choose an original inspiring idea." }}"
+            "$languageInstruction\nGenre: ${type.name.lowercase()}.\nTopic/idea: ${topic.ifBlank { "Choose an original inspiring idea." }}"
         )
     }
 
