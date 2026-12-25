@@ -152,7 +152,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             // can keep moving during the transition instead of revealing a frozen still.
             val transitionDurations = sceneDurationsMs.mapIndexed { index, duration ->
                 if (index == scenes.lastIndex) 0L
-                else minOf(2_000L, (duration / 3L).coerceAtLeast(250L), (duration - 250L).coerceAtLeast(0L))
+                else minOf(2_000L, (duration - 250L).coerceAtLeast(0L), (duration - 250L).coerceAtLeast(0L))
             }
             val illustrator = SceneIllustrator()
             val animatedScenes = scenes.mapIndexed { index, scene ->
