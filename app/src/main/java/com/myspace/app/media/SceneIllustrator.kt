@@ -1723,6 +1723,13 @@ class SceneIllustrator {
         val alternatingLeg = kotlin.math.sin(phase)
         val stepLift = abs(alternatingLeg) * 24f * scale
 
+        // Shift the leg rig under the torso as weight transfers from one foot
+        // to the other. Keep seated poses planted and avoid exaggerated sway.
+        val balanceShift = if (isSitting) 0f else
+            (motion.torsoLean * 0.18f + motion.alternating * (if (plantedWork) 5f else 9f) * scale)
+                .coerceIn(-13f * scale, 13f * scale)
+        canvas.save()
+        canvas.translate(balanceShift, 0f)
         paint.color = palette[3]
         paint.strokeWidth = 25f * scale
         paint.strokeCap = Paint.Cap.ROUND
@@ -1818,6 +1825,8 @@ class SceneIllustrator {
             canvas.drawRoundRect(RectF(leftAnkleX - 22f * scale, ground - 20f * scale, leftAnkleX + 18f * scale, ground), 9f, 9f, paint)
             canvas.drawRoundRect(RectF(rightAnkleX - 18f * scale, ground - 20f * scale, rightAnkleX + 22f * scale, ground), 9f, 9f, paint)
         }
+
+        canvas.restore()
 
         // Rotate the complete upper-body rig around the hips so torso, shoulders,
         // articulated arms, held props and head share one coherent lean.
