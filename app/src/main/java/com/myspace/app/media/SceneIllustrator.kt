@@ -1049,7 +1049,7 @@ class SceneIllustrator {
 
 
     private fun drawInteractionReachArm(
-        c: Canvas, p: Paint, prompt: String, action: Int, cx: Float, ground: Float,
+        c: Canvas, p: Paint, prompt: String, action: Int, explicitObjects: String, cx: Float, ground: Float,
         bodyTop: Float, shoulderY: Float, hip: Float, scale: Float, palette: IntArray
     ) {
         if (action !in setOf(13, 14, 15, 16, 17, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67)) return
@@ -1069,8 +1069,13 @@ class SceneIllustrator {
             listOf("laptop", "computer", "keyboard", "कंप्यूटर", "लैपटॉप").any(text::contains) -> 12
             else -> 0
         }
-        if (kind == 0) return
-        val handX = cx + when (kind) { 2 -> 12f; 3, 9 -> 38f; 4 -> 26f; 1 -> 104f; 6 -> 112f; 7, 8, 5 -> 72f; else -> 48f } * scale
+        val hasCatalogObject = expandedObjectCatalog.any { entry ->
+            val parts = entry.split('|')
+            val keywords = parts.getOrNull(1).orEmpty().split(',')
+            explicitObjects.split(',').any { named -> keywords.any { key -> key.isNotBlank() && named.contains(key, ignoreCase = true) } }
+        }
+        if (kind == 0 && !hasCatalogObject) return
+        val handX = cx + when (kind) { 2 -> 12f; 3, 9 -> 38f; 4 -> 26f; 1 -> 104f; 6 -> 112f; 7, 8, 5 -> 72f; else -> 80f } * scale
         val handY = when (kind) {
             3, 9 -> bodyTop + 4f * scale
             4 -> bodyTop + 36f * scale
@@ -1081,7 +1086,7 @@ class SceneIllustrator {
             7, 12 -> shoulderY + 40f * scale
             8 -> hip + 18f * scale
             10, 11 -> hip - 20f * scale
-            else -> shoulderY
+            else -> shoulderY + 40f * scale
         }
         val elbowX = cx + 38f * scale
         val elbowY = shoulderY + (handY - shoulderY) * .55f
@@ -1693,7 +1698,7 @@ class SceneIllustrator {
             }
         }
 
-        drawInteractionReachArm(canvas, paint, prompt, action, cx, ground, bodyTop, shoulderY, hip, scale, palette)
+        drawInteractionReachArm(canvas, paint, prompt, action, scene.objectDescriptions.joinToString(","), cx, ground, bodyTop, shoulderY, hip, scale, palette)
 
         val headY = bodyTop + bob * 0.45f + if (action == 4) -3f * scale else 0f
         val faceX = cx + lean * 0.35f
