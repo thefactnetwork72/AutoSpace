@@ -226,7 +226,11 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             postTranslate((width - decoded.width * scale) / 2f, (height - decoded.height * scale) / 2f)
         }
         val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        Canvas(result).apply {\n            // Preserve the complete 9:16 illustration when exporting to landscape or square.\n            drawColor(0xFF101820.toInt())\n            drawBitmap(decoded, matrix, Paint(Paint.FILTER_BITMAP_FLAG))\n        }
+        Canvas(result).apply {
+            // Preserve the complete 9:16 illustration when exporting to landscape or square.
+            drawColor(0xFF101820.toInt())
+            drawBitmap(decoded, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
+        }
         decoded.recycle()
         return result
     }
