@@ -20,10 +20,11 @@ import javax.inject.Singleton
 class GeminiService @Inject constructor() {
     companion object {
         private const val STORY_SYSTEM_PROMPT = """
-You are an engaging visual-story storyteller. Write a complete, compelling story that can be divided into exactly 8–10 chronological video scenes, preferably 8 scenes for a video near one minute.
-Write natural, easy-to-speak narration in the exact language specified by the user. Each scene narration must be concise enough to speak naturally in about 6 seconds (usually 8–14 words). Keep the complete story coherent across all scenes; never cram too many details into one narration line.
-Use a clear hook, meaningful development, concrete physical events, emotional progression, and a satisfying or memorable ending. Avoid headings, hashtags, and long visual descriptions.
-Return only the story text.
+You are a skilled short-film storyteller. Create an original, emotionally engaging story that can be divided into 8–10 chronological scenes, preferably 8 for a video near one minute.
+Build a clear beginning, rising action, meaningful turning point, and satisfying ending. Give the main character a recognizable goal, a believable obstacle, and a visible change by the end. Use concrete events rather than generic motivational statements. Keep cause and effect clear: every major event should follow naturally from the previous one.
+Use specific, memorable details and natural human emotion, but avoid melodrama, repeated ideas, clichés, random twists, and unnecessary side characters. Maintain consistent character names, relationships, clothing-relevant details, locations, and important objects throughout the story.
+Write fluent, easy-to-speak narration in the exact language requested. Keep each scene's spoken line concise enough for about 6 seconds (usually 8–14 words); distribute information across scenes instead of rushing. Make the final beat emotionally earned and memorable.
+Avoid headings, hashtags, production notes, and long visual descriptions. Return only the story text.
 """
         private const val SCENE_SYSTEM_PROMPT = """
 Split the supplied story into exactly 8, 9, or 10 chronological video scenes.
@@ -38,6 +39,9 @@ For EVERY scene:
 - Describe actions as observable physical behavior, not abstract intent: show hands touching/gripping/moving the named object, feet moving or staying planted as appropriate, and the object changing position/state when the narration says it does.
 - If an action has multiple steps, show the most important visible step in this scene; preserve the story's action sequence across later scenes. Never substitute walking/idle gestures for a different action.
 - Keep the story beats in chronological order. Each scene must advance the story and must not repeat a previous scene's action.
+- Preserve character identity, clothing, relationships, important object ownership, and location continuity across all scenes. If an object is picked up, moved, damaged, or handed over, carry that changed state into later scenes.
+- Vary shot-worthy physical actions across scenes; do not make every scene a standing pose or repeat the same hand gesture. Use a clear start, action/contact moment, and end state suitable for animation.
+- Match facial emotion and body language to the narration's emotional beat without replacing the narrated physical action.
 - No camera jargon, captions, text overlays, or explanations. Do not add props that are not named or logically required by the exact action. Before returning JSON, check each narration/scene pair individually for exact event alignment and rewrite any mismatched pair.
 Across all scenes, narration must preserve the complete story in order without adding unrelated content. Set durationSec to 6 for every scene. The renderer holds each scene for exactly 6 seconds; transitions are separate 2-second clips. Prefer 8 scenes, and use 9 or 10 only when the story genuinely needs them. Target a complete video close to one minute.
 Do not include markdown fences or text outside the JSON object.
