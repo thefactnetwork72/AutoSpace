@@ -631,7 +631,9 @@ class SceneIllustrator {
         val seed = (scene.visualPrompt + scene.id).hashCode()
         val random = Random(seed)
         // The concise English scene description controls the visible illustration.
-        val prompt = scene.visualPrompt.lowercase()
+        // Use both the spoken beat and its visual description when selecting visible
+        // subjects and props; otherwise Hindi narration details can be silently ignored.
+        val prompt = "${scene.visualPrompt} ${scene.narration}".lowercase()
         val night = listOf("night", "midnight", "dark", "stars", "moon").any(prompt::contains)
         val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior").any(prompt::contains)
         val city = listOf("city", "town", "street", "building", "urban", "road", "market").any(prompt::contains)
@@ -826,7 +828,9 @@ class SceneIllustrator {
     ) {
         val people = listOf("person", "people", "man", "woman", "boy", "girl", "child",
             "student", "teacher", "farmer", "worker", "family", "mother", "father",
-            "friend", "traveler", "traveller", "character", "hero").any(prompt::contains)
+            "friend", "traveler", "traveller", "character", "hero", "व्यक्ति", "लड़का",
+            "लड़की", "महिला", "आदमी", "बच्चा", "परिवार", "दोस्त", "किसान", "शिक्षक",
+            "बेटी", "बेटा", "माँ", "माता", "पिता").any(prompt::contains)
         if (!people) return
 
         val cx = if (city) w * 0.52f else w * 0.48f
@@ -935,10 +939,11 @@ class SceneIllustrator {
             val keywords = parts.getOrNull(1).orEmpty().split(',')
             if (keywords.any { it.isNotBlank() && prompt.contains(it) }) parts.firstOrNull() else null
         }
-        val candidates = (groups.filter { (_, words) -> words.any(prompt::contains) }.map { it.first } + expandedMatches).toMutableList()
-        candidates += if (indoor) listOf("lamp", "chair", "plant", "book", "cup") else listOf("tree", "bicycle", "sign", "ball", "flower")
-        val random = Random(sceneId xor prompt.hashCode())
-        candidates.distinct().shuffled(random).take(2 + random.nextInt(2)).forEachIndexed { index, prop ->
+        val candidates = (groups.filter { (_, words) -> words.any(prompt::contains) }.map { it.first } + expandedMatches).distinct()
+        // Never add unrelated decorative props to a story beat. If no concrete object
+        // is mentioned, use one neutral environmental prop rather than random objects.
+        val selectedProps = candidates.take(3).ifEmpty { listOf(if (indoor) "chair" else "tree") }
+        selectedProps.forEachIndexed { index, prop ->
             val x = if (index % 2 == 0) 48f + index * 20f else w - 145f - index * 15f
             val y = h * (0.79f + (index % 2) * 0.045f)
             val phase = t * (Math.PI * 2.0).toFloat() + index * 1.37f + (sceneId % 7)
