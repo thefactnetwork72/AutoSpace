@@ -49,17 +49,34 @@ internal object ProceduralMotionEngine {
         Key(.75f, .03f, .30f, .18f, 0f),
         Key(1f, 0f, .12f, .05f, 0f)
     )
+    private val climbKeys = listOf(
+        Key(0f, .10f, .22f, .12f, .08f),
+        Key(.24f, .22f, .52f, .30f, .18f),
+        Key(.50f, .08f, .30f, .06f, .10f),
+        Key(.76f, .20f, .50f, .28f, .18f),
+        Key(1f, .08f, .24f, .08f, .06f)
+    )
 
     fun evaluate(action: Int, progress: Float, scale: Float): MotionFrame {
         val t = progress.coerceIn(0f, 1f)
-        val phase = t * (Math.PI * 2.0).toFloat()
+        val family = familyFor(action)
+        // Match movement cadence to the action instead of giving every activity
+        // the same slow one-cycle loop.
+        val cycles = when (action) {
+            2, 53, 59 -> 3.2f
+            1, 30, 31, 32, 54, 55, 64 -> 2.2f
+            12, 21, 44, 56 -> 2.6f
+            28, 61 -> 1.7f
+            else -> 1.0f
+        }
+        val phase = t * (Math.PI * 2.0).toFloat() * cycles
         val wave = sin(phase)
         val fast = sin(phase * 2f)
-        val family = familyFor(action)
         val key = when (family) {
             Family.PLANTED_WORK -> sample(workKeys, t)
             Family.REACH -> sample(reachKeys, t)
             Family.SOCIAL, Family.RHYTHMIC -> sample(socialKeys, t)
+            Family.CLIMB -> sample(climbKeys, t)
             else -> Key(t, 0f, 0f, 0f, 0f)
         }
         // Online catalog overrides local CC0-derived profiles when available.
