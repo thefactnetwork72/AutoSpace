@@ -2023,7 +2023,8 @@ class SceneIllustrator {
      */
     fun renderAnimatedFrames(
         scene: Scene, outputDir: File, durationMs: Long, fps: Int = 8,
-        style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR
+        style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR,
+        logoFile: File? = null
     ): List<Pair<File, Long>> {
         outputDir.mkdirs()
         val baseFile = File(outputDir, "base_${scene.id}.png")
@@ -2282,8 +2283,9 @@ class SceneIllustrator {
                 canvas.restore()
                 applyStyleTreatment(canvas, base.width, base.height, style)
                 val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
-                FileOutputStream(file).use { frame.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                FileOutputStream(file).use { check(frame.compress(Bitmap.CompressFormat.JPEG, 88, it)) { "Could not write animated scene frame." } }
                 frame.recycle()
+                if (logoFile != null && logoFile.exists()) SceneImageLabeler.applyLogo(file, logoFile)
                 frames += file to (frameDuration + if (index == frameCount - 1) remainder else 0L)
             }
         } finally {
