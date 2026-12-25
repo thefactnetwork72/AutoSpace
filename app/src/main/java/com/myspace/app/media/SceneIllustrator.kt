@@ -1068,25 +1068,34 @@ class SceneIllustrator {
                 // A deterministic cinematic camera move per scene: gentle push/pull,
                 // lateral tracking and vertical drift. Easing avoids abrupt starts/stops.
                 val eased = t * t * (3f - 2f * t)
-                val cameraShot = (scene.id.absoluteValue % 5).toInt()
+                // Eight cinematic camera grammars with restrained movement for mobile rendering.
+                val cameraShot = (scene.id.absoluteValue % 8).toInt()
+                val wave = kotlin.math.sin(t * Math.PI).toFloat()
+                val cycle = kotlin.math.sin(t * Math.PI * 2.0).toFloat()
                 val zoom = when (cameraShot) {
-                    0 -> 1.015f + 0.045f * eased       // slow push-in
-                    1 -> 1.060f - 0.045f * eased       // slow pull-back
-                    2 -> 1.035f + 0.018f * kotlin.math.sin(t * Math.PI).toFloat()
-                    3 -> 1.045f
-                    else -> 1.025f + 0.035f * eased
+                    0 -> 1.018f + 0.060f * eased
+                    1 -> 1.078f - 0.060f * eased
+                    2 -> 1.045f + 0.020f * wave
+                    3 -> 1.055f + 0.012f * cycle
+                    4 -> 1.025f + 0.052f * eased
+                    5 -> 1.065f - 0.035f * eased
+                    6 -> 1.040f + 0.025f * wave
+                    else -> 1.030f + 0.045f * eased
                 }
                 val sw = base.width * zoom
                 val sh = base.height * zoom
                 val travel = kotlin.math.sin(t * Math.PI).toFloat()
                 val panX = when (cameraShot) {
-                    2 -> -18f * travel
-                    3 -> 18f * travel
-                    else -> 9f * kotlin.math.sin(t * Math.PI * 2.0).toFloat()
+                    2, 6 -> -base.width * 0.025f * travel
+                    3 -> base.width * 0.009f * cycle
+                    4 -> base.width * 0.018f * travel
+                    5 -> base.width * 0.022f * travel
+                    else -> base.width * 0.012f * cycle
                 }
                 val panY = when (cameraShot) {
-                    1 -> -8f * travel
-                    4 -> 10f * travel
+                    1, 4 -> -base.height * 0.012f * travel
+                    5 -> base.height * 0.014f * travel
+                    3 -> base.height * 0.006f * cycle
                     else -> 0f
                 }
                 val dst = RectF(
@@ -1152,8 +1161,53 @@ class SceneIllustrator {
                         canvas.drawOval(RectF(x, 180f + 70f * kotlin.math.sin(t * 6.28f), x + 110f, 205f + 70f * kotlin.math.sin(t * 6.28f)), p)
                     }
                 }
-                drawDepthForeground(canvas, base.width, base.height, t, narration, p)
                 val prompt = scene.visualPrompt.lowercase()
+                // Lightweight atmosphere follows the scene's visual description.
+                val weather = when {
+                    listOf("snow", "winter", "बर्फ", "हिम").any(prompt::contains) -> 1
+                    listOf("wind", "हवा", "forest", "पेड़", "tree", "leaves", "पत्त").any(prompt::contains) -> 2
+                    listOf("sunset", "sunrise", "golden hour", "सूरज", "सूर्यास्त").any(prompt::contains) -> 3
+                    listOf("night", "stars", "आसमान", "तारे", "space").any(prompt::contains) -> 4
+                    else -> 0
+                }
+                drawDepthForeground(canvas, base.width, base.height, t, narration, p)
+                when (weather) {
+                    1 -> {
+                        p.color = 0xBBFFFFFF.toInt()
+                        repeat(42) { n ->
+                            val x = (n * 79f + t * (65f + n % 5 * 18f)) % base.width
+                            val y = (n * 113f + t * 250f) % base.height
+                            canvas.drawCircle(x, y, 2f + n % 3, p)
+                        }
+                    }
+                    2 -> {
+                        repeat(18) { n ->
+                            val x = (n * 97f + t * 290f) % (base.width + 80f) - 40f
+                            val y = (n * 151f + t * 170f) % base.height
+                            p.color = if (n % 2 == 0) 0xBB9EBD69.toInt() else 0xBBD8A35D.toInt()
+                            canvas.save()
+                            canvas.rotate(35f + 22f * kotlin.math.sin(t * 6.28f + n), x, y)
+                            canvas.drawOval(RectF(x, y, x + 13f, y + 6f), p)
+                            canvas.restore()
+                        }
+                    }
+                    3 -> {
+                        val flareX = base.width * (0.15f + 0.70f * t)
+                        p.shader = LinearGradient(flareX, 0f, flareX + base.width * 0.22f, base.height.toFloat(),
+                            0x00FFE8B0, 0x20FFE8B0, Shader.TileMode.CLAMP)
+                        canvas.drawRect(0f, 0f, base.width.toFloat(), base.height.toFloat(), p)
+                        p.shader = null
+                    }
+                    4 -> {
+                        repeat(36) { n ->
+                            val x = (n * 89f) % base.width
+                            val y = (n * 137f) % (base.height * 0.62f).toInt().coerceAtLeast(1)
+                            val alpha = (90 + 90 * (0.5f + 0.5f * kotlin.math.sin(t * 6.28f + n))).toInt()
+                            p.color = (alpha shl 24) or 0x00FFF0C0
+                            canvas.drawCircle(x, y, 1.5f + (n % 3), p)
+                        }
+                    }
+                }
                 val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior").any(prompt::contains)
                 drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t)
                 drawSupportingCharacters(canvas, p, prompt, base.width, base.height, scene.characterSeed, scene.id, t)
