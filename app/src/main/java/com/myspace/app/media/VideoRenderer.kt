@@ -45,7 +45,10 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
     suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 720, logoFile: File? = null): File {
         require(scenes.isNotEmpty()) { "No scenes to render." }
         // One random illustration language is selected per export and shared by every scene.
-        val illustrationStyle = IllustrationStyle.values().random()
+        // Keep exports on the original scene-focused styles. The newer experimental styles
+        // paint full-frame geometric motifs (diagonal hatching, circles and contour bands)
+        // over every scene, which looks like an unwanted smoke/watermark overlay in video.
+        val illustrationStyle = IllustrationStyle.values().take(30).random()
         scenes.forEach { scene ->
             val imagePath = scene.imagePath
             require(!imagePath.isNullOrBlank()) { "Scene ${scene.id} has no image path." }
