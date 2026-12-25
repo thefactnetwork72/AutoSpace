@@ -131,6 +131,12 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
         checkingUpdate = false
     }
 
+    LaunchedEffect(state.project, state.step) {
+        if (state.project != null && state.step in listOf(GenerationStep.COMPLETE, GenerationStep.RENDERING)) {
+            tab = Tab.RESULT
+        }
+    }
+
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -286,6 +292,57 @@ private fun GenerateScreen(
             modifier = Modifier.fillMaxWidth(),
             minLines = 2
         )
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            var frameRateExpanded by remember { mutableStateOf(false) }
+            var qualityExpanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = frameRateExpanded,
+                onExpandedChange = { frameRateExpanded = !frameRateExpanded },
+                modifier = Modifier.weight(1f)
+            ) {
+                OutlinedTextField(
+                    value = state.frameRate.label,
+                    onValueChange = {},
+                    readOnly = true,
+                    singleLine = true,
+                    label = { Text("Frame rate") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(frameRateExpanded) },
+                    modifier = Modifier.menuAnchor().fillMaxWidth()
+                )
+                ExposedDropdownMenu(expanded = frameRateExpanded, onDismissRequest = { frameRateExpanded = false }) {
+                    VideoFrameRate.entries.forEach { rate ->
+                        DropdownMenuItem(text = { Text(rate.label) }, onClick = {
+                            viewModel.setFrameRate(rate)
+                            frameRateExpanded = false
+                        })
+                    }
+                }
+            }
+            ExposedDropdownMenuBox(
+                expanded = qualityExpanded,
+                onExpandedChange = { qualityExpanded = !qualityExpanded },
+                modifier = Modifier.weight(1f)
+            ) {
+                OutlinedTextField(
+                    value = state.videoQuality.label,
+                    onValueChange = {},
+                    readOnly = true,
+                    singleLine = true,
+                    label = { Text("Video quality") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(qualityExpanded) },
+                    modifier = Modifier.menuAnchor().fillMaxWidth()
+                )
+                ExposedDropdownMenu(expanded = qualityExpanded, onDismissRequest = { qualityExpanded = false }) {
+                    VideoQuality.entries.forEach { quality ->
+                        DropdownMenuItem(text = { Text(quality.label) }, onClick = {
+                            viewModel.setVideoQuality(quality)
+                            qualityExpanded = false
+                        })
+                    }
+                }
+            }
+        }
         if (!state.apiKeyConfigured) {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -320,16 +377,6 @@ private fun GenerateScreen(
                             Text(step.label)
                         }
                     }
-                }
-            }
-        }
-        state.project?.let {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Story ready: ${it.title}", style = MaterialTheme.typography.titleMedium)
-                    Text("${it.scenes.size} scenes · ${it.scenes.sumOf { scene -> scene.durationSec }} seconds")
-                    Text("Backgrounds are illustrated offline on your device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                    TextButton(onClick = onResult) { Text("View result") }
                 }
             }
         }
@@ -369,6 +416,10 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                 Text(project.title, style = MaterialTheme.typography.headlineSmall)
                 Text(project.story, style = MaterialTheme.typography.bodyLarge)
                 Text("Backgrounds are illustrated offline on your device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                Text("Video details", style = MaterialTheme.typography.titleMedium)
+                Text("Frame rate: ${state.frameRate.label} · Quality: ${state.videoQuality.label} · Ratio: ${state.ratio.label}")
+                Text("Total duration: ${project.scenes.sumOf { it.durationSec }} seconds · Scenes: ${project.scenes.size}")
+                Text("Narration: ${state.audioLanguage.label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Scenes", style = MaterialTheme.typography.titleLarge)
                 Text("Random cinematic transitions: Fade · Zoom · Horizontal/Vertical Slide · Wipe · Circle Reveal · Diagonal Wipe · Flash", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -541,22 +592,6 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { logoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) { Text("Choose logo") }
             OutlinedButton(onClick = viewModel::removeCustomLogo, enabled = !state.customLogoPath.isNullOrBlank()) { Text("Remove") }
-        }
-        HorizontalDivider()
-        Text("Frame rate", style = MaterialTheme.typography.titleMedium)
-        VideoFrameRate.entries.forEach { rate ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = state.frameRate == rate, onClick = { viewModel.setFrameRate(rate) })
-                Text(rate.label)
-            }
-        }
-        HorizontalDivider()
-        Text("Video quality", style = MaterialTheme.typography.titleMedium)
-        VideoQuality.entries.forEach { quality ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = state.videoQuality == quality, onClick = { viewModel.setVideoQuality(quality) })
-                Text(quality.label)
-            }
         }
         HorizontalDivider()
         Text("Video ratio", style = MaterialTheme.typography.titleMedium)
