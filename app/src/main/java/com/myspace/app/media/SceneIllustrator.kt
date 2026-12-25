@@ -1109,7 +1109,7 @@ class SceneIllustrator {
     }
 
     /** Shared right-hand contact anchor in scene coordinates; mirrors the actor pose transform. */
-    private fun interactionHandAnchor(scene: Scene, action: Int, t: Float): Pair<Float, Float>? {
+    private fun interactionHandAnchor(scene: Scene, action: Int, t: Float, centerBetweenHands: Boolean = false): Pair<Float, Float>? {
         if (action !in setOf(8, 9, 13, 14, 15, 16, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 70, 71, 72, 73, 74)) return null
         val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.environmentDescription).lowercase()
         val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "कमरा", "घर", "रसोई").any(prompt::contains)
@@ -1154,7 +1154,7 @@ class SceneIllustrator {
             74 -> hip - 42f * scale + kotlin.math.sin(t * 4f) * 12f * scale
             else -> shoulderY + 40f * scale
         }
-        val handX = cx + when (action) {
+        val handX = if (centerBetweenHands) cx else cx + when (action) {
             14 -> 40f; 15 -> 72f; 16 -> 68f; 19 -> 112f; 20 -> 78f
             22 -> 66f; 23 -> 34f; 24 -> 82f; 25 -> 26f; 26 -> 48f
             70 -> 46f; 71 -> 82f; 72 -> 56f; 73 -> 90f; 74 -> 86f
@@ -1223,7 +1223,8 @@ class SceneIllustrator {
                 6 -> 112f; 7, 8, 5 -> 72f; else -> 48f
             }
         }
-        val contact = interactionHandAnchor(scene, action, t)
+        val twoHandedHold = action in setOf(26, 70, 71, 72)
+        val contact = interactionHandAnchor(scene, action, t, centerBetweenHands = twoHandedHold)
         val baseY = when (kind) {
             3, 9 -> ground - 245f
             4 -> ground - 214f
@@ -1238,7 +1239,7 @@ class SceneIllustrator {
         }
         val arc = if (ballPath) kotlin.math.sin(ballProgress * Math.PI).toFloat() * 105f else 0f
         val legacyY = baseY - arc + if (kind == 1 && !ballPath) abs(kotlin.math.sin(phase)) * 25f else 0f
-        val handX = (contact?.first ?: legacyX) + 18f
+        val handX = (contact?.first ?: legacyX) + if (twoHandedHold) 0f else 18f
         val handY = (contact?.second ?: legacyY) + 18f
         val restX = legacyX
         val restY = ground - when (kind) { 1 -> 36f; 2 -> 48f; 3, 4, 9 -> 42f; else -> 18f }
