@@ -359,7 +359,7 @@ private fun GenerateScreen(
         Button(onClick = { viewModel.generate() }, enabled = !state.rendering && state.step != GenerationStep.WRITING && state.step != GenerationStep.SCENES && state.step != GenerationStep.IMAGES, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.AutoAwesome, null)
             Spacer(Modifier.width(8.dp))
-            Text("Generate story & scenes")
+            Text("Generate")
         }
         if (state.step != GenerationStep.IDLE) {
             Card(Modifier.fillMaxWidth()) {
