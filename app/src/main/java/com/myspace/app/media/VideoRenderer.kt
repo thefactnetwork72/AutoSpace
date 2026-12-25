@@ -148,29 +148,47 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         val folder = File(context.cacheDir, "scene_transitions_${System.currentTimeMillis()}").apply { mkdirs() }
         val clips = mutableListOf<VisualClip>()
         try {
-            scenes.forEachIndexed { index, scene ->
-                val duration = sceneDurationsMs[index]
-                val transitionDuration = if (index < scenes.lastIndex && duration > 2_000L) 2_000L else 0L
-                val contentDuration = duration - transitionDuration
+            // Prepare every animated scene before transitions so the incoming scene
+            // can keep moving during the transition instead of revealing a frozen still.
+            val transitionDurations = sceneDurationsMs.mapIndexed { index, duration ->
+                if (index == scenes.lastIndex) 0L
+                else minOf(2_000L, (duration / 3L).coerceAtLeast(250L), (duration - 250L).coerceAtLeast(0L))
+            }
+            val illustrator = SceneIllustrator()
+            val animatedScenes = scenes.mapIndexed { index, scene ->
+                val contentDuration = (sceneDurationsMs[index] - transitionDurations[index]).coerceAtLeast(1L)
                 val animatedDir = File(folder, "animated_scene_${index}").apply { mkdirs() }
-                val animatedFrames = SceneIllustrator().renderAnimatedFrames(scene, animatedDir, contentDuration, 8, illustrationStyle)
+                illustrator.renderAnimatedFrames(scene, animatedDir, contentDuration, 8, illustrationStyle)
+            }
+
+            scenes.forEachIndexed { index, _ ->
+                val animatedFrames = animatedScenes[index]
                 animatedFrames.forEach { (frameFile, frameMs) -> clips += VisualClip(frameFile, frameMs) }
 
+                val transitionDuration = transitionDurations[index]
                 if (transitionDuration > 0L) {
-                    val nextImage = File(requireNotNull(scenes[index + 1].imagePath))
+                    val nextFrames = animatedScenes[index + 1]
+                    require(animatedFrames.isNotEmpty() && nextFrames.isNotEmpty()) {
+                        "Scene animation frames are missing for transition."
+                    }
                     val firstBitmap = decodeCover(animatedFrames.last().first, width, height)
-                    val secondBitmap = decodeCover(nextImage, width, height)
+                    var incomingBitmap: Bitmap? = null
                     try {
-                        val frameCount = 30
+                        val frameCount = ((transitionDuration * 30L) / 1000L).toInt().coerceAtLeast(6)
                         val frameDuration = transitionDuration / frameCount
                         val remainder = transitionDuration % frameCount
                         val effect = TransitionEffect.values().random()
                         repeat(frameCount) { frame ->
+                            // Advance through the next scene's animation while transitioning.
+                            val nextIndex = ((frame.toLong() * nextFrames.size) / frameCount)
+                                .toInt().coerceIn(0, nextFrames.lastIndex)
+                            incomingBitmap?.recycle()
+                            incomingBitmap = decodeCover(nextFrames[nextIndex].first, width, height)
                             val progress = (frame + 1f) / (frameCount + 1f)
                             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                             try {
                                 val canvas = Canvas(bitmap)
-                                drawTransition(canvas, firstBitmap, secondBitmap, progress, width, height, effect)
+                                drawTransition(canvas, firstBitmap, requireNotNull(incomingBitmap), progress, width, height, effect)
                                 val frameFile = File(folder, "transition_${index}_${frame}.jpg")
                                 FileOutputStream(frameFile).use { stream ->
                                     check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, stream)) {
@@ -184,7 +202,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                         }
                     } finally {
                         firstBitmap.recycle()
-                        secondBitmap.recycle()
+                        incomingBitmap?.recycle()
                     }
                 }
             }
