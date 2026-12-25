@@ -39,7 +39,7 @@ import kotlin.math.max
 class VideoRenderer @Inject constructor(private val narrationGenerator: NarrationGenerator) {
     private data class VisualClip(val file: File, val durationMs: Long)
     private enum class TransitionEffect {
-        FADE, ZOOM, SLIDE_HORIZONTAL, SLIDE_VERTICAL, WIPE, CIRCLE_REVEAL, DIAGONAL_WIPE, FLASH, ROTATE_REVEAL, VERTICAL_WIPE
+        FADE, ZOOM, SLIDE_HORIZONTAL, SLIDE_VERTICAL, WIPE, CIRCLE_REVEAL, DIAGONAL_WIPE, FLASH, ROTATE_REVEAL, VERTICAL_WIPE, SHUTTER, SPLIT_VERTICAL, SPLIT_HORIZONTAL, DIAMOND_REVEAL, IRIS_REVEAL, PUSH_LEFT, PUSH_RIGHT, BOUNCE_ZOOM, GLITCH_SLICE, BLUR_DISSOLVE, MOSAIC_REVEAL, CORNER_WIPE
     }
 
     suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 720): File {
@@ -285,7 +285,64 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 canvas.clipRect(inset, inset, width - inset, height - inset)
                 canvas.drawBitmap(to, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
                 canvas.restoreToCount(save)
+                TransitionEffect.SHUTTER -> {
+                canvas.drawBitmap(from,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG))
+                for(i in 0 until 12) { val top=i*height.toFloat()/12f; val save=canvas.save()
+                    val offset=if(i%2==0) -width*(1f-progress) else width*(1f-progress)
+                    canvas.clipRect(0f,top,width.toFloat(),top+height/12f+1f)
+                    canvas.drawBitmap(to,offset,0f,Paint(Paint.FILTER_BITMAP_FLAG)); canvas.restoreToCount(save) }
             }
+            TransitionEffect.SPLIT_VERTICAL -> {
+                canvas.drawBitmap(from,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG)); val half=width*progress/2f
+                val a=canvas.save(); canvas.clipRect(0f,0f,width/2f,height.toFloat()); canvas.drawBitmap(to,-width/2f+half,0f,Paint(Paint.FILTER_BITMAP_FLAG)); canvas.restoreToCount(a)
+                val b=canvas.save(); canvas.clipRect(width/2f,0f,width.toFloat(),height.toFloat()); canvas.drawBitmap(to,width/2f-half,0f,Paint(Paint.FILTER_BITMAP_FLAG)); canvas.restoreToCount(b)
+            }
+            TransitionEffect.SPLIT_HORIZONTAL -> {
+                canvas.drawBitmap(from,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG)); val half=height*progress/2f
+                val a=canvas.save(); canvas.clipRect(0f,0f,width.toFloat(),height/2f); canvas.drawBitmap(to,0f,-height/2f+half,Paint(Paint.FILTER_BITMAP_FLAG)); canvas.restoreToCount(a)
+                val b=canvas.save(); canvas.clipRect(0f,height/2f,width.toFloat(),height.toFloat()); canvas.drawBitmap(to,0f,height/2f-half,Paint(Paint.FILTER_BITMAP_FLAG)); canvas.restoreToCount(b)
+            }
+            TransitionEffect.DIAMOND_REVEAL -> {
+                canvas.drawBitmap(from,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG)); val r=kotlin.math.hypot(width.toDouble(),height.toDouble()).toFloat()*progress
+                val path=Path().apply { moveTo(width/2f,height/2f-r); lineTo(width/2f+r,height/2f); lineTo(width/2f,height/2f+r); lineTo(width/2f-r,height/2f); close() }
+                val save=canvas.save(); canvas.clipPath(path); canvas.drawBitmap(to,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG)); canvas.restoreToCount(save)
+            }
+            TransitionEffect.IRIS_REVEAL -> {
+                canvas.drawBitmap(from,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG)); val r=kotlin.math.hypot(width.toDouble(),height.toDouble()).toFloat()*progress
+                val path=Path().apply { addCircle(width/2f,height/2f,r,Path.Direction.CW) }; val save=canvas.save()
+                canvas.clipPath(path); canvas.drawBitmap(to,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG)); canvas.restoreToCount(save)
+            }
+            TransitionEffect.PUSH_LEFT -> { canvas.drawBitmap(from,-progress*width,0f,Paint(Paint.FILTER_BITMAP_FLAG)); canvas.drawBitmap(to,(1f-progress)*width,0f,Paint(Paint.FILTER_BITMAP_FLAG)) }
+            TransitionEffect.PUSH_RIGHT -> { canvas.drawBitmap(from,progress*width,0f,Paint(Paint.FILTER_BITMAP_FLAG)); canvas.drawBitmap(to,-(1f-progress)*width,0f,Paint(Paint.FILTER_BITMAP_FLAG)) }
+            TransitionEffect.BOUNCE_ZOOM -> {
+                canvas.drawBitmap(from,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG))
+                val scale=0.72f+0.28f*progress*(1f+0.16f*(1f-progress)*kotlin.math.sin(progress*Math.PI).toFloat())
+                canvas.drawBitmap(to,null,centeredRect(width,height,scale),Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha=(255*progress).toInt() })
+            }
+            TransitionEffect.GLITCH_SLICE -> {
+                canvas.drawBitmap(from,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG))
+                for(i in 0 until 18) { val top=i*height.toFloat()/18f; val save=canvas.save(); canvas.clipRect(0f,top,width.toFloat(),top+height/18f+1f)
+                    val shift=(1f-progress)*if(i%2==0) width*0.12f else -width*0.12f
+                    canvas.drawBitmap(to,shift,0f,Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha=(255*progress).toInt() }); canvas.restoreToCount(save) }
+            }
+            TransitionEffect.BLUR_DISSOLVE -> {
+                canvas.drawBitmap(from,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha=(255*(1f-progress)).toInt() })
+                canvas.drawBitmap(to,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha=(255*progress).toInt() })
+                val veil=Paint().apply { color=android.graphics.Color.WHITE; alpha=(24f*(1f-kotlin.math.abs(progress-0.5f)*2f)).toInt() }
+                canvas.drawRect(0f,0f,width.toFloat(),height.toFloat(),veil)
+            }
+            TransitionEffect.MOSAIC_REVEAL -> {
+                canvas.drawBitmap(from,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG)); val cell=(18f-12f*progress).coerceAtLeast(4f); val p=Paint(Paint.FILTER_BITMAP_FLAG)
+                var y=0f; while(y<height) { var x=0f; while(x<width) {
+                    if(((x/cell).toInt()+(y/cell).toInt())%3==0 || progress>0.72f) { val save=canvas.save(); canvas.clipRect(x,y,x+cell+1f,y+cell+1f); canvas.drawBitmap(to,0f,0f,p); canvas.restoreToCount(save) }
+                    x+=cell }; y+=cell }
+            }
+            TransitionEffect.CORNER_WIPE -> {
+                canvas.drawBitmap(from,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG)); val edge=progress*max(width,height).toFloat()
+                val path=Path().apply { moveTo(0f,0f); lineTo(edge,0f); lineTo(0f,edge); close() }
+                val save=canvas.save(); canvas.clipPath(path); canvas.drawBitmap(to,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG)); canvas.restoreToCount(save)
+            }
+        }
         }
     }
 
