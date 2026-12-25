@@ -56,12 +56,13 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Scene ${scene.id} image is invalid; regenerate the scene visuals." }
         }
 
-        val music = WebAudioMusicGenerator().generate(context)
         val audio = File(context.cacheDir, "my_space_narration_${System.currentTimeMillis()}.wav")
         var visualClips: List<VisualClip> = emptyList()
         var exportSucceeded = false
         try {
-            val timeline = narrationGenerator.createSceneTimeline(context, scenes, audio, music, language)
+            val timeline = narrationGenerator.createSceneTimeline(context, scenes, audio, null, language)
+            // Generate mood music and scene cues locally; no network or external audio assets.
+            ProceduralAudioEngine().mixSceneAudio(timeline.audioFile, scenes, timeline.sceneDurationsMs)
             val shortSide = quality.coerceIn(360, 720)
             val longSide = (((shortSide * 16f / 9f) + 1f).toInt() / 2) * 2
             val (width, height) = when (ratio) {
@@ -131,7 +132,6 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             return result
         } finally {
             audio.delete()
-            music.delete()
             visualClips.firstOrNull()?.file?.parentFile?.parentFile?.deleteRecursively()
             if (!exportSucceeded) output.delete()
         }
