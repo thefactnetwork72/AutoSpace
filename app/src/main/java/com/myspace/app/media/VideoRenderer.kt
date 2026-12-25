@@ -99,7 +99,16 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                         .setAudioMimeType(MimeTypes.AUDIO_AAC)
                         .addListener(object : Transformer.Listener {
                             override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                                if (continuation.isActive) continuation.resume(output)
+                                if (!continuation.isActive) return
+                                // Transformer completion is not enough: verify that a playable
+                                // file was actually written before reporting success to WorkManager.
+                                if (output.isFile && output.length() > 0L) {
+                                    continuation.resume(output)
+                                } else {
+                                    continuation.resumeWithException(
+                                        IllegalStateException("Video export finished without creating a valid MP4. Check free storage and try again.")
+                                    )
+                                }
                             }
 
                             override fun onError(
