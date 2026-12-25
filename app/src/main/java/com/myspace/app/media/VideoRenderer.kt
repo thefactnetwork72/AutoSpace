@@ -48,7 +48,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         // Keep exports on the original scene-focused styles. The newer experimental styles
         // paint full-frame geometric motifs (diagonal hatching, circles and contour bands)
         // over every scene, which looks like an unwanted smoke/watermark overlay in video.
-        val illustrationStyle = IllustrationStyle.values().take(30).random()
+        val illustrationStyle = listOf(IllustrationStyle.FLAT_VECTOR, IllustrationStyle.STORYBOOK).random()
         scenes.forEach { scene ->
             val imagePath = scene.imagePath
             require(!imagePath.isNullOrBlank()) { "Scene ${scene.id} has no image path." }
