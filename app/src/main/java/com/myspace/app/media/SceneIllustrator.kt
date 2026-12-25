@@ -1680,12 +1680,42 @@ class SceneIllustrator {
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 48f * scale, hip - 20f * scale, paint)
                 canvas.drawLine(rightShoulderX, shoulderY, cx + 48f * scale, hip - 20f * scale, paint)
             }
+            68 -> { // dataset approach: reach toward the target object
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 68f * scale, hip - 8f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 118f * scale + motion.armReach * .10f, shoulderY + 12f * scale, paint)
+            }
+            69 -> { // dataset retreat: withdraw hands after contact
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 62f * scale, hip - 4f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 58f * scale, hip - 4f * scale, paint)
+            }
+            70 -> { // dataset lift: raise a grasped object
+                val lift = abs(wave) * 20f * scale + motion.armLift * .12f
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 46f * scale, hip - 42f * scale - lift, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 46f * scale, hip - 42f * scale - lift, paint)
+            }
+            71 -> { // dataset place: extend and lower the held object
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 82f * scale, hip + 12f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 82f * scale, hip + 12f * scale, paint)
+            }
+            72 -> { // dataset hold: keep both hands in stable contact
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 56f * scale, hip - 24f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 56f * scale, hip - 24f * scale, paint)
+            }
+            73 -> { // dataset pour: tilt the held container toward its target
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 68f * scale, hip - 6f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 90f * scale, shoulderY + 42f * scale + motion.armLift * .08f, paint)
+            }
+            74 -> { // dataset screw: short repeated wrist/tool movement
+                val twist = kotlin.math.sin(phase * 4f) * 12f * scale
+                canvas.drawLine(leftShoulderX, shoulderY, cx - 64f * scale, hip - 8f * scale, paint)
+                canvas.drawLine(rightShoulderX, shoulderY, cx + 86f * scale, hip - 42f * scale + twist, paint)
+            }
             28, 61 -> { // climbing: alternating overhead handholds and bent reaching arms
                 val reach = kotlin.math.sin(phase) * 18f * scale
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 78f * scale, bodyTop - 48f * scale - reach, paint)
                 canvas.drawLine(rightShoulderX, shoulderY, cx + 70f * scale, shoulderY - 8f * scale + reach, paint)
             }
-            in 27..67 -> {
+            in 27..74 -> {
                 val reach = kotlin.math.sin(phase * 2f) * 25f * scale
                 canvas.drawLine(leftShoulderX, shoulderY, cx - 70f * scale - reach, shoulderY + 40f * scale + abs(wave) * 10f, paint)
                 canvas.drawLine(rightShoulderX, shoulderY, cx + 70f * scale + reach, shoulderY + 40f * scale - abs(wave) * 10f, paint)
@@ -2503,7 +2533,10 @@ class SceneIllustrator {
                 "पकड़ा", "थामा", "दबाया", "लगाया", "सजाया"
             ).any(narration::contains)) 8 else 0
         }
-        val action = activityCatalog.firstOrNull { narration.contains(it.phrase) }?.actionId ?: detectedAction
+        val datasetProfile = DatasetMotionLibrary.resolve(narration + " " + scene.actionDescription)
+        val action = datasetProfile?.actionId
+            ?: activityCatalog.firstOrNull { narration.contains(it.phrase) }?.actionId
+            ?: detectedAction
         val frames = ArrayList<Pair<File, Long>>(frameCount)
         try {
             repeat(frameCount) { index ->
