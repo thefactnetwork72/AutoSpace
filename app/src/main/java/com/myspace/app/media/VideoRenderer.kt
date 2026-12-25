@@ -150,7 +150,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         try {
             scenes.forEachIndexed { index, scene ->
                 val duration = sceneDurationsMs[index]
-                val transitionDuration = if (index < scenes.lastIndex && duration > 3_000L) 3_000L else 0L
+                val transitionDuration = if (index < scenes.lastIndex && duration > 2_000L) 2_000L else 0L
                 val contentDuration = duration - transitionDuration
                 val animatedDir = File(folder, "animated_scene_${index}").apply { mkdirs() }
                 val animatedFrames = SceneIllustrator().renderAnimatedFrames(scene, animatedDir, contentDuration, 8, illustrationStyle)
