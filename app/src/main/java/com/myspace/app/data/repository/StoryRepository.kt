@@ -49,7 +49,7 @@ class StoryRepository @Inject constructor(
             }
             gemini.createScenes(
                 key,
-                "Correct this storyboard. It must contain 8, 9, or 10 scenes totaling approximately 60 seconds (55–65 seconds). Every scene must have a unique positive integer ID; never reuse an ID. $narrationRule Scene descriptions must remain concise English. Return corrected JSON only. Original story:\n$story\nValidation error: ${error.message}",
+                "Correct this storyboard. It must contain 8, 9, or 10 scenes totaling approximately 60 seconds (55–65 seconds). Every scene must have a unique positive integer ID; never reuse an ID. $narrationRule Every scene must also include non-empty subject, action, and environment fields plus an objects array (empty only when no object is involved). The action must describe visible body movement and object contact. Scene descriptions must remain concise English. Return corrected JSON only. Original story:\n$story\nValidation error: ${error.message}",
                 language
             )
         }
