@@ -33,6 +33,9 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
             val movieDirectory = applicationContext.getExternalFilesDir("Movies")
                 ?: File(applicationContext.filesDir, "Movies")
             val output = File(movieDirectory, "MySpace_${System.currentTimeMillis()}.mp4")
+            // Refresh the small online motion catalog before frame generation.
+            // The library falls back to its cached catalog if the network fails.
+            RemoteMotionLibrary.refresh(applicationContext)
             VideoRenderer(NarrationGenerator()).render(applicationContext, scenes, output, ratio, language, frameRate, quality, logoFile)
             Result.success(androidx.work.workDataOf(KEY_OUTPUT to output.absolutePath))
         } catch (error: Exception) {
