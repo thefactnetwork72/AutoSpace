@@ -31,10 +31,12 @@ Return ONLY valid JSON in this exact shape:
 {"title":"short title","scenes":[{"id":1,"narration":"A concise narration line.","scene":"A concise English visual scene description.","durationSec":6}]}
 For EVERY scene:
 - narration MUST be natural, concise spoken narration in the exact language specified by the user (about 11–15 words per scene).
-- scene MUST be ENGLISH ONLY (about 15–22 words) and describe one specific, drawable moment: the main person/subject, the exact action they are performing, the important object they interact with, and the setting.
+- scene MUST be ENGLISH ONLY (about 25–35 words) and describe one specific, drawable moment: the main person/subject, exact action, object interaction, and setting. Include a compact physical choreography: starting body pose, visible limb/body movement, contact with the target object, and the resulting end pose.
 - narration and scene MUST describe the exact SAME event at the same point in the story. Translate the spoken action into visible physical action; do not merely illustrate the general topic or mood.
 - Every important person, animal, and object explicitly mentioned in that narration line must appear in the scene description when it can be shown visually. Preserve who does what to whom/what.
 - Do not replace a concrete event with a generic landscape, a standing character, symbolic scenery, or unrelated props. Do not invent a different action.
+- Describe actions as observable physical behavior, not abstract intent: show hands touching/gripping/moving the named object, feet moving or staying planted as appropriate, and the object changing position/state when the narration says it does.
+- If an action has multiple steps, show the most important visible step in this scene; preserve the story's action sequence across later scenes. Never substitute walking/idle gestures for a different action.
 - Keep the story beats in chronological order. Each scene must advance the story and must not repeat a previous scene's action.
 - No camera jargon, captions, text overlays, or explanations. Before returning JSON, check each narration/scene pair individually for exact event alignment and rewrite any mismatched pair.
 Across all scenes, narration must preserve the complete story in order without adding unrelated content. Keep the combined narration around 110–125 words, enough for approximately one minute of natural narration.
@@ -81,7 +83,7 @@ Do not include markdown fences or text outside the JSON object.
         }
         require(scenes.size in 8..10) { "Gemini must return 8, 9, or 10 scenes for a one-minute video." }
         require(scenes.map { it.id }.distinct().size == scenes.size) { "Every scene must have a unique ID. Duplicate scene IDs can overwrite scene images." }
-        require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() && it.narration.length <= 180 && it.visualPrompt.length <= 180 }) { "Gemini returned incomplete or overly long scene text." }
+        require(scenes.all { it.durationSec > 0 && it.narration.isNotBlank() && it.visualPrompt.isNotBlank() && it.narration.length <= 180 && it.visualPrompt.length <= 260 }) { "Gemini returned incomplete or overly long scene text." }
         val totalDuration = scenes.sumOf { it.durationSec }
         require(totalDuration in 55..65) { "Scene durations must total approximately 60 seconds (55–65 seconds)." }
         return json.optString("title", "My Space Story") to scenes
