@@ -1392,6 +1392,66 @@ class SceneIllustrator {
     }
 
 
+    /** Lightweight quadruped/bird rig for story beats whose lead subject is an animal. */
+    private fun drawAnimalSubject(
+        canvas: Canvas, scene: Scene, t: Float, action: Int, paint: Paint, prompt: String
+    ) {
+        val width = 720f
+        val height = 1280f
+        val indoor = listOf("room", "house", "home", "inside", "कमरा", "घर").any(prompt::contains)
+        val ground = if (indoor) height * .88f else height * .91f
+        val cx = width * .48f + (scene.id.absoluteValue % 5 - 2) * 24f
+        val scale = if (indoor) .82f else .92f
+        val motion = ProceduralMotionEngine.evaluate(action, t, scale)
+        val phase = t * (Math.PI * 2.0).toFloat()
+        val gait = kotlin.math.sin(phase)
+        val tail = kotlin.math.sin(phase * 1.7f) * 18f
+        val bird = listOf("bird", "parrot", "eagle", "sparrow", "पक्षी", "तोता", "चिड़िया").any(prompt::contains)
+        val palette = intArrayOf(0xFFB77A4D.toInt(), 0xFF80543C.toInt(), 0xFF3D302B.toInt())
+        canvas.save()
+        canvas.translate(motion.rootX, motion.rootY)
+        canvas.scale(scale, scale, cx, ground)
+        if (bird) {
+            paint.color = palette[0]
+            canvas.drawOval(RectF(cx - 48f, ground - 180f, cx + 48f, ground - 105f), paint)
+            paint.color = palette[1]
+            val wing = abs(gait) * 42f
+            val wingPath = Path().apply { moveTo(cx - 10f, ground - 160f); quadTo(cx - 100f, ground - 210f - wing, cx - 48f, ground - 120f); close() }
+            canvas.drawPath(wingPath, paint)
+            paint.color = 0xFFE2A348.toInt()
+            val beak = Path().apply { moveTo(cx + 42f, ground - 160f); lineTo(cx + 78f, ground - 148f); lineTo(cx + 42f, ground - 138f); close() }
+            canvas.drawPath(beak, paint)
+            paint.color = 0xFF282321.toInt()
+            canvas.drawCircle(cx + 24f, ground - 164f, 5f, paint)
+        } else {
+            val bodyY = ground - 150f + motion.bodyBob
+            paint.color = palette[0]
+            canvas.drawOval(RectF(cx - 76f, bodyY - 44f, cx + 72f, bodyY + 36f), paint)
+            paint.color = palette[1]
+            canvas.drawCircle(cx + 72f, bodyY - 30f, 42f, paint)
+            // Ears and muzzle distinguish the animal head from a human silhouette.
+            val ear = Path().apply { moveTo(cx + 48f, bodyY - 54f); lineTo(cx + 54f, bodyY - 100f); lineTo(cx + 75f, bodyY - 56f); close() }
+            canvas.drawPath(ear, paint)
+            canvas.drawCircle(cx + 103f, bodyY - 18f, 22f, paint)
+            paint.color = 0xFF292421.toInt()
+            canvas.drawCircle(cx + 83f, bodyY - 40f, 5f, paint)
+            canvas.drawCircle(cx + 118f, bodyY - 18f, 4f, paint)
+            paint.color = palette[1]
+            val tailPath = Path().apply { moveTo(cx - 70f, bodyY - 15f); quadTo(cx - 112f, bodyY - 70f + tail, cx - 125f, bodyY - 25f + tail); }
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 13f; paint.strokeCap = Paint.Cap.ROUND
+            canvas.drawPath(tailPath, paint); paint.style = Paint.Style.FILL
+            paint.color = palette[2]
+            val stride = if (action in setOf(1, 2, 27, 53, 55, 58, 59, 62, 64)) gait * 30f else gait * 5f
+            for (leg in 0..3) {
+                val lx = cx - 48f + leg * 30f
+                val swing = if (leg % 2 == 0) stride else -stride
+                canvas.drawLine(lx, bodyY + 20f, lx + swing * .35f, ground - 12f - abs(swing) * .25f, paint)
+                canvas.drawLine(lx + swing * .35f, ground - 12f - abs(swing) * .25f, lx + swing, ground - 3f, paint)
+            }
+        }
+        canvas.restore()
+    }
+
     /**
      * Narration-driven character acting. Each action has a distinct readable pose
      * and a small looped movement; all drawing remains procedural and offline.
@@ -1402,9 +1462,18 @@ class SceneIllustrator {
         val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.subjectDescription + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ") + " " + scene.environmentDescription).lowercase()
         val people = listOf("person", "people", "man", "woman", "boy", "girl", "child",
             "student", "teacher", "farmer", "worker", "family", "mother", "father",
-            "friend", "traveler", "traveller", "character", "hero", "व्यक्ति", "लड़का", "लड़की",
-            "महिला", "आदमी", "बच्चा", "परिवार", "दोस्त", "किसान", "शिक्षक").any(prompt::contains)
-        if (!people) return
+            "friend", "traveler", "traveller", "character", "hero", "doctor", "nurse",
+            "chef", "artist", "musician", "shopkeeper", "vendor", "mechanic", "driver",
+            "व्यक्ति", "लड़का", "लड़की", "महिला", "आदमी", "बच्चा", "परिवार", "दोस्त",
+            "किसान", "शिक्षक", "डॉक्टर", "रसोइया").any(prompt::contains)
+        val animal = listOf("dog", "puppy", "cat", "kitten", "horse", "cow", "bull", "goat",
+            "sheep", "deer", "elephant", "lion", "tiger", "rabbit", "monkey", "bird",
+            "parrot", "eagle", "sparrow", "कुत्ता", "कुत्ते", "बिल्ली", "घोड़ा", "गाय",
+            "बकरी", "भेड़", "हिरण", "हाथी", "शेर", "बाघ", "खरगोश", "बंदर", "पक्षी", "तोता").any(prompt::contains)
+        if (!people) {
+            if (animal) drawAnimalSubject(canvas, scene, t, action, paint, prompt)
+            return
+        }
 
         val width = 720f
         val height = 1280f
