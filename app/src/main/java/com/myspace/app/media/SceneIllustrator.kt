@@ -1099,6 +1099,43 @@ class SceneIllustrator {
         c.drawCircle(handX, handY, 10f * scale, p)
     }
 
+    /** Shared right-hand contact anchor in scene coordinates; mirrors the actor pose transform. */
+    private fun interactionHandAnchor(scene: Scene, action: Int, t: Float): Pair<Float, Float>? {
+        if (action !in setOf(8, 9, 13, 14, 15, 16, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 70, 71, 72, 73, 74)) return null
+        val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.environmentDescription).lowercase()
+        val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "कमरा", "घर", "रसोई").any(prompt::contains)
+        val city = listOf("city", "town", "street", "market", "शहर", "सड़क", "बाजार").any(prompt::contains)
+        val scale = if (indoor) .88f else 1f
+        val cx = (if (city) 720f * .52f else 720f * .48f) + (scene.id.absoluteValue % 5 - 2) * 24f
+        val ground = if (indoor) 1280f * .88f else 1280f * .91f
+        val motion = ProceduralMotionEngine.evaluate(action, t, scale)
+        val hip = ground - 92f * scale
+        val bodyTop = hip - 158f * scale
+        val shoulderY = bodyTop + 52f * scale
+        val wave = motion.alternating
+        val handY = when (action) {
+            13 -> shoulderY + 62f * scale
+            14 -> bodyTop + 4f * scale
+            15 -> hip - 30f * scale + wave * 8f * scale
+            16 -> hip + 12f * scale
+            19 -> bodyTop + 22f * scale + wave * 8f * scale
+            20 -> hip + 28f * scale + wave * 8f * scale
+            22, 24, 26 -> hip - 20f * scale
+            23 -> bodyTop + 10f * scale
+            25 -> bodyTop + 36f * scale
+            else -> shoulderY + 40f * scale
+        }
+        val handX = cx + when (action) {
+            14 -> 40f; 15, 24 -> 72f; 16 -> 68f; 19 -> 112f; 20 -> 78f
+            22 -> 66f; 23 -> 34f; 25 -> 26f; 26 -> 12f
+            else -> 62f
+        } * scale
+        // drawAnimatedSubject scales the complete character 1.18x around (cx, ground)
+        val transformedX = cx + (handX - cx) * 1.18f + motion.rootX
+        val transformedY = ground + (handY - ground) * 1.18f + motion.rootY
+        return transformedX to transformedY
+    }
+
     /** Draw a concrete object named by the current story beat beside the actor. */
     private fun drawNarratedInteractionObject(c: Canvas, p: Paint, scene: Scene, action: Int, t: Float) {
         val datasetObjects = DatasetMotionLibrary.profileFor(action)?.objectHints?.joinToString(" ").orEmpty()
@@ -1132,7 +1169,7 @@ class SceneIllustrator {
         val ground = if (indoor) 1280f * .88f else 1280f * .91f
         val ballPath = kind == 1 && action in setOf(35, 36, 37)
         val ballProgress = t.coerceIn(0f, 1f)
-        val x = cx + when {
+        val legacyX = cx + when {
             ballPath && action == 35 -> 82f + ballProgress * 185f
             ballPath && action == 36 -> 205f - ballProgress * 185f
             ballPath && action == 37 -> 92f + ballProgress * 210f
@@ -1141,6 +1178,8 @@ class SceneIllustrator {
                 6 -> 112f; 7, 8, 5 -> 72f; else -> 48f
             }
         }
+        val contact = interactionHandAnchor(scene, action, t)
+        val x = if (contact != null && !ballPath) contact.first + 18f else legacyX
         val baseY = when (kind) {
             3, 9 -> ground - 245f
             4 -> ground - 214f
@@ -1154,7 +1193,8 @@ class SceneIllustrator {
             else -> ground - 110f
         }
         val arc = if (ballPath) kotlin.math.sin(ballProgress * Math.PI).toFloat() * 105f else 0f
-        val y = baseY - arc + if (kind == 1 && !ballPath) abs(kotlin.math.sin(phase)) * 25f else 0f
+        val legacyY = baseY - arc + if (kind == 1 && !ballPath) abs(kotlin.math.sin(phase)) * 25f else 0f
+        val y = if (contact != null && !ballPath) contact.second + 18f else legacyY
         c.save(); c.translate(x, y)
         when (kind) {
             1 -> { p.color=0xFFE9A93D.toInt(); c.drawCircle(0f,0f,34f,p); p.color=0xFF604A39.toInt(); p.style=Paint.Style.STROKE; p.strokeWidth=3f; c.drawCircle(0f,0f,34f,p); p.style=Paint.Style.FILL }
