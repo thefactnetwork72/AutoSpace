@@ -1143,7 +1143,7 @@ class SceneIllustrator {
             71 -> hip + 12f * scale
             72 -> hip - 24f * scale
             73 -> shoulderY + 42f * scale + motion.armLift * 0.08f
-            74 -> hip - 42f * scale + kotlin.math.sin(phase * 4f) * 12f * scale
+            74 -> hip - 42f * scale + kotlin.math.sin(t * 4f) * 12f * scale
             else -> shoulderY + 40f * scale
         }
         val handX = cx + when (action) {
