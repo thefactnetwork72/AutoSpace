@@ -122,7 +122,7 @@ internal object ProceduralMotionEngine {
         val rootY = when {
             climbing -> -t * 118f
             jumping -> -jumpArc * 132f
-            else -> 0f
+            else -> -liftLoad * 3.5f + liftAnticipation * 2f
         }
         val planted = family == Family.PLANTED_WORK
         // Load response for carry / lift / lower / hold beats. The eased envelope
