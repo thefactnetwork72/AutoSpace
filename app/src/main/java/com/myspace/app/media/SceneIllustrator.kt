@@ -1968,7 +1968,8 @@ class SceneIllustrator {
 
     private fun drawAnimatedSubject(
         canvas: Canvas, scene: Scene, t: Float, action: Int, paint: Paint, style: IllustrationStyle,
-        preparedMotionFrames: List<PreparedCharacterMotionFrame> = emptyList()
+        preparedMotionFrames: List<PreparedCharacterMotionFrame> = emptyList(),
+        preparedCharacterDesign: PreparedCharacterDesign? = null
     ) {
         val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.subjectDescription + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ") + " " + scene.environmentDescription).lowercase()
         val people = listOf("person", "people", "man", "woman", "boy", "girl", "child",
@@ -2021,7 +2022,13 @@ class SceneIllustrator {
             return
         }
         val palette = characterPalette(scene.characterSeed)
-        val characterDesign = CharacterDesignLibrary.resolve(prompt, scene.characterSeed)
+        val characterDesign = preparedCharacterDesign?.let { saved ->
+            CharacterDesignLibrary.Design(
+                saved.designId, saved.outfitColor, saved.trousersColor, saved.accentColor,
+                runCatching { CharacterDesignLibrary.Accessory.valueOf(saved.accessory) }
+                    .getOrDefault(CharacterDesignLibrary.Accessory.NONE)
+            )
+        } ?: CharacterDesignLibrary.resolve(prompt, scene.characterSeed)
         CharacterDesignLibrary.applyPalette(palette, characterDesign)
         val phase = t * (Math.PI * 2.0).toFloat()
         val turningCue = listOf("turn", "turning", "turns", "turn around", "turns around", "मुड़", "मोड़", "घूम", "घूमता", "घूमती").any(prompt::contains)
@@ -4010,7 +4017,8 @@ class SceneIllustrator {
         preparedPropAssets: List<PreparedPropAsset> = emptyList(),
         preparedCharacterMotionFrames: List<PreparedCharacterMotionFrame> = emptyList(),
         preparedInteractionFrames: List<PreparedInteractionFrame> = emptyList(),
-        preparedEnvironment: PreparedEnvironmentBlueprint? = null
+        preparedEnvironment: PreparedEnvironmentBlueprint? = null,
+        preparedCharacterDesign: PreparedCharacterDesign? = null
     ): List<Pair<File, Long>> {
         require(preparedEnvironment != null) { "Prepared scene environment is missing. Prepare and save the environment before rendering." }
         outputDir.mkdirs()
@@ -4197,7 +4205,7 @@ class SceneIllustrator {
                 canvas.restore()
                 canvas.save()
                 canvas.scale(base.width / 720f, base.height / 1280f)
-                drawAnimatedSubject(canvas, scene, actionT, action, p, style, preparedCharacterMotionFrames)
+                drawAnimatedSubject(canvas, scene, actionT, action, p, style, preparedCharacterMotionFrames, preparedCharacterDesign)
                 canvas.restore()
                 canvas.restore()
                 // A separate near-camera plane creates foreground occlusion/parallax
