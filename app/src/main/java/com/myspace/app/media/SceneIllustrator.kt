@@ -2902,6 +2902,12 @@ class SceneIllustrator {
         }
         canvas.save()
         canvas.rotate(headTilt, faceX, headY)
+        // Apply the exact head-part dimensions prepared and saved before rendering.
+        canvas.scale(
+            savedAppearance.headWidthScale.coerceIn(0.88f, 1.12f),
+            savedAppearance.headHeightScale.coerceIn(0.90f, 1.12f),
+            faceX, headY
+        )
         paint.color = palette[1]
         canvas.drawCircle(faceX, headY, 34f * scale, paint)
         paint.color = palette[2]
