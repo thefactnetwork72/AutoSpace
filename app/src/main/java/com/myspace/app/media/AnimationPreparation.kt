@@ -32,6 +32,7 @@ data class PreparedAnimationScene(
     val objectDescriptions: List<String>,
     val preparedPropIds: List<String> = emptyList(),
     val preparedPropAssets: List<PreparedPropAsset> = emptyList(),
+    val characterMotionFrames: List<PreparedCharacterMotionFrame> = emptyList(),
     val environmentDescription: String,
     val contactProgress: Float,
     val motionBeats: List<AnimationMotionBeat>
@@ -46,6 +47,25 @@ data class PreparedPropAsset(
     val phaseOffset: Float,
     val motionType: String,
     val frameFiles: List<String> = emptyList()
+)
+
+@Serializable
+data class PreparedCharacterMotionFrame(
+    val progress: Float,
+    val rootX: Float,
+    val rootY: Float,
+    val torsoLean: Float,
+    val bodyBob: Float,
+    val stride: Float,
+    val workBend: Float,
+    val armReach: Float,
+    val armLift: Float,
+    val alternating: Float,
+    val footLift: Float,
+    val leftFootOffset: Float,
+    val rightFootOffset: Float,
+    val leftFootLift: Float,
+    val rightFootLift: Float
 )
 
 @Serializable
@@ -90,6 +110,17 @@ object AnimationPreparation {
             val actionName = profile?.name ?: "adaptive"
             val contact = (profile?.contactPhase ?: 0.5f).coerceIn(0.1f, 0.9f)
 
+            val characterMotionFrames = (0..20).map { frameIndex ->
+                val progress = frameIndex / 20f
+                val motion = ProceduralMotionEngine.evaluate(actionId, progress, 1f)
+                PreparedCharacterMotionFrame(
+                    progress, motion.rootX, motion.rootY, motion.torsoLean, motion.bodyBob,
+                    motion.stride, motion.workBend, motion.armReach, motion.armLift,
+                    motion.alternating, motion.footLift, motion.leftFootOffset,
+                    motion.rightFootOffset, motion.leftFootLift, motion.rightFootLift
+                )
+            }
+
             val preparedProps = illustrator.preparePropAssets(scene).map { asset ->
                 val assetDir = File(
                     destination.parentFile ?: destination.absoluteFile.parentFile,
@@ -111,6 +142,7 @@ object AnimationPreparation {
                 objectDescriptions = scene.objectDescriptions,
                 preparedPropIds = illustrator.preparePropIds(scene),
                 preparedPropAssets = preparedProps,
+                characterMotionFrames = characterMotionFrames,
                 environmentDescription = scene.environmentDescription,
                 contactProgress = contact,
                 motionBeats = listOf(
