@@ -1331,7 +1331,11 @@ class SceneIllustrator {
             leftAnkleX = mix(lower.leftAnkleX, upper.leftAnkleX),
             leftAnkleY = mix(lower.leftAnkleY, upper.leftAnkleY),
             rightAnkleX = mix(lower.rightAnkleX, upper.rightAnkleX),
-            rightAnkleY = mix(lower.rightAnkleY, upper.rightAnkleY)
+            rightAnkleY = mix(lower.rightAnkleY, upper.rightAnkleY),
+            leftElbowX = mix(lower.leftElbowX, upper.leftElbowX),
+            leftElbowY = mix(lower.leftElbowY, upper.leftElbowY),
+            rightElbowX = mix(lower.rightElbowX, upper.rightElbowX),
+            rightElbowY = mix(lower.rightElbowY, upper.rightElbowY)
         )
     }
 
@@ -2356,7 +2360,8 @@ class SceneIllustrator {
             71 -> 1f - ((t - 0.84f) / 0.16f).coerceIn(0f, 1f)
             else -> 1f
         }.coerceIn(0f, 1f) * loadStrength
-        fun drawArticulatedArm(sx: Float, sy: Float, ex: Float, ey: Float) {
+        val preparedArmJoints = samplePreparedJoints(preparedJointFrames, t)
+        fun drawArticulatedArm(sx: Float, sy: Float, ex: Float, ey: Float, preparedElbow: Pair<Float, Float>? = null) {
             val dx = ex - sx
             val dy = ey - sy
             val targetLength = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
@@ -2375,8 +2380,8 @@ class SceneIllustrator {
                 solvedLength * solvedLength) / (2f * solvedLength)).coerceIn(0f, upperLength)
             val perpendicular = kotlin.math.sqrt((upperLength * upperLength - along * along).coerceAtLeast(0f))
             val bendSide = side * elbowBendScale * (1f + liftStrain * 0.12f)
-            val elbowX = sx + ux * along - uy * perpendicular * bendSide
-            val elbowY = sy + uy * along + ux * perpendicular * bendSide
+            val elbowX = preparedElbow?.first ?: (sx + ux * along - uy * perpendicular * bendSide)
+            val elbowY = preparedElbow?.second ?: (sy + uy * along + ux * perpendicular * bendSide)
             paint.strokeCap = Paint.Cap.ROUND
             paint.strokeWidth = (18f + 1.8f * liftStrain) * scale * limbScale
             canvas.drawLine(sx, sy, elbowX, elbowY, paint)
@@ -2626,8 +2631,16 @@ class SceneIllustrator {
                 val walkArmLift = if (action == 1 || action == 2) wave * 7f * scale else 0f
                 // Arms swing opposite the legs: when the left leg advances,
                 // the right arm advances, helping the gait read as balanced.
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 62f * scale + armSwing, ground - (118f - lift) * scale - walkArmLift)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 62f * scale - armSwing, ground - (118f - lift) * scale + walkArmLift)
+                drawArticulatedArm(
+                    leftShoulderX, shoulderY, cx - 62f * scale + armSwing,
+                    ground - (118f - lift) * scale - walkArmLift,
+                    if (action == 1 || action == 2) preparedArmJoints?.let { (cx + it.leftElbowX * scale + lean) to (ground + it.leftElbowY * scale + bob) } else null
+                )
+                drawArticulatedArm(
+                    rightShoulderX, shoulderY, cx + 62f * scale - armSwing,
+                    ground - (118f - lift) * scale + walkArmLift,
+                    if (action == 1 || action == 2) preparedArmJoints?.let { (cx + it.rightElbowX * scale + lean) to (ground + it.rightElbowY * scale + bob) } else null
+                )
             }
         }
 
