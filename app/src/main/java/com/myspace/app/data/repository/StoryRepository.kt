@@ -11,8 +11,6 @@ import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.UserSettings
 import com.myspace.app.media.GalleryExporter
-import com.myspace.app.media.SceneIllustrator
-import com.myspace.app.media.SceneImageLabeler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -54,25 +52,15 @@ class StoryRepository @Inject constructor(
             )
         }
 
-        onStep("Illustrating scene backgrounds offline")
-        val directory = File(context.filesDir, "projects/${System.currentTimeMillis()}").apply { mkdirs() }
-        val illustrator = SceneIllustrator()
-        val customLogo = settings.customLogoPath.first()?.let(::File)
-        // One stable seed is shared by every scene in this story so the illustrated
-        // character keeps the same clothing, hair and skin palette throughout.
+        onStep("Preparing animated scene instructions")
+        // Keep only narration and structured scene instructions. No still PNG/JPG
+        // scene assets are generated or attached to the project.
         val characterSeed = story.hashCode()
-        val scenes = draftScenes.mapIndexed { index, draftScene ->
-            val scene = draftScene.copy(characterSeed = characterSeed)
-            onStep("Illustrating scene ${index + 1} of ${draftScenes.size} offline")
-            val image = File(directory, "scene_${scene.id}.png")
-            illustrator.create(scene, image)
-            check(image.exists() && image.length() > 0L) {
-                "Scene ${index + 1}: offline illustration could not be created."
-            }
-            SceneImageLabeler.applyLogo(image, customLogo)
-            scene.copy(
-                imagePath = image.absolutePath,
-                isFallbackImage = true,
+        val scenes = draftScenes.map { draftScene ->
+            draftScene.copy(
+                characterSeed = characterSeed,
+                imagePath = null,
+                isFallbackImage = false,
                 imageAttribution = null,
                 imageAttributionUrl = null
             )
