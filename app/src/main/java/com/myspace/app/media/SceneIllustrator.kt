@@ -974,7 +974,8 @@ class SceneIllustrator {
             "bag" to listOf("bag", "backpack", "travel", "journey", "school"),
             "plant" to listOf("plant", "garden", "flower", "nature", "home"),
             "car" to listOf("car", "vehicle", "traffic", "road", "street"),
-            "bicycle" to listOf("bicycle", "bike", "cycling", "cycle"),
+            "bicycle" to listOf("bicycle", "bike", "cycling", "cycle", "साइकिल", "साइकल"),
+            "box" to listOf("box", "cardboard box", "carton", "package", "crate", "डिब्बा", "बक्सा", "कार्टन"),
             "boat" to listOf("boat", "ship", "sea", "ocean", "river", "lake"),
             "ball" to listOf("ball", "game", "football", "sports", "play"),
             "umbrella" to listOf("rain", "storm", "umbrella", "monsoon"),
@@ -1020,9 +1021,16 @@ class SceneIllustrator {
             if (keywords.any { it.isNotBlank() && prompt.contains(it) }) parts.firstOrNull() else null
         }
         val candidates = (groups.filter { (_, words) -> words.any(prompt::contains) }.map { it.first } + expandedMatches).distinct()
-        // Never add unrelated decorative props to a story beat. If no concrete object
-        // is mentioned, use one neutral environmental prop rather than random objects.
-        val selectedProps = candidates.take(3).ifEmpty { listOf(if (indoor) "chair" else "tree") }
+        // Prioritize objects by where they are first mentioned in the story text.
+        // The old catalogue-order take(3) could silently discard late entries such as bicycles.
+        val selectedProps = candidates.sortedBy { prop ->
+            val groupWords = groups.firstOrNull { it.first == prop }?.second.orEmpty()
+            val catalogWords = expandedObjectCatalog.firstOrNull { it.startsWith("$prop|") }
+                ?.split('|')?.getOrNull(1)?.split(',').orEmpty()
+            (groupWords + catalogWords).mapNotNull { keyword ->
+                prompt.indexOf(keyword.lowercase()).takeIf { it >= 0 }
+            }.minOrNull() ?: Int.MAX_VALUE
+        }.take(4).ifEmpty { listOf(if (indoor) "chair" else "tree") }
         selectedProps.forEachIndexed { index, prop ->
             val x = if (index % 2 == 0) 48f + index * 20f else w - 145f - index * 15f
             // All floor-standing props share the character's ground plane. The old
@@ -1046,7 +1054,27 @@ class SceneIllustrator {
                 "phone" -> { p.color=0xFF252B35.toInt(); c.drawRoundRect(RectF(0f,-105f,52f,0f),9f,9f,p); p.color=0xFF79C9D8.toInt(); c.drawRoundRect(RectF(5f,-96f,47f,-12f),4f,4f,p) }
                 "bag" -> { p.color=0xFFB66A3D.toInt(); c.drawRoundRect(RectF(0f,-92f,78f,0f),18f,18f,p); p.color=0xFF704735.toInt(); c.drawRoundRect(RectF(17f,-110f,61f,-74f),12f,12f,p) }
                 "plant","tree","flower" -> { p.color=0xFF76533B.toInt(); c.drawRect(34f,-48f,45f,0f,p); p.color=if(prop=="flower") 0xFFE7A0B2.toInt() else 0xFF43845B.toInt(); c.drawCircle(39f,-72f,34f,p); c.drawCircle(15f,-54f,22f,p); c.drawCircle(64f,-53f,22f,p) }
-                "car","bicycle" -> { p.color=if(prop=="car") 0xFFCB5B48.toInt() else 0xFF3D647B.toInt(); c.drawRoundRect(RectF(0f,-54f,130f,-12f),12f,12f,p); if(prop=="car") c.drawRect(28f,-78f,98f,-48f,p); p.color=0xFF252A30.toInt(); c.drawCircle(28f,-8f,13f,p); c.drawCircle(103f,-8f,13f,p) }
+                "car" -> { p.color=0xFFCB5B48.toInt(); c.drawRoundRect(RectF(0f,-54f,130f,-12f),12f,12f,p); c.drawRect(28f,-78f,98f,-48f,p); p.color=0xFF252A30.toInt(); c.drawCircle(28f,-8f,13f,p); c.drawCircle(103f,-8f,13f,p) }
+                "bicycle" -> {
+                    val pedal = kotlin.math.sin(phase * 2f) * 7f
+                    p.color=0xFF252A30.toInt(); p.style=Paint.Style.STROKE; p.strokeWidth=5f
+                    c.drawCircle(24f,-27f,27f,p); c.drawCircle(112f,-27f,27f,p)
+                    p.color=0xFF3D647B.toInt(); p.strokeWidth=6f
+                    c.drawLine(24f,-27f,62f,-27f,p); c.drawLine(62f,-27f,48f,-68f,p)
+                    c.drawLine(48f,-68f,112f,-27f,p); c.drawLine(24f,-27f,48f,-68f,p)
+                    c.drawLine(48f,-68f,62f,-27f,p); c.drawLine(62f,-27f,112f,-27f,p)
+                    c.drawLine(48f,-68f,34f,-78f,p); c.drawLine(26f,-78f,43f,-78f,p)
+                    c.drawLine(112f,-27f,105f,-72f,p); c.drawLine(96f,-72f,116f,-72f,p)
+                    c.drawLine(62f,-27f,62f+pedal,-12f,p); c.drawLine(62f,-27f,62f-pedal,-42f,p)
+                    p.style=Paint.Style.FILL; p.color=0xFF252A30.toInt()
+                    c.drawCircle(62f,-27f,7f,p); c.drawCircle(24f,-27f,3f,p); c.drawCircle(112f,-27f,3f,p)
+                }
+                "box" -> {
+                    p.color=0xFFB9824F.toInt(); c.drawRoundRect(RectF(0f,-78f,92f,0f),5f,5f,p)
+                    p.color=0xFF805638.toInt(); c.drawRect(42f,-78f,50f,0f,p)
+                    c.drawLine(0f,-40f,92f,-40f,p); c.drawLine(46f,-78f,46f,-40f,p)
+                    p.color=0xFFD9AD78.toInt(); c.drawLine(8f,-70f,38f,-70f,p)
+                }
                 "boat" -> { p.color=0xFF8E5140.toInt(); val path=Path().apply { moveTo(0f,-22f); lineTo(112f,-22f); lineTo(88f,8f); lineTo(22f,8f); close() }; c.drawPath(path,p); p.color=0xFFFFE5B5.toInt(); c.drawRect(52f,-104f,57f,-24f,p) }
                 "ball" -> { p.color=0xFFE8A83E.toInt(); c.drawCircle(40f,-38f,38f,p); p.color=0xFF694B3C.toInt(); p.style=Paint.Style.STROKE; c.drawCircle(40f,-38f,38f,p); p.style=Paint.Style.FILL }
                 "umbrella" -> { p.color=0xFF527DA8.toInt(); c.drawArc(RectF(0f,-100f,112f,12f),180f,180f,true,p); p.color=0xFF4C4B4A.toInt(); p.strokeWidth=5f; c.drawLine(56f,-44f,56f,12f,p) }
