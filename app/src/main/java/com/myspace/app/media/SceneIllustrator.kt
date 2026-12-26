@@ -2037,6 +2037,24 @@ class SceneIllustrator {
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 48f * scale, hip - 20f * scale)
                 drawArticulatedArm(rightShoulderX, shoulderY, cx + 48f * scale, hip - 20f * scale)
             }
+            27, 62 -> { // jumping: swing both arms up during take-off, then lower on landing
+                val lift = motion.footLift * 0.72f
+                val landing = ((t - .82f) / .18f).coerceIn(0f, 1f)
+                val armHeight = bodyTop - 18f * scale - lift + landing * 34f * scale
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 82f * scale, armHeight + wave * 8f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 82f * scale, armHeight - wave * 8f * scale)
+            }
+            28, 61 -> { // climbing: alternate overhead hand reaches with the opposite foot
+                val reachPhase = wave
+                val leftReach = maxOf(0f, reachPhase)
+                val rightReach = maxOf(0f, -reachPhase)
+                drawArticulatedArm(leftShoulderX, shoulderY,
+                    cx - (78f + leftReach * 34f) * scale,
+                    bodyTop - (12f + leftReach * 76f) * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY,
+                    cx + (78f + rightReach * 34f) * scale,
+                    bodyTop - (12f + rightReach * 76f) * scale)
+            }
             68 -> { // dataset approach: reach toward the target object
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 68f * scale, hip - 8f * scale)
                 drawArticulatedArm(rightShoulderX, shoulderY, cx + 118f * scale + motion.armReach * .10f, shoulderY + 12f * scale)
