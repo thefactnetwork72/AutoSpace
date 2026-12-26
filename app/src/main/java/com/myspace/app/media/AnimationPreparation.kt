@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 2,
+    val schemaVersion: Int = 3,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -35,8 +35,17 @@ data class PreparedAnimationScene(
     val characterMotionFrames: List<PreparedCharacterMotionFrame> = emptyList(),
     val interactionFrames: List<PreparedInteractionFrame> = emptyList(),
     val environmentDescription: String,
+    val preparedEnvironment: PreparedEnvironmentBlueprint,
     val contactProgress: Float,
     val motionBeats: List<AnimationMotionBeat>
+)
+
+@Serializable
+data class PreparedEnvironmentBlueprint(
+    val environmentType: String,
+    val isNight: Boolean,
+    val seed: Int,
+    val sourceDescription: String
 )
 
 @Serializable
@@ -117,6 +126,19 @@ object AnimationPreparation {
             val actionId = profile?.actionId ?: 0
             val actionName = profile?.name ?: "adaptive"
             val contact = (profile?.contactPhase ?: 0.5f).coerceIn(0.1f, 0.9f)
+            val environmentText = listOf(scene.narration, scene.visualPrompt, scene.environmentDescription).joinToString(" ").lowercase()
+            val preparedEnvironment = PreparedEnvironmentBlueprint(
+                environmentType = when {
+                    listOf("room", "house", "home", "office", "classroom", "कमरा", "घर", "मंच").any(environmentText::contains) -> "indoor"
+                    listOf("sea", "ocean", "river", "lake", "beach", "water", "boat", "समुद्र", "नदी", "झील", "पानी").any(environmentText::contains) -> "water"
+                    listOf("city", "town", "street", "building", "urban", "road", "market", "शहर", "सड़क", "बाजार").any(environmentText::contains) -> "city"
+                    listOf("forest", "mountain", "hill", "village", "field", "garden", "जंगल", "पहाड़", "गाँव", "खेत", "बगीचा").any(environmentText::contains) -> "nature"
+                    else -> "open"
+                },
+                isNight = listOf("night", "midnight", "dark", "stars", "moon", "रात", "अंधेरा", "चाँद").any(environmentText::contains),
+                seed = (scene.characterSeed xor scene.id xor environmentText.hashCode()),
+                sourceDescription = listOf(scene.environmentDescription, scene.visualPrompt).filter(String::isNotBlank).joinToString(" | ")
+            )
 
             val characterMotionFrames = (0..20).map { frameIndex ->
                 val progress = frameIndex / 20f
@@ -157,6 +179,7 @@ object AnimationPreparation {
                 characterMotionFrames = characterMotionFrames,
                 interactionFrames = interactionFrames,
                 environmentDescription = scene.environmentDescription,
+                preparedEnvironment = preparedEnvironment,
                 contactProgress = contact,
                 motionBeats = listOf(
                     AnimationMotionBeat(0f, "anticipation"),
@@ -199,7 +222,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..2) {
+            require(blueprint.schemaVersion in 1..3) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
