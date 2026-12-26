@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -30,6 +30,7 @@ data class PreparedAnimationScene(
     val characterSeed: Int,
     val subjectDescription: String,
     val objectDescriptions: List<String>,
+    val preparedPropIds: List<String> = emptyList(),
     val environmentDescription: String,
     val contactProgress: Float,
     val motionBeats: List<AnimationMotionBeat>
@@ -86,6 +87,7 @@ object AnimationPreparation {
                 characterSeed = scene.characterSeed,
                 subjectDescription = scene.subjectDescription,
                 objectDescriptions = scene.objectDescriptions,
+                preparedPropIds = SceneIllustrator().preparePropIds(scene),
                 environmentDescription = scene.environmentDescription,
                 contactProgress = contact,
                 motionBeats = listOf(
@@ -129,7 +131,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion == 1) {
+            require(blueprint.schemaVersion in 1..2) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
