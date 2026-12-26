@@ -636,7 +636,7 @@ class SceneIllustrator {
         val prompt = "${scene.visualPrompt} ${scene.narration} ${scene.subjectDescription} ${scene.actionDescription} ${scene.objectDescriptions.joinToString(" ")} ${scene.environmentDescription}".lowercase()
         // Classify environments from both English visual prompts and Hindi narration.
         val night = listOf("night", "midnight", "dark", "stars", "moon", "रात", "अंधेरा", "चाँद", "तारे").any(prompt::contains)
-        val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "कमरा", "घर", "रसोई", "दफ्तर", "कार्यालय", "कक्षा").any(prompt::contains)
+        val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "stage", "concert", "music venue", "studio", "कमरा", "घर", "रसोई", "दफ्तर", "कार्यालय", "कक्षा", "मंच").any(prompt::contains)
         val city = listOf("city", "town", "street", "building", "urban", "road", "market", "शहर", "सड़क", "बाजार", "दुकान", "गली", "स्टेशन").any(prompt::contains)
         val water = listOf("sea", "ocean", "river", "lake", "beach", "water", "boat", "समुद्र", "नदी", "झील", "तालाब", "नाव", "पानी").any(prompt::contains)
         val mountain = listOf("mountain", "hill", "valley", "forest", "village", "nature", "पहाड़", "पर्वत", "घाटी", "जंगल", "वन", "गाँव", "खेत", "पेड़").any(prompt::contains)
@@ -1025,11 +1025,21 @@ class SceneIllustrator {
         val selectedProps = candidates.take(3).ifEmpty { listOf(if (indoor) "chair" else "tree") }
         selectedProps.forEachIndexed { index, prop ->
             val x = if (index % 2 == 0) 48f + index * 20f else w - 145f - index * 15f
-            val y = h * (0.79f + (index % 2) * 0.045f)
+            // All floor-standing props share the character's ground plane. The old
+            // 79–83.5% anchors placed furniture and instruments visibly above the floor.
+            val groundY = h * (if (indoor) 0.88f else 0.91f)
             val phase = t * (Math.PI * 2.0).toFloat() + index * 1.37f + (sceneId % 7)
-            val bob = kotlin.math.sin(phase) * if (prop == "ball") 15f else 3.5f
-            val sway = kotlin.math.sin(phase * 0.7f) * if (prop in listOf("plant", "tree", "flower", "sailboat", "boat", "candle")) 5f else 1.5f
-            c.save(); c.translate(x + sway, y + bob); c.rotate(if (prop == "ball") kotlin.math.sin(phase) * 18f else sway * 0.35f); c.scale((0.72f + random.nextFloat() * 0.32f) * 1.20f, (0.72f + random.nextFloat() * 0.32f) * 1.20f)
+            val bob = if (prop == "ball") kotlin.math.sin(phase) * 15f else 0f
+            val sway = if (prop in listOf("plant", "tree", "flower", "sailboat", "boat", "candle"))
+                kotlin.math.sin(phase * 0.7f) * 5f else 0f
+            c.save()
+            c.translate(x + sway, groundY + bob)
+            c.rotate(if (prop == "ball") kotlin.math.sin(phase) * 18f else sway * 0.12f)
+            c.scale((0.72f + random.nextFloat() * 0.32f) * 1.20f, (0.72f + random.nextFloat() * 0.32f) * 1.20f)
+            if (prop !in listOf("ball", "boat", "sailboat")) {
+                p.color = 0x44000000
+                c.drawOval(RectF(-4f, -2f, 148f, 9f), p)
+            }
             when (prop) {
                 "book" -> { p.color = 0xFFB94F45.toInt(); c.drawRoundRect(RectF(0f,-95f,86f,0f),6f,6f,p); p.color=0xFFFFE5B5.toInt(); c.drawRect(8f,-87f,78f,-8f,p); p.color=0xFF76523A.toInt(); c.drawLine(43f,-85f,43f,-10f,p) }
                 "laptop" -> { p.color=0xFF394B5B.toInt(); c.drawRoundRect(RectF(0f,-82f,112f,-8f),7f,7f,p); p.color=0xFF8CCBD2.toInt(); c.drawRoundRect(RectF(8f,-74f,104f,-18f),4f,4f,p) }
@@ -1134,7 +1144,7 @@ class SceneIllustrator {
     private fun interactionHandAnchor(scene: Scene, action: Int, t: Float, centerBetweenHands: Boolean = false): Pair<Float, Float>? {
         if (action !in setOf(8, 9, 13, 14, 15, 16, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 70, 71, 72, 73, 74)) return null
         val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.environmentDescription).lowercase()
-        val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "कमरा", "घर", "रसोई").any(prompt::contains)
+        val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "stage", "concert", "music venue", "studio", "कमरा", "घर", "रसोई", "मंच").any(prompt::contains)
         val city = listOf("city", "town", "street", "market", "शहर", "सड़क", "बाजार").any(prompt::contains)
         val compositionSeed = (scene.visualPrompt + scene.actionDescription + scene.environmentDescription).hashCode()
         val composition = Math.floorMod(compositionSeed, 5)
