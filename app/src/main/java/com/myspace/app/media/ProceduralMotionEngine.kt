@@ -80,6 +80,8 @@ internal object ProceduralMotionEngine {
             val x = value.coerceIn(0f, 1f)
             return x * x * (3f - 2f * x)
         }
+        val climbing = family == Family.CLIMB
+        val jumping = family == Family.JUMP
         // A jump has anticipation, take-off, a clear airborne arc and a soft landing.
         val jumpArc = if (jumping) sin(Math.PI.toFloat() * smooth((t - .14f) / .72f)) else 0f
         val jumpAnticipation = if (jumping) 1f - smooth(t / .18f) else 0f
@@ -106,8 +108,6 @@ internal object ProceduralMotionEngine {
             in setOf(1, 28, 29, 30, 31, 32, 53, 54, 55, 58, 59, 61, 64) -> 230f
             else -> profileRootTravel
         }
-        val climbing = family == Family.CLIMB
-        val jumping = family == Family.JUMP
         val stride = when (family) {
             Family.TRAVEL, Family.SPORT -> wave * (if (action == 2 || action == 53 || action == 59) 56f else 40f) * scale
             Family.CYCLING -> wave * 22f * scale
@@ -147,7 +147,9 @@ internal object ProceduralMotionEngine {
             family = family,
             rootX = rootX,
             rootY = rootY,
-            torsoLean = key.lean * 42f * scale + if (action == 2) 9f * scale else 0f +
+            torsoLean = key.lean * 42f * scale +
+                (if (action == 2) 12f else if (action == 1) 3f else 0f) * scale +
+                (if (family == Family.TRAVEL || family == Family.SPORT) wave * 2.2f * scale else 0f) +
                 if (jumping) (jumpAnticipation * 10f - jumpArc * 5f + jumpLanding * 8f) * scale else 0f,
             bodyBob = when (family) {
                 Family.JUMP -> (jumpAnticipation * 7f + jumpLanding * 5f - jumpArc * 2f) * scale
@@ -157,6 +159,8 @@ internal object ProceduralMotionEngine {
                 Family.ROWING -> abs(wave) * 3.5f * scale
                 Family.RHYTHMIC, Family.SOCIAL -> abs(wave) * 7f * scale
                 Family.PLANTED_WORK -> abs(fast) * 3f * scale
+                Family.TRAVEL, Family.SPORT -> abs(sin(phase * 2f)) * (if (action == 2) 5.2f else 2.8f) * scale +
+                    sin(phase * .5f) * 1.2f * scale
                 else -> wave * 2.5f * scale + sin(phase * .5f) * 2.4f * scale
             },
             stride = stride,
