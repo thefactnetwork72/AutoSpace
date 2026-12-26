@@ -2053,6 +2053,7 @@ class SceneIllustrator {
         val hip = ground - when (action) { 3, 30, 54 -> 170f * scale; 29 -> 142f * scale; 31 -> 180f * scale; else -> 92f * scale }
         val shoulderScale = savedAppearance.shoulderWidthScale.coerceIn(0.82f, 1.22f)
         val limbScale = savedAppearance.limbThicknessScale.coerceIn(0.82f, 1.22f)
+        val legWidthScale = savedAppearance.legWidthScale.coerceIn(0.86f, 1.18f)
         val bodyTop = hip - 158f * scale
         val shoulder = bodyTop + 52f * scale
         val lean = motion.torsoLean
@@ -2094,6 +2095,10 @@ class SceneIllustrator {
                 .coerceIn(-13f * scale, 13f * scale)
         canvas.save()
         canvas.translate(balanceShift, 0f)
+        // Lower-body width is a prepared character attribute. Scale the complete
+        // leg/foot rig around the pelvis-to-ground axis so knee and ankle positions
+        // remain connected while the gait is evaluated.
+        canvas.scale(legWidthScale, 1f, cx, ground)
         paint.color = palette[3]
         paint.strokeWidth = 25f * scale * limbScale
         paint.strokeCap = Paint.Cap.ROUND
