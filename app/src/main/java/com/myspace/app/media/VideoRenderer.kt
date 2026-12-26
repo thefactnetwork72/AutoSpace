@@ -172,7 +172,8 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                     preparedPropIds = preparedScene?.preparedPropIds.orEmpty(),
                     preparedPropAssets = preparedScene?.preparedPropAssets.orEmpty(),
                     preparedCharacterMotionFrames = preparedScene?.characterMotionFrames.orEmpty(),
-                    preparedInteractionFrames = preparedScene?.interactionFrames.orEmpty()
+                    preparedInteractionFrames = preparedScene?.interactionFrames.orEmpty(),
+                    preparedEnvironment = preparedScene?.preparedEnvironment
                 )
             }
 
