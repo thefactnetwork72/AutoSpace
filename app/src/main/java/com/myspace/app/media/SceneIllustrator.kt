@@ -1291,8 +1291,23 @@ class SceneIllustrator {
         }
         val arc = if (ballPath) kotlin.math.sin(ballProgress * Math.PI).toFloat() * 105f else 0f
         val legacyY = baseY - arc + if (kind == 1 && !ballPath) abs(kotlin.math.sin(phase)) * 25f else 0f
-        val handX = (contact?.first ?: legacyX) + if (twoHandedHold) 0f else 18f
-        val handY = (contact?.second ?: legacyY) + 18f
+        // Offset the prop origin by its actual grip location so the
+        // palm meets a handle or edge instead of an arbitrary +18,+18 point.
+        val gripPoint = when (kind) {
+            1 -> 24f to 8f
+            2 -> 34f to -24f
+            3 -> 12f to -30f
+            4 -> 24f to -20f
+            5 -> 0f to -30f
+            6, 7, 8 -> 22f to -62f
+            9 -> 22f to -12f
+            10 -> 12f to -30f
+            11 -> 0f to -16f
+            12 -> 32f to -28f
+            else -> 42f to -62f
+        }
+        val handX = (contact?.first ?: legacyX) - gripPoint.first
+        val handY = (contact?.second ?: legacyY) - gripPoint.second
         val restX = legacyX
         val restY = ground - when (kind) { 1 -> 36f; 2 -> 48f; 3, 4, 9 -> 42f; else -> 18f }
         fun smooth(value: Float): Float {
