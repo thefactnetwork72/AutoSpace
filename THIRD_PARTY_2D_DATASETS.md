@@ -70,3 +70,17 @@ Required attribution when redistributing derived sequences:
 ## Dataset selection rules
 
 Only use 2D datasets whose exact asset/annotation license permits redistribution and the intended use. Prefer CC0, CC BY 4.0, MIT or Apache-2.0. Keep non-commercial/research-only data out of the app and repository. Do not include RGB/video or 3D data.
+
+## AutoSpace original 2D character and scene-design library
+
+Catalog: `story-assets/v1/catalog.json`  
+License: MIT for the original AutoSpace design code and catalog metadata.
+
+AutoSpace now includes an original, locally rendered 2D character-design set and scene-prop set:
+- Role-based character designs: teacher, doctor, nurse, farmer, chef, police officer, builder, student, shopkeeper, artist and elder.
+- Each role selects a distinct clothing palette and a matching visual accessory (for example, stethoscope, chef hat, farmer hat, hard hat, police cap, apron, backpack straps or glasses).
+- Additional scene props include a tractor, classroom desk and blackboard, hospital bed, watering can, cricket bat, lunchbox, lantern, well, stove and sofa, alongside the existing object catalog.
+- Character roles are selected from the narration and scene text; props are selected from scene keywords. Designs are drawn with Android Canvas primitives at render time, so the app does not need to download sprite sheets or increase APK size with large image packs.
+- These are original AutoSpace designs, not third-party characters or copied illustrations. Existing motion datasets remain separately attributed under their own licenses.
+
+The catalog is a growing asset vocabulary, not a guarantee that every possible named object is already illustrated. Missing story-specific assets should be added as new original designs and wired into the narration/object matcher.
