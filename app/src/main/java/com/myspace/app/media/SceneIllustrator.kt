@@ -3258,6 +3258,80 @@ class SceneIllustrator {
     }
 
     /**
+     * Animates weather as scene elements: drifting cloud masses, falling rain and
+     * brief storm lightning. Lightning is gated by storm/thunder/electricity wording.
+     */
+    private fun drawAnimatedStormAtmosphere(
+        canvas: Canvas, width: Int, height: Int, t: Float, prompt: String, paint: Paint
+    ) {
+        val rainScene = listOf("rain", "rainy", "rainfall", "बारिश", "वर्षा", "बरसात").any(prompt::contains)
+        val cloudScene = rainScene || listOf("cloud", "cloudy", "overcast", "storm", "thunder",
+            "बादल", "मेघ", "तूफान", "आंधी").any(prompt::contains)
+        if (!cloudScene) return
+
+        val storm = listOf("storm", "thunder", "lightning", "thunderstorm", "तूफान", "बिजली", "गर्जना").any(prompt::contains)
+        val cloudBaseY = height * 0.105f
+        // Three overlapping cloud banks drift at different speeds to create depth.
+        repeat(3) { bank ->
+            val speed = 13f + bank * 9f
+            val span = width * 0.48f
+            val drift = (t * speed * (if (bank == 1) -1f else 1f) + bank * width * 0.39f) % (width + span)
+            val cx = drift - span * 0.5f
+            val cy = cloudBaseY + bank * height * 0.045f
+            val cloudWidth = width * (0.34f + bank * 0.045f)
+            val cloudHeight = height * (0.045f + bank * 0.008f)
+            paint.style = Paint.Style.FILL
+            paint.color = when {
+                storm -> if (bank == 0) 0xB94C5664.toInt() else 0x995B6674.toInt()
+                else -> if (bank == 0) 0xBFEAF0F4.toInt() else 0x99FFFFFF.toInt()
+            }
+            canvas.drawOval(RectF(cx, cy, cx + cloudWidth, cy + cloudHeight), paint)
+            canvas.drawCircle(cx + cloudWidth * 0.27f, cy + cloudHeight * 0.18f, cloudHeight * 0.55f, paint)
+            canvas.drawCircle(cx + cloudWidth * 0.52f, cy - cloudHeight * 0.08f, cloudHeight * 0.72f, paint)
+            canvas.drawCircle(cx + cloudWidth * 0.76f, cy + cloudHeight * 0.16f, cloudHeight * 0.52f, paint)
+        }
+
+        if (rainScene) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = 2.2f
+            repeat(115) { i ->
+                val speed = 390f + (i % 7) * 54f
+                val x = (i * 83f + t * (125f + (i % 5) * 19f)) % (width + 90f) - 45f
+                val y = (i * 137f + t * speed) % (height * 0.88f)
+                paint.color = if (i % 3 == 0) 0x887CCBE8.toInt() else 0x667DB5D2
+                canvas.drawLine(x, y, x - 8f, y + 24f + (i % 4) * 4f, paint)
+            }
+        }
+
+        if (storm) {
+            // A short, irregular flash; the bolt is visible only during the flash window.
+            val cycle = (t * 2.7f) % 1f
+            val flash = (cycle < 0.075f || (cycle in 0.12f..0.155f))
+            if (flash) {
+                val alpha = if (cycle < 0.075f) 42 else 22
+                paint.style = Paint.Style.FILL
+                paint.color = (alpha shl 24) or 0x00DCEBFF
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+                val boltX = width * (0.28f + ((t * 1.7f).toInt() % 3) * 0.22f)
+                val bolt = Path().apply {
+                    moveTo(boltX, height * 0.12f)
+                    lineTo(boltX - width * 0.025f, height * 0.20f)
+                    lineTo(boltX + width * 0.012f, height * 0.20f)
+                    lineTo(boltX - width * 0.035f, height * 0.31f)
+                }
+                paint.color = 0xDDF7FCFF.toInt()
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = width * 0.009f
+                paint.strokeJoin = Paint.Join.ROUND
+                canvas.drawPath(bolt, paint)
+            }
+        }
+        paint.style = Paint.Style.FILL
+        paint.strokeWidth = 1f
+    }
+
+    /**
      * Adds layered, continuously moving wave crests and ripples to water scenes.
      * The lower-water clip keeps the motion away from the character and key story action.
      */
@@ -3561,6 +3635,7 @@ class SceneIllustrator {
                 drawSwayingTreeBranches(canvas, base.width, base.height, t, narration, p)
                 drawSwayingShrubsAndFlowers(canvas, base.width, base.height, t, narration, p)
                 drawAnimatedWaterSurface(canvas, base.width, base.height, t, narration, p)
+                drawAnimatedStormAtmosphere(canvas, base.width, base.height, t, narration, p)
                 when (weather) {
                     1 -> {
                         p.color = 0xBBFFFFFF.toInt()
