@@ -1315,6 +1315,26 @@ class SceneIllustrator {
     }
 
     /** Shared right-hand contact anchor in scene coordinates; mirrors the actor pose transform. */
+    private fun samplePreparedJoints(frames: List<PreparedCharacterJointFrame>, progress: Float): PreparedCharacterJointFrame? {
+        if (frames.isEmpty()) return null
+        val upperIndex = frames.indexOfFirst { it.progress >= progress }.let { if (it < 0) frames.lastIndex else it }
+        val lower = frames[(upperIndex - 1).coerceAtLeast(0)]
+        val upper = frames[upperIndex]
+        val amount = ((progress - lower.progress) / (upper.progress - lower.progress).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
+        fun mix(a: Float, b: Float) = a + (b - a) * amount
+        return PreparedCharacterJointFrame(
+            progress = progress,
+            leftKneeX = mix(lower.leftKneeX, upper.leftKneeX),
+            leftKneeY = mix(lower.leftKneeY, upper.leftKneeY),
+            rightKneeX = mix(lower.rightKneeX, upper.rightKneeX),
+            rightKneeY = mix(lower.rightKneeY, upper.rightKneeY),
+            leftAnkleX = mix(lower.leftAnkleX, upper.leftAnkleX),
+            leftAnkleY = mix(lower.leftAnkleY, upper.leftAnkleY),
+            rightAnkleX = mix(lower.rightAnkleX, upper.rightAnkleX),
+            rightAnkleY = mix(lower.rightAnkleY, upper.rightAnkleY)
+        )
+    }
+
     private fun samplePreparedMotion(
         live: ProceduralMotionEngine.MotionFrame,
         frames: List<PreparedCharacterMotionFrame>,
@@ -1969,6 +1989,7 @@ class SceneIllustrator {
     private fun drawAnimatedSubject(
         canvas: Canvas, scene: Scene, t: Float, action: Int, paint: Paint, style: IllustrationStyle,
         preparedMotionFrames: List<PreparedCharacterMotionFrame> = emptyList(),
+        preparedJointFrames: List<PreparedCharacterJointFrame> = emptyList(),
         preparedCharacterDesign: PreparedCharacterDesign? = null
     ) {
         val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.subjectDescription + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ") + " " + scene.environmentDescription).lowercase()
@@ -2243,14 +2264,15 @@ class SceneIllustrator {
             val rightLift = motion.rightFootLift
             val leftHipX = cx - 18f * scale * hipPivotScale
             val rightHipX = cx + 18f * scale * hipPivotScale
-            val leftKneeX = cx - 28f * scale * kneeBendScale + leftSwing * 0.42f
-            val rightKneeX = cx + 28f * scale * kneeBendScale + rightSwing * 0.42f
-            val leftKneeY = ground - 82f * scale * thighLengthScale - leftLift * 0.35f
-            val rightKneeY = ground - 82f * scale * thighLengthScale - rightLift * 0.35f
-            val leftAnkleX = cx - 20f * scale + leftSwing
-            val rightAnkleX = cx + 20f * scale + rightSwing
-            val leftAnkleY = ground - 12f * scale * shinLengthScale - leftLift
-            val rightAnkleY = ground - 12f * scale * shinLengthScale - rightLift
+            val jointFrame = samplePreparedJoints(preparedJointFrames, t)
+            val leftKneeX = cx + (jointFrame?.leftKneeX ?: (-28f * kneeBendScale + leftSwing * 0.42f)) * scale
+            val rightKneeX = cx + (jointFrame?.rightKneeX ?: (28f * kneeBendScale + rightSwing * 0.42f)) * scale
+            val leftKneeY = ground + (jointFrame?.leftKneeY ?: (-82f * thighLengthScale - leftLift * 0.35f)) * scale
+            val rightKneeY = ground + (jointFrame?.rightKneeY ?: (-82f * thighLengthScale - rightLift * 0.35f)) * scale
+            val leftAnkleX = cx + (jointFrame?.leftAnkleX ?: (-20f + leftSwing)) * scale
+            val rightAnkleX = cx + (jointFrame?.rightAnkleX ?: (20f + rightSwing)) * scale
+            val leftAnkleY = ground + (jointFrame?.leftAnkleY ?: (-12f * shinLengthScale - leftLift)) * scale
+            val rightAnkleY = ground + (jointFrame?.rightAnkleY ?: (-12f * shinLengthScale - rightLift)) * scale
             canvas.drawLine(leftHipX, hip, leftKneeX, leftKneeY, paint)
             canvas.drawLine(leftKneeX, leftKneeY, leftAnkleX, leftAnkleY, paint)
             canvas.drawLine(rightHipX, hip, rightKneeX, rightKneeY, paint)
@@ -4050,6 +4072,7 @@ class SceneIllustrator {
         preparedPropIds: List<String> = emptyList(),
         preparedPropAssets: List<PreparedPropAsset> = emptyList(),
         preparedCharacterMotionFrames: List<PreparedCharacterMotionFrame> = emptyList(),
+        preparedCharacterJointFrames: List<PreparedCharacterJointFrame> = emptyList(),
         preparedInteractionFrames: List<PreparedInteractionFrame> = emptyList(),
         preparedEnvironment: PreparedEnvironmentBlueprint? = null,
         preparedCharacterDesign: PreparedCharacterDesign? = null
@@ -4240,7 +4263,7 @@ class SceneIllustrator {
                 canvas.restore()
                 canvas.save()
                 canvas.scale(base.width / 720f, base.height / 1280f)
-                drawAnimatedSubject(canvas, scene, actionT, action, p, style, preparedCharacterMotionFrames, preparedCharacterDesign)
+                drawAnimatedSubject(canvas, scene, actionT, action, p, style, preparedCharacterMotionFrames, preparedCharacterJointFrames, preparedCharacterDesign)
                 canvas.restore()
                 canvas.restore()
                 // A separate near-camera plane creates foreground occlusion/parallax
