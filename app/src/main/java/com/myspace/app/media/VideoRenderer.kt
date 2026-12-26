@@ -169,7 +169,8 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                     sceneStyle, logoFile, width, height,
                     preparedActionId = preparedScene?.actionId?.takeIf { it > 0 },
                     preparedMotionBeats = preparedScene?.motionBeats.orEmpty(),
-                    preparedPropIds = preparedScene?.preparedPropIds.orEmpty()
+                    preparedPropIds = preparedScene?.preparedPropIds.orEmpty(),
+                    preparedPropAssets = preparedScene?.preparedPropAssets.orEmpty()
                 )
             }
 
