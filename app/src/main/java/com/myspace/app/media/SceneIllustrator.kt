@@ -3908,15 +3908,15 @@ class SceneIllustrator {
      */
     /** Rebuilds the scene environment from moving vector layers on every frame. */
     private fun drawAnimatedSceneWorld(
-        canvas: Canvas, width: Int, height: Int, t: Float, narration: String,
-        environment: String, visual: String, paint: Paint, seed: Int
+        canvas: Canvas, width: Int, height: Int, t: Float,
+        environment: PreparedEnvironmentBlueprint, paint: Paint
     ) {
-        val prompt = "$narration $environment $visual".lowercase()
-        val night = listOf("night", "midnight", "dark", "stars", "moon", "रात", "अंधेरा", "चाँद").any(prompt::contains)
-        val indoor = listOf("room", "house", "home", "office", "classroom", "stage", "concert", "studio", "कमरा", "घर", "मंच").any(prompt::contains)
-        val city = listOf("city", "town", "street", "building", "urban", "road", "market", "शहर", "सड़क", "बाजार").any(prompt::contains)
-        val water = listOf("sea", "ocean", "river", "lake", "beach", "water", "boat", "समुद्र", "नदी", "झील", "पानी").any(prompt::contains)
-        val nature = listOf("forest", "mountain", "hill", "village", "field", "garden", "जंगल", "पहाड़", "गाँव", "खेत", "बगीचा").any(prompt::contains)
+        val seed = environment.seed
+        val night = environment.isNight
+        val indoor = environment.environmentType == "indoor"
+        val city = environment.environmentType == "city"
+        val water = environment.environmentType == "water"
+        val nature = environment.environmentType == "nature"
         val top = if (indoor) 0xFF35434D.toInt() else if (night) 0xFF111B39.toInt() else 0xFF69AFCB.toInt()
         val bottom = if (indoor) 0xFF8A7667.toInt() else if (night) 0xFF293A50.toInt() else 0xFFB9D9CE.toInt()
         paint.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), top, bottom, Shader.TileMode.CLAMP)
@@ -4009,8 +4009,10 @@ class SceneIllustrator {
         preparedPropIds: List<String> = emptyList(),
         preparedPropAssets: List<PreparedPropAsset> = emptyList(),
         preparedCharacterMotionFrames: List<PreparedCharacterMotionFrame> = emptyList(),
-        preparedInteractionFrames: List<PreparedInteractionFrame> = emptyList()
+        preparedInteractionFrames: List<PreparedInteractionFrame> = emptyList(),
+        preparedEnvironment: PreparedEnvironmentBlueprint? = null
     ): List<Pair<File, Long>> {
+        require(preparedEnvironment != null) { "Prepared scene environment is missing. Prepare and save the environment before rendering." }
         outputDir.mkdirs()
         // Export uses animated vector layers only; no still scene image is created or decoded.
         val base = Bitmap.createBitmap(targetWidth.coerceAtLeast(180), targetHeight.coerceAtLeast(320), Bitmap.Config.ARGB_8888)
@@ -4175,7 +4177,7 @@ class SceneIllustrator {
                     (base.height + sh) / 2f + panY
                 )
                 val p = Paint(Paint.ANTI_ALIAS_FLAG)
-                drawAnimatedSceneWorld(canvas, base.width, base.height, t, narration, scene.environmentDescription, scene.visualPrompt, p, scene.id)
+                drawAnimatedSceneWorld(canvas, base.width, base.height, t, preparedEnvironment, p)
                 // Prop discovery must receive the complete storyboard beat. The old prompt
                 // omitted narration, actionDescription and objectDescriptions, so objects
                 // mentioned only in the story (such as a cycle or box) never reached the prop renderer.
