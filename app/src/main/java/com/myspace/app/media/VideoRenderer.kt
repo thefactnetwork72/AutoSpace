@@ -42,7 +42,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         FADE, ZOOM, SLIDE_HORIZONTAL, SLIDE_VERTICAL, WIPE, CIRCLE_REVEAL, DIAGONAL_WIPE, FLASH, ROTATE_REVEAL, VERTICAL_WIPE, SHUTTER, SPLIT_VERTICAL, SPLIT_HORIZONTAL, DIAMOND_REVEAL, IRIS_REVEAL, PUSH_LEFT, PUSH_RIGHT, BOUNCE_ZOOM, GLITCH_SLICE, BLUR_DISSOLVE, MOSAIC_REVEAL, CORNER_WIPE
     }
 
-    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 360, logoFile: File? = null): File {
+    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 360, logoFile: File? = null, blueprint: AnimationBlueprint? = null): File {
         require(scenes.size in 8..10) { "A video must contain 8–10 scenes." }
         // Scenes are rendered from narration and structured action prompts; still image files are not inputs.
 
@@ -64,7 +64,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 "Narration timeline does not match the scene count. Generate narration again."
             }
 
-            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, frameRate, logoFile)
+            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, frameRate, logoFile, blueprint)
             val images = visualClips.map { clip ->
                 val item = MediaItem.Builder().setUri(Uri.fromFile(clip.file))
                     .setImageDurationMs(clip.durationMs).build()
@@ -143,7 +143,8 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         width: Int,
         height: Int,
         frameRate: Int,
-        logoFile: File?
+        logoFile: File?,
+        blueprint: AnimationBlueprint?
     ): List<VisualClip> = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, "scene_transitions_${System.currentTimeMillis()}").apply { mkdirs() }
         val clips = mutableListOf<VisualClip>()
@@ -162,7 +163,12 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 // applying one identical style to the entire video.
                 val sceneStyleSeed = (scene.visualPrompt + scene.actionDescription + scene.environmentDescription).hashCode()
                 val sceneStyle = if (Math.floorMod(sceneStyleSeed, 2) == 0) IllustrationStyle.FLAT_VECTOR else IllustrationStyle.STORYBOOK
-                illustrator.renderAnimatedFrames(scene, animatedDir, contentDuration, frameRate.coerceIn(25, 30), sceneStyle, logoFile, width, height)
+                val preparedScene = blueprint?.scenes?.firstOrNull { it.sceneId == scene.id }
+                illustrator.renderAnimatedFrames(
+                    scene, animatedDir, contentDuration, frameRate.coerceIn(25, 30),
+                    sceneStyle, logoFile, width, height,
+                    preparedActionId = preparedScene?.actionId?.takeIf { it > 0 }
+                )
             }
 
             scenes.forEachIndexed { index, _ ->
