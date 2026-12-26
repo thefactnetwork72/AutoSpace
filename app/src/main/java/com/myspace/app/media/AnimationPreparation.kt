@@ -304,10 +304,10 @@ object AnimationPreparation {
                     leftAnkleY = -12f - frame.leftFootLift,
                     rightAnkleX = 20f + frame.rightFootOffset,
                     rightAnkleY = -12f - frame.rightFootLift,
-                    leftElbowX = -44f + (-62f + frame.stride * 0.72f) * 0.46f,
-                    leftElbowY = (-118f - frame.alternating * 7f) * 0.46f,
-                    rightElbowX = 44f + (62f - frame.stride * 0.72f) * 0.46f,
-                    rightElbowY = (-118f + frame.alternating * 7f) * 0.46f
+                    leftElbowX = (-44f + (-62f + frame.stride * 0.72f)) * 0.5f,
+                    leftElbowY = -198f + ((-118f - frame.alternating * 7f) - -198f) * 0.55f,
+                    rightElbowX = (44f + (62f - frame.stride * 0.72f)) * 0.5f,
+                    rightElbowY = -198f + ((-118f + frame.alternating * 7f) - -198f) * 0.55f
                 )
             }
 
