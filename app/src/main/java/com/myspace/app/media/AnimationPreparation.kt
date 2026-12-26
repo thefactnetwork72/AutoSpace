@@ -36,8 +36,18 @@ data class PreparedAnimationScene(
     val interactionFrames: List<PreparedInteractionFrame> = emptyList(),
     val environmentDescription: String,
     val preparedEnvironment: PreparedEnvironmentBlueprint,
+    val preparedCharacterDesign: PreparedCharacterDesign,
     val contactProgress: Float,
     val motionBeats: List<AnimationMotionBeat>
+)
+
+@Serializable
+data class PreparedCharacterDesign(
+    val designId: String,
+    val outfitColor: Int,
+    val trousersColor: Int,
+    val accentColor: Int,
+    val accessory: String
 )
 
 @Serializable
@@ -127,6 +137,15 @@ object AnimationPreparation {
             val actionName = profile?.name ?: "adaptive"
             val contact = (profile?.contactPhase ?: 0.5f).coerceIn(0.1f, 0.9f)
             val environmentText = listOf(scene.narration, scene.visualPrompt, scene.environmentDescription).joinToString(" ").lowercase()
+            val designPrompt = listOf(scene.subjectDescription, scene.narration, scene.visualPrompt, scene.actionDescription).joinToString(" ").lowercase()
+            val resolvedDesign = CharacterDesignLibrary.resolve(designPrompt, scene.characterSeed)
+            val preparedCharacterDesign = PreparedCharacterDesign(
+                designId = resolvedDesign.id,
+                outfitColor = resolvedDesign.outfit,
+                trousersColor = resolvedDesign.trousers,
+                accentColor = resolvedDesign.accent,
+                accessory = resolvedDesign.accessory.name
+            )
             val preparedEnvironment = PreparedEnvironmentBlueprint(
                 environmentType = when {
                     listOf("room", "house", "home", "office", "classroom", "कमरा", "घर", "मंच").any(environmentText::contains) -> "indoor"
@@ -180,6 +199,7 @@ object AnimationPreparation {
                 interactionFrames = interactionFrames,
                 environmentDescription = scene.environmentDescription,
                 preparedEnvironment = preparedEnvironment,
+                preparedCharacterDesign = preparedCharacterDesign,
                 contactProgress = contact,
                 motionBeats = listOf(
                     AnimationMotionBeat(0f, "anticipation"),
