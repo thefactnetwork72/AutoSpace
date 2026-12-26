@@ -1973,24 +1973,47 @@ class SceneIllustrator {
         val leftShoulderX = cx - 44f * scale + lean
         val rightShoulderX = cx + 44f * scale + lean
         val shoulderY = shoulder + bob
+        val loadPrompt = (scene.narration + " " + scene.actionDescription + " " +
+            scene.objectDescriptions.joinToString(" ")).lowercase()
+        val heavyLoad = listOf("heavy", "heavy box", "heavy bag", "large crate", "भारी", "वजनदार")
+            .any(loadPrompt::contains)
+        val interactionHold = action in setOf(26, 70, 71, 72)
+        val loadStrength = if (!interactionHold) 0f else if (heavyLoad) 1f else 0.58f
+        val liftStrain = when (action) {
+            70 -> ((t - 0.24f) / 0.40f).coerceIn(0f, 1f)
+            71 -> 1f - ((t - 0.84f) / 0.16f).coerceIn(0f, 1f)
+            else -> 1f
+        }.coerceIn(0f, 1f) * loadStrength
         fun drawArticulatedArm(sx: Float, sy: Float, ex: Float, ey: Float) {
             val dx = ex - sx
             val dy = ey - sy
             val length = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
             val side = if (ex < cx) -1f else 1f
-            // Flex the elbow with the active gesture while preserving the
-            // authored wrist/contact endpoint for object interaction.
+            // Under load, elbows tuck inward and sit slightly lower, while
+            // the wrist remains anchored to the prop's grip point.
             val gestureFlex = (abs(motion.armReach) * 0.035f + abs(motion.armLift) * 0.025f)
                 .coerceIn(0f, 9f * scale)
-            val bend = (length * 0.16f + gestureFlex).coerceIn(10f * scale, 34f * scale)
-            val elbowX = (sx + ex) * 0.5f - (dy / length) * bend * side
-            val elbowY = (sy + ey) * 0.5f + (dx / length) * bend * side
+            val bend = (length * 0.16f + gestureFlex + 13f * scale * liftStrain)
+                .coerceIn(10f * scale, 43f * scale)
+            val elbowX = (sx + ex) * 0.5f - (dy / length) * bend * side -
+                side * (8f * scale * liftStrain)
+            val elbowY = (sy + ey) * 0.5f + (dx / length) * bend * side +
+                5f * scale * liftStrain
             paint.strokeCap = Paint.Cap.ROUND
-            paint.strokeWidth = 18f * scale
+            paint.strokeWidth = (18f + 1.8f * liftStrain) * scale
             canvas.drawLine(sx, sy, elbowX, elbowY, paint)
             canvas.drawLine(elbowX, elbowY, ex, ey, paint)
             canvas.drawCircle(elbowX, elbowY, 7f * scale, paint)
             canvas.drawCircle(ex, ey, 8f * scale, paint)
+            if (liftStrain > 0.05f) {
+                // A short wrist crease suggests the hand is bracing the load.
+                val nx = -dy / length
+                val ny = dx / length
+                paint.strokeWidth = 2.8f * scale
+                canvas.drawLine(ex - nx * 7f * scale, ey - ny * 7f * scale,
+                    ex + nx * 7f * scale, ey + ny * 7f * scale, paint)
+                paint.strokeWidth = 18f * scale
+            }
         }
         when (action) {
             4 -> {
