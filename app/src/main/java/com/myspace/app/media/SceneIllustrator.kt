@@ -622,6 +622,30 @@ class SceneIllustrator {
         "nature_fallen_leaves|fallen leaves,सूखे पत्ते|nature",
     )
     /** Resolve story props during preparation so rendering consumes a saved manifest. */
+    fun preparePropAssets(scene: Scene): List<PreparedPropAsset> {
+        val ids = preparePropIds(scene)
+        val prompt = listOf(scene.narration, scene.visualPrompt, scene.actionDescription,
+            scene.objectDescriptions.joinToString(" "), scene.subjectDescription,
+            scene.environmentDescription).joinToString(" ").lowercase()
+        val random = Random(scene.id xor prompt.hashCode())
+        return ids.mapIndexed { index, id ->
+            val scale = (0.72f + random.nextFloat() * 0.32f) * 1.20f
+            PreparedPropAsset(
+                assetId = id,
+                anchorX = if (index % 2 == 0) (48f + index * 20f) / 720f else (720f - 145f - index * 15f) / 720f,
+                groundY = 0.90f,
+                scale = scale,
+                phaseOffset = index * 1.37f + (scene.id % 7),
+                motionType = when (id) {
+                    "ball" -> "bounce_roll"
+                    "bicycle" -> "wheel_rotation"
+                    "plant", "tree", "flower", "sailboat", "boat", "candle" -> "sway"
+                    else -> "static_anchor"
+                }
+            )
+        }
+    }
+
     fun preparePropIds(scene: Scene): List<String> {
         val prompt = listOf(
             scene.narration, scene.visualPrompt, scene.actionDescription,
@@ -1015,7 +1039,7 @@ class SceneIllustrator {
 
 
     /** Draws scene-relevant objects with deterministic variation for each scene. */
-    private fun drawSceneProps(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, indoor: Boolean, sceneId: Int, t: Float, preparedPropIds: List<String> = emptyList()) {
+    private fun drawSceneProps(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, indoor: Boolean, sceneId: Int, t: Float, preparedPropIds: List<String> = emptyList(), preparedPropAssets: List<PreparedPropAsset> = emptyList()) {
         val groups = listOf(
             "book" to listOf("book", "study", "school", "student", "library", "read"),
             "laptop" to listOf("laptop", "computer", "office", "work", "technology"),
@@ -1080,19 +1104,23 @@ class SceneIllustrator {
                 prompt.indexOf(keyword.lowercase()).takeIf { it >= 0 }
             }.minOrNull() ?: Int.MAX_VALUE
         }.take(4).ifEmpty { listOf(if (indoor) "chair" else "tree") }
-        selectedProps.forEachIndexed { index, prop ->
-            val x = if (index % 2 == 0) 48f + index * 20f else w - 145f - index * 15f
-            // All floor-standing props share the character's ground plane. The old
-            // 79–83.5% anchors placed furniture and instruments visibly above the floor.
-            val groundY = h * (if (indoor) 0.88f else 0.91f)
-            val phase = t * (Math.PI * 2.0).toFloat() + index * 1.37f + (sceneId % 7)
+        val renderAssets = if (preparedPropAssets.isNotEmpty()) preparedPropAssets else selectedProps.mapIndexed { index, id ->
+            PreparedPropAsset(id, if (index % 2 == 0) (48f + index * 20f) / 720f else (575f - index * 15f) / 720f,
+                if (indoor) 0.88f else 0.91f, 0.96f, index * 1.37f + (sceneId % 7), "static_anchor")
+        }
+        renderAssets.forEachIndexed { index, asset ->
+            val prop = asset.assetId
+            val x = w * asset.anchorX
+            // Layout and motion metadata are loaded from the locally prepared scene manifest.
+            val groundY = h * asset.groundY
+            val phase = t * (Math.PI * 2.0).toFloat() + asset.phaseOffset
             val bob = if (prop == "ball") kotlin.math.sin(phase) * 15f else 0f
             val sway = if (prop in listOf("plant", "tree", "flower", "sailboat", "boat", "candle"))
                 kotlin.math.sin(phase * 0.7f) * 5f else 0f
             c.save()
             c.translate(x + sway, groundY + bob)
             c.rotate(if (prop == "ball") kotlin.math.sin(phase) * 18f else sway * 0.12f)
-            c.scale((0.72f + random.nextFloat() * 0.32f) * 1.20f, (0.72f + random.nextFloat() * 0.32f) * 1.20f)
+            c.scale(asset.scale, asset.scale)
             if (prop !in listOf("ball", "boat", "sailboat")) {
                 p.color = 0x44000000
                 c.drawOval(RectF(-4f, -2f, 148f, 9f), p)
@@ -3869,7 +3897,8 @@ class SceneIllustrator {
         logoFile: File? = null, targetWidth: Int = 720, targetHeight: Int = 1280,
         preparedActionId: Int? = null,
         preparedMotionBeats: List<AnimationMotionBeat> = emptyList(),
-        preparedPropIds: List<String> = emptyList()
+        preparedPropIds: List<String> = emptyList(),
+        preparedPropAssets: List<PreparedPropAsset> = emptyList()
     ): List<Pair<File, Long>> {
         outputDir.mkdirs()
         // Export uses animated vector layers only; no still scene image is created or decoded.
@@ -4156,7 +4185,7 @@ class SceneIllustrator {
                 canvas.save()
                 canvas.translate((base.width - sw) / 2f + panX, (base.height - sh) / 2f + panY)
                 canvas.scale(zoom, zoom)
-                drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t, preparedPropIds)
+                drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t, preparedPropIds, preparedPropAssets)
                 canvas.save(); canvas.scale(base.width / 720f, base.height / 1280f)
                 drawNarratedInteractionObject(canvas, p, scene, action, actionT)
                 canvas.restore()
