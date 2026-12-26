@@ -2028,7 +2028,7 @@ class SceneIllustrator {
                 runCatching { CharacterDesignLibrary.Accessory.valueOf(saved.accessory) }
                     .getOrDefault(CharacterDesignLibrary.Accessory.NONE)
             )
-        } ?: CharacterDesignLibrary.resolve(prompt, scene.characterSeed)
+        } ?: throw IllegalStateException("Prepared character design is missing. Prepare the character before rendering.")
         CharacterDesignLibrary.applyPalette(palette, characterDesign)
         val phase = t * (Math.PI * 2.0).toFloat()
         val turningCue = listOf("turn", "turning", "turns", "turn around", "turns around", "मुड़", "मोड़", "घूम", "घूमता", "घूमती").any(prompt::contains)
@@ -4021,6 +4021,7 @@ class SceneIllustrator {
         preparedCharacterDesign: PreparedCharacterDesign? = null
     ): List<Pair<File, Long>> {
         require(preparedEnvironment != null) { "Prepared scene environment is missing. Prepare and save the environment before rendering." }
+        require(preparedCharacterDesign != null) { "Prepared character design is missing. Prepare and save the character before rendering." }
         outputDir.mkdirs()
         // Export uses animated vector layers only; no still scene image is created or decoded.
         val base = Bitmap.createBitmap(targetWidth.coerceAtLeast(180), targetHeight.coerceAtLeast(320), Bitmap.Config.ARGB_8888)
