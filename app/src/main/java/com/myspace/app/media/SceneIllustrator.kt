@@ -2054,6 +2054,14 @@ class SceneIllustrator {
         val shoulderScale = savedAppearance.shoulderWidthScale.coerceIn(0.82f, 1.22f)
         val limbScale = savedAppearance.limbThicknessScale.coerceIn(0.82f, 1.22f)
         val legWidthScale = savedAppearance.legWidthScale.coerceIn(0.86f, 1.18f)
+        val upperArmLengthScale = savedAppearance.upperArmLengthScale.coerceIn(0.90f, 1.10f)
+        val forearmLengthScale = savedAppearance.forearmLengthScale.coerceIn(0.90f, 1.10f)
+        val thighLengthScale = savedAppearance.thighLengthScale.coerceIn(0.82f, 1.10f)
+        val shinLengthScale = savedAppearance.shinLengthScale.coerceIn(0.82f, 1.10f)
+        val shoulderPivotScale = savedAppearance.shoulderPivotScale.coerceIn(0.90f, 1.10f)
+        val hipPivotScale = savedAppearance.hipPivotScale.coerceIn(0.90f, 1.10f)
+        val elbowBendScale = savedAppearance.elbowBendScale.coerceIn(0.85f, 1.15f)
+        val kneeBendScale = savedAppearance.kneeBendScale.coerceIn(0.85f, 1.15f)
         val bodyTop = hip - 158f * scale
         val shoulder = bodyTop + 52f * scale
         val lean = motion.torsoLean
@@ -2233,17 +2241,19 @@ class SceneIllustrator {
                 motion.family == ProceduralMotionEngine.Family.SPORT) motion.rightFootOffset else -stride
             val leftLift = motion.leftFootLift
             val rightLift = motion.rightFootLift
-            val leftKneeX = cx - 28f * scale + leftSwing * 0.42f
-            val rightKneeX = cx + 28f * scale + rightSwing * 0.42f
-            val leftKneeY = ground - 82f * scale - leftLift * 0.35f
-            val rightKneeY = ground - 82f * scale - rightLift * 0.35f
+            val leftHipX = cx - 18f * scale * hipPivotScale
+            val rightHipX = cx + 18f * scale * hipPivotScale
+            val leftKneeX = cx - 28f * scale * kneeBendScale + leftSwing * 0.42f
+            val rightKneeX = cx + 28f * scale * kneeBendScale + rightSwing * 0.42f
+            val leftKneeY = ground - 82f * scale * thighLengthScale - leftLift * 0.35f
+            val rightKneeY = ground - 82f * scale * thighLengthScale - rightLift * 0.35f
             val leftAnkleX = cx - 20f * scale + leftSwing
             val rightAnkleX = cx + 20f * scale + rightSwing
-            val leftAnkleY = ground - 12f * scale - leftLift
-            val rightAnkleY = ground - 12f * scale - rightLift
-            canvas.drawLine(cx - 18f * scale, hip, leftKneeX, leftKneeY, paint)
+            val leftAnkleY = ground - 12f * scale * shinLengthScale - leftLift
+            val rightAnkleY = ground - 12f * scale * shinLengthScale - rightLift
+            canvas.drawLine(leftHipX, hip, leftKneeX, leftKneeY, paint)
             canvas.drawLine(leftKneeX, leftKneeY, leftAnkleX, leftAnkleY, paint)
-            canvas.drawLine(cx + 18f * scale, hip, rightKneeX, rightKneeY, paint)
+            canvas.drawLine(rightHipX, hip, rightKneeX, rightKneeY, paint)
             canvas.drawLine(rightKneeX, rightKneeY, rightAnkleX, rightAnkleY, paint)
             // Knee caps and slim calf highlights make the thigh/shin hinge
             // readable in motion instead of looking like two straight sticks.
@@ -2310,8 +2320,8 @@ class SceneIllustrator {
 
         paint.color = palette[1]
         paint.strokeWidth = 18f * scale * limbScale
-        val leftShoulderX = cx - 44f * scale * shoulderScale + lean
-        val rightShoulderX = cx + 44f * scale * shoulderScale + lean
+        val leftShoulderX = cx - 44f * scale * shoulderScale * shoulderPivotScale + lean
+        val rightShoulderX = cx + 44f * scale * shoulderScale * shoulderPivotScale + lean
         val shoulderY = shoulder + bob
         val loadPrompt = (scene.narration + " " + scene.actionDescription + " " +
             scene.objectDescriptions.joinToString(" ")).lowercase()
@@ -2332,8 +2342,8 @@ class SceneIllustrator {
             // Two-bone inverse kinematics keeps upper arm and forearm
             // connected with stable proportions while the wrist follows
             // the animated target. This avoids a sliding, stretched elbow.
-            val upperLength = targetLength * 0.54f
-            val lowerLength = targetLength * 0.46f
+            val upperLength = targetLength * 0.54f * upperArmLengthScale
+            val lowerLength = targetLength * 0.46f * forearmLengthScale
             val maxReach = upperLength + lowerLength - 0.5f * scale
             val minReach = abs(upperLength - lowerLength) + 0.5f * scale
             val solvedLength = targetLength.coerceIn(minReach, maxReach.coerceAtLeast(minReach + 0.1f))
@@ -2342,7 +2352,7 @@ class SceneIllustrator {
             val along = ((upperLength * upperLength - lowerLength * lowerLength +
                 solvedLength * solvedLength) / (2f * solvedLength)).coerceIn(0f, upperLength)
             val perpendicular = kotlin.math.sqrt((upperLength * upperLength - along * along).coerceAtLeast(0f))
-            val bendSide = side * (1f + liftStrain * 0.12f)
+            val bendSide = side * elbowBendScale * (1f + liftStrain * 0.12f)
             val elbowX = sx + ux * along - uy * perpendicular * bendSide
             val elbowY = sy + uy * along + ux * perpendicular * bendSide
             paint.strokeCap = Paint.Cap.ROUND
