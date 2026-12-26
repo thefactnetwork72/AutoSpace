@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 13,
+    val schemaVersion: Int = 14,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -127,7 +127,9 @@ data class PreparedCharacterJointFrame(
     val leftWristX: Float = 0f,
     val leftWristY: Float = 0f,
     val rightWristX: Float = 0f,
-    val rightWristY: Float = 0f
+    val rightWristY: Float = 0f,
+    val leftGrip: Float = 0f,
+    val rightGrip: Float = 0f
 )
 
 @Serializable
@@ -150,6 +152,11 @@ object AnimationPreparation {
         prettyPrint = false
         encodeDefaults = true
         ignoreUnknownKeys = true
+    }
+
+    private fun smoothGrip(value: Float): Float {
+        val v = value.coerceIn(0f, 1f)
+        return v * v * (3f - 2f * v)
     }
 
     /**
@@ -317,7 +324,22 @@ object AnimationPreparation {
                     leftWristX = when (actionId) { 7 -> -62f; 6 -> -88f; 13 -> -12f; 14 -> -62f; 15 -> -74f; 16 -> -78f; else -> -62f + frame.stride * 0.72f },
                     leftWristY = when (actionId) { 7 -> -115f; 6 -> -143f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f; 13 -> -136f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 2f; 14 -> -97f; 15 -> -104f; 16 -> -80f; else -> -118f - frame.alternating * 7f },
                     rightWristX = when (actionId) { 7 -> 72f; 6 -> 88f; 13 -> 12f; 14 -> 40f; 15 -> 72f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 7f; 16 -> 68f + frame.armReach * 0.12f; else -> 62f - frame.stride * 0.72f },
-                    rightWristY = when (actionId) { 7 -> -278f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 13f; 6 -> -143f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f; 13 -> -136f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 2f; 14 -> -142f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 1.5f; 15 -> -122f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 5f; 16 -> -100f + frame.armReach * 0.08f; else -> -118f + frame.alternating * 7f }
+                    rightWristY = when (actionId) { 7 -> -278f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 13f; 6 -> -143f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f; 13 -> -136f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 2f; 14 -> -142f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 1.5f; 15 -> -122f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 5f; 16 -> -100f + frame.armReach * 0.08f; else -> -118f + frame.alternating * 7f },
+                    leftGrip = when (actionId) {
+                        70 -> smoothGrip((frame.progress - 0.26f) / 0.18f) * (1f - smoothGrip((frame.progress - 0.78f) / 0.16f))
+                        71 -> 1f - smoothGrip((frame.progress - 0.72f) / 0.20f)
+                        72 -> 0.88f
+                        15, 16, 19, 20, 23, 26 -> 0.58f
+                        else -> 0f
+                    },
+                    rightGrip = when (actionId) {
+                        70 -> smoothGrip((frame.progress - 0.26f) / 0.18f) * (1f - smoothGrip((frame.progress - 0.78f) / 0.16f))
+                        71 -> 1f - smoothGrip((frame.progress - 0.72f) / 0.20f)
+                        72 -> 0.88f
+                        73, 74, 25 -> 0.68f
+                        15, 16, 19, 20, 23, 26 -> 0.58f
+                        else -> 0f
+                    }
                 )
             }
 
@@ -394,7 +416,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..13) {
+            require(blueprint.schemaVersion in 1..14) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
