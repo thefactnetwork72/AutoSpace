@@ -1000,7 +1000,18 @@ class SceneIllustrator {
             "backpack" to listOf("hiking", "school", "student", "adventure"),
             "binoculars" to listOf("wildlife", "bird", "explore", "adventure"),
             "bookstack" to listOf("library", "books", "knowledge", "education"),
-            "stethoscope" to listOf("doctor", "medical", "health", "hospital")
+            "stethoscope" to listOf("doctor", "medical", "health", "hospital"),
+            "tractor" to listOf("tractor", "plough", "farm machine", "ट्रैक्टर", "हल"),
+            "schooldesk" to listOf("classroom", "school desk", "student desk", "कक्षा", "स्कूल"),
+            "blackboard" to listOf("blackboard", "chalkboard", "classroom", "श्यामपट्ट", "ब्लैकबोर्ड"),
+            "hospitalbed" to listOf("hospital bed", "patient", "ward", "अस्पताल का बिस्तर"),
+            "wateringcan" to listOf("watering can", "water the plant", "पानी का कैन", "पौधों में पानी"),
+            "cricketbat" to listOf("cricket", "batting", "क्रिकेट", "बल्ला"),
+            "lunchbox" to listOf("lunchbox", "tiffin", "टिफिन", "लंच बॉक्स"),
+            "lantern" to listOf("lantern", "torch", "दीपक", "लालटेन"),
+            "well" to listOf("well", "bucket from a well", "कुआँ", "कुआं"),
+            "stove" to listOf("stove", "gas burner", "चूल्हा", "गैस"),
+            "sofa" to listOf("sofa", "couch", "living room", "सोफा", "बैठक")
         )
         val random = Random(sceneId xor prompt.hashCode())
         val expandedMatches = expandedObjectCatalog.mapNotNull { entry ->
@@ -1050,6 +1061,17 @@ class SceneIllustrator {
                 "candle" -> { p.color=0xFFFFE6B0.toInt(); c.drawRoundRect(RectF(20f,-68f,58f,0f),6f,6f,p); p.color=0xFFFFB84D.toInt(); c.drawOval(RectF(28f,-94f,50f,-62f),p) }
                 "binoculars" -> { p.color=0xFF4C5964.toInt(); c.drawRoundRect(RectF(0f,-76f,94f,-24f),14f,14f,p); p.color=0xFF87B8C4.toInt(); c.drawCircle(24f,-50f,18f,p); c.drawCircle(70f,-50f,18f,p) }
                 "bookstack" -> { p.color=0xFFB94F45.toInt(); c.drawRect(0f,-30f,100f,-8f,p); p.color=0xFF527DA8.toInt(); c.drawRect(12f,-58f,108f,-34f,p); p.color=0xFF6B8B55.toInt(); c.drawRect(-4f,-84f,88f,-62f,p) }
+                "tractor" -> { p.color=0xFF4D8B50.toInt(); c.drawRoundRect(RectF(0f,-72f,128f,-20f),10f,10f,p); p.color=0xFF303943.toInt(); c.drawCircle(28f,-12f,22f,p); c.drawCircle(104f,-12f,15f,p); p.color=0xFFB9D0D4.toInt(); c.drawRect(60f,-105f,105f,-70f,p) }
+                "schooldesk" -> { p.color=0xFF9A6845.toInt(); c.drawRoundRect(RectF(0f,-82f,112f,-66f),5f,5f,p); c.drawRect(10f,-66f,18f,0f,p); c.drawRect(94f,-66f,102f,0f,p); p.color=0xFFB9D3D5.toInt(); c.drawRoundRect(RectF(12f,-110f,100f,-84f),4f,4f,p) }
+                "blackboard" -> { p.color=0xFF344D45.toInt(); c.drawRoundRect(RectF(0f,-130f,136f,-42f),5f,5f,p); p.color=0xFFEFE7CF.toInt(); c.drawLine(18f,-105f,110f,-105f,p); c.drawLine(18f,-82f,92f,-82f,p); c.drawLine(18f,-60f,120f,-60f,p) }
+                "hospitalbed" -> { p.color=0xFFE9EDEB.toInt(); c.drawRoundRect(RectF(0f,-72f,150f,-38f),10f,10f,p); c.drawRect(8f,-38f,16f,0f,p); c.drawRect(132f,-38f,140f,0f,p); p.color=0xFF8DB8C2.toInt(); c.drawRoundRect(RectF(8f,-98f,52f,-72f),8f,8f,p) }
+                "wateringcan" -> { p.color=0xFF6B9DA4.toInt(); c.drawRoundRect(RectF(0f,-66f,72f,-8f),12f,12f,p); c.drawRoundRect(RectF(54f,-84f,68f,-62f),7f,7f,p); p.color=0xFF527B83.toInt(); c.drawLine(68f,-48f,110f,-70f,p) }
+                "cricketbat" -> { p.color=0xFFB98A52.toInt(); c.save(); c.rotate(-24f,45f,-48f); c.drawRoundRect(RectF(25f,-112f,65f,-22f),12f,12f,p); c.drawRect(38f,-22f,52f,0f,p); c.restore() }
+                "lunchbox" -> { p.color=0xFFE28A55.toInt(); c.drawRoundRect(RectF(0f,-72f,92f,-8f),10f,10f,p); p.color=0xFFFFD68A.toInt(); c.drawRoundRect(RectF(8f,-82f,84f,-62f),7f,7f,p) }
+                "lantern" -> { p.color=0xFF53616A.toInt(); c.drawRoundRect(RectF(14f,-88f,72f,-10f),9f,9f,p); p.color=0xFFFFC96B.toInt(); c.drawRoundRect(RectF(24f,-72f,62f,-24f),5f,5f,p); p.color=0xFF53616A.toInt(); c.drawArc(RectF(22f,-112f,64f,-70f),180f,180f,false,p) }
+                "well" -> { p.color=0xFF9B795C.toInt(); c.drawRoundRect(RectF(0f,-52f,112f,0f),12f,12f,p); p.color=0xFF4D8190.toInt(); c.drawOval(RectF(12f,-56f,100f,-28f),p); p.color=0xFF76533B.toInt(); c.drawRect(48f,-126f,55f,-52f,p); c.drawLine(30f,-126f,82f,-126f,p) }
+                "stove" -> { p.color=0xFF59636B.toInt(); c.drawRoundRect(RectF(0f,-78f,112f,0f),8f,8f,p); p.color=0xFF272F36.toInt(); c.drawCircle(32f,-78f,19f,p); c.drawCircle(80f,-78f,19f,p) }
+                "sofa" -> { p.color=0xFF9B6C62.toInt(); c.drawRoundRect(RectF(0f,-78f,142f,-18f),16f,16f,p); c.drawRoundRect(RectF(-10f,-112f,18f,-18f),10f,10f,p); c.drawRoundRect(RectF(124f,-112f,152f,-18f),10f,10f,p); c.drawRect(12f,-18f,22f,0f,p); c.drawRect(118f,-18f,128f,0f,p) }
                 else -> drawExpandedProp(c, p, prop)
             }
             c.restore()
@@ -1720,6 +1742,8 @@ class SceneIllustrator {
             return
         }
         val palette = characterPalette(scene.characterSeed)
+        val characterDesign = CharacterDesignLibrary.resolve(prompt, scene.characterSeed)
+        CharacterDesignLibrary.applyPalette(palette, characterDesign)
         val phase = t * (Math.PI * 2.0).toFloat()
         val turningCue = listOf("turn", "turning", "turns", "turn around", "turns around", "मुड़", "मोड़", "घूम", "घूमता", "घूमती").any(prompt::contains)
         val turnEnvelope = kotlin.math.sin(Math.PI.toFloat() * t)
@@ -2340,6 +2364,7 @@ class SceneIllustrator {
         paint.color = palette[4]
         if (archetypeIndex % 4 == 1) canvas.drawLine(cx - 24f * scale, bodyTop + 65f * scale, cx + 24f * scale, bodyTop + 65f * scale, paint)
         else if (archetypeIndex % 4 == 3) canvas.drawCircle(cx, bodyTop + 86f * scale, 7f * scale, paint)
+        CharacterDesignLibrary.drawDetails(canvas, paint, characterDesign, faceX, headY, shoulderY, hip, scale)
 
         // Periodic natural blink; emotion changes the brows and mouth.
         val blinkPhase = (t * 2.35f + (scene.id % 7) * 0.13f) % 1f
