@@ -2138,9 +2138,11 @@ class SceneIllustrator {
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 78f * scale, bodyTop - 10f * scale - lift)
                 drawArticulatedArm(rightShoulderX, shoulderY, cx + 78f * scale, bodyTop - 10f * scale - lift)
             }
-            22 -> { // playing an instrument
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 70f * scale, hip - 12f * scale)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 66f * scale, hip - 28f * scale + wave * 6f)
+            22 -> { // Fret hand stays on the neck; picking hand performs repeated strums.
+                val strum = kotlin.math.sin(phase * 5.5f) * 13f * scale
+                val fretChange = kotlin.math.sin(phase * 1.35f) * 5f * scale
+                drawArticulatedArm(leftShoulderX, shoulderY, cx + 62f * scale, hip - 30f * scale + fretChange)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx - 18f * scale + strum, hip + 30f * scale + strum * 0.35f)
             }
             23 -> { // holding a camera up to take a photo
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 34f * scale, bodyTop + 10f * scale)
@@ -2369,12 +2371,23 @@ class SceneIllustrator {
                 propPaint.color = 0xFFC49A5B.toInt()
                 canvas.drawLine(rightHandX - 5f * scale, ground - 22f * scale, rightHandX + 68f * scale + wave * 18f, ground - 22f * scale, propPaint)
             }
-            22 -> { // instrument: guitar body and neck
+            22 -> { // Guitar body, fretboard and strings align with the animated hands.
                 propPaint.color = 0xFFB87843.toInt()
                 canvas.drawOval(RectF(cx - 58f * scale, hip - 10f * scale, cx + 28f * scale, hip + 84f * scale), propPaint)
+                propPaint.color = 0xFF70452F.toInt()
                 canvas.drawRoundRect(RectF(cx - 4f * scale, hip - 42f * scale, cx + 102f * scale, hip - 18f * scale), 8f, 8f, propPaint)
                 propPaint.color = 0xFFFFD9A2.toInt()
                 canvas.drawCircle(cx - 16f * scale, hip + 34f * scale, 12f * scale, propPaint)
+                propPaint.color = 0xFFEAD7B5.toInt()
+                propPaint.strokeWidth = 1.4f * scale
+                repeat(6) { string ->
+                    val sx = cx - 18f * scale + string * 2.2f * scale
+                    canvas.drawLine(sx, hip - 4f * scale, cx + 96f * scale, hip - 30f * scale + string * 1.7f * scale, propPaint)
+                }
+                val strum = kotlin.math.sin(phase * 5.5f) * 13f * scale
+                propPaint.color = 0xAAFFF0C8.toInt()
+                propPaint.strokeWidth = 3f * scale
+                canvas.drawLine(cx - 31f * scale + strum, hip + 12f * scale, cx - 5f * scale + strum, hip + 54f * scale, propPaint)
             }
             23 -> { // photography: camera is held at eye level
                 propPaint.color = 0xFF343A43.toInt()
