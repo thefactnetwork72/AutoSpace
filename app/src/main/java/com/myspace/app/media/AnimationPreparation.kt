@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 4,
+    val schemaVersion: Int = 5,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -54,7 +54,11 @@ data class PreparedCharacterDesign(
     val ageBand: String = "adult",
     val bodyWidthScale: Float = 1f,
     val bodyHeightScale: Float = 1f,
-    val outfitFit: String = "regular"
+    val outfitFit: String = "regular",
+    val headWidthScale: Float = 1f,
+    val headHeightScale: Float = 1f,
+    val shoulderWidthScale: Float = 1f,
+    val limbThicknessScale: Float = 1f
 )
 
 @Serializable
@@ -202,7 +206,19 @@ object AnimationPreparation {
                 ageBand = ageBand,
                 bodyWidthScale = widthScale * if (outfitFit == "loose") 1.04f else if (outfitFit == "fitted") 0.98f else 1f,
                 bodyHeightScale = heightScale,
-                outfitFit = outfitFit
+                outfitFit = outfitFit,
+                headWidthScale = 0.94f + Math.floorMod(appearanceSeed ushr 13, 13) * 0.01f,
+                headHeightScale = when (ageBand) {
+                    "toddler", "child" -> 1.06f
+                    "older" -> 1.02f
+                    else -> 0.98f + Math.floorMod(appearanceSeed ushr 17, 5) * 0.01f
+                },
+                shoulderWidthScale = widthScale,
+                limbThicknessScale = when (bodyBuild) {
+                    "slim" -> 0.88f
+                    "broad", "stocky" -> 1.12f
+                    else -> 1f
+                }
             )
             val preparedEnvironment = PreparedEnvironmentBlueprint(
                 environmentType = when {
@@ -300,7 +316,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..4) {
+            require(blueprint.schemaVersion in 1..5) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
