@@ -51,7 +51,17 @@ internal object CharacterDesignLibrary {
             designs[10] to listOf("elder", "grandfather", "grandmother", "बुजुर्ग", "दादा", "दादी", "नाना", "नानी")
         )
         return aliases.firstOrNull { (_, words) -> words.any(text::contains) }?.first
-            ?: designs[Math.floorMod(seed, designs.size)]
+            ?: run {
+                // A story without an explicit profession gets an ordinary character,
+                // not an arbitrary teacher/doctor/farmer role costume.
+                val outfits = intArrayOf(0xFF315B78.toInt(), 0xFFB95D50.toInt(), 0xFF557E82.toInt(),
+                    0xFF8A5D86.toInt(), 0xFF63834B.toInt(), 0xFF776A91.toInt())
+                val trousers = intArrayOf(0xFF343D4C.toInt(), 0xFF344E70.toInt(), 0xFF3E4653.toInt(),
+                    0xFF554B4A.toInt(), 0xFF79543A.toInt(), 0xFF4D5260.toInt())
+                val index = Math.floorMod(seed, outfits.size)
+                Design("story_character", outfits[index], trousers[index],
+                    0xFFE8C58C.toInt(), Accessory.NONE)
+            }
     }
 
     fun applyPalette(palette: IntArray, design: Design) {
