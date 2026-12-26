@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 9,
+    val schemaVersion: Int = 10,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -308,14 +308,14 @@ object AnimationPreparation {
                     leftAnkleY = -12f - frame.leftFootLift,
                     rightAnkleX = 20f + frame.rightFootOffset,
                     rightAnkleY = -12f - frame.rightFootLift,
-                    leftElbowX = if (actionId == 6) -66f else (-44f + (-62f + frame.stride * 0.72f)) * 0.5f,
-                    leftElbowY = if (actionId == 6) -170.5f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 4f else -198f + ((-118f - frame.alternating * 7f) - -198f) * 0.55f,
-                    rightElbowX = if (actionId == 6) 66f else (44f + (62f - frame.stride * 0.72f)) * 0.5f,
-                    rightElbowY = if (actionId == 6) -170.5f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 4f else -198f + ((-118f + frame.alternating * 7f) - -198f) * 0.55f,
-                    leftWristX = if (actionId == 6) -88f else -62f + frame.stride * 0.72f,
-                    leftWristY = if (actionId == 6) -143f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f else -118f - frame.alternating * 7f,
-                    rightWristX = if (actionId == 6) 88f else 62f - frame.stride * 0.72f,
-                    rightWristY = if (actionId == 6) -143f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f else -118f + frame.alternating * 7f
+                    leftElbowX = if (actionId == 7) -53f else if (actionId == 6) -66f else (-44f + (-62f + frame.stride * 0.72f)) * 0.5f,
+                    leftElbowY = if (actionId == 7) -156.5f else if (actionId == 6) -170.5f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 4f else -198f + ((-118f - frame.alternating * 7f) - -198f) * 0.55f,
+                    rightElbowX = if (actionId == 7) 56f else if (actionId == 6) 66f else (44f + (62f - frame.stride * 0.72f)) * 0.5f,
+                    rightElbowY = if (actionId == 7) -238f else if (actionId == 6) -170.5f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 4f else -198f + ((-118f + frame.alternating * 7f) - -198f) * 0.55f,
+                    leftWristX = if (actionId == 7) -62f else if (actionId == 6) -88f else -62f + frame.stride * 0.72f,
+                    leftWristY = if (actionId == 7) -115f else if (actionId == 6) -143f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f else -118f - frame.alternating * 7f,
+                    rightWristX = if (actionId == 7) 72f else if (actionId == 6) 88f else 62f - frame.stride * 0.72f,
+                    rightWristY = if (actionId == 7) -278f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 13f else if (actionId == 6) -143f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f else -118f + frame.alternating * 7f
                 )
             }
 
@@ -392,7 +392,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..9) {
+            require(blueprint.schemaVersion in 1..10) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
