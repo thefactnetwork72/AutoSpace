@@ -2051,6 +2051,8 @@ class SceneIllustrator {
         val fastWave = kotlin.math.sin(phase * 2f)
         val isSitting = action == 3
         val hip = ground - when (action) { 3, 30, 54 -> 170f * scale; 29 -> 142f * scale; 31 -> 180f * scale; else -> 92f * scale }
+        val shoulderScale = savedAppearance.shoulderWidthScale.coerceIn(0.82f, 1.22f)
+        val limbScale = savedAppearance.limbThicknessScale.coerceIn(0.82f, 1.22f)
         val bodyTop = hip - 158f * scale
         val shoulder = bodyTop + 52f * scale
         val lean = motion.torsoLean
@@ -2093,7 +2095,7 @@ class SceneIllustrator {
         canvas.save()
         canvas.translate(balanceShift, 0f)
         paint.color = palette[3]
-        paint.strokeWidth = 25f * scale
+        paint.strokeWidth = 25f * scale * limbScale
         paint.strokeCap = Paint.Cap.ROUND
         if (action == 30) {
             // Cycling: seated pelvis and crank-driven alternating knee/ankle arcs.
@@ -2258,7 +2260,7 @@ class SceneIllustrator {
                 rightKneeY + (rightAnkleY - rightKneeY) * .72f, paint
             )
             paint.color = legColor
-            paint.strokeWidth = 25f * scale
+            paint.strokeWidth = 25f * scale * limbScale
             paint.color = palette[4]
             if (leftLift <= 0.5f * scale) drawFootContact(leftAnkleX - 2f * scale, ground - 1f * scale, 40f * scale)
             if (rightLift <= 0.5f * scale) drawFootContact(rightAnkleX + 2f * scale, ground - 1f * scale, 40f * scale)
@@ -2293,18 +2295,18 @@ class SceneIllustrator {
         canvas.rotate((lean * 0.16f).coerceIn(-2.5f, 2.5f) + turnAngle, cx, hip)
         paint.color = palette[0]
         val torso = Path().apply {
-            moveTo(cx - 52f * scale + lean, shoulder + bob)
-            quadTo(cx + lean, bodyTop + 18f * scale + bob, cx + 52f * scale + lean, shoulder + bob)
-            lineTo(cx + 38f * scale, hip)
-            lineTo(cx - 38f * scale, hip)
+            moveTo(cx - 52f * scale * shoulderScale + lean, shoulder + bob)
+            quadTo(cx + lean, bodyTop + 18f * scale + bob, cx + 52f * scale * shoulderScale + lean, shoulder + bob)
+            lineTo(cx + 38f * scale * shoulderScale, hip)
+            lineTo(cx - 38f * scale * shoulderScale, hip)
             close()
         }
         canvas.drawPath(torso, paint)
 
         paint.color = palette[1]
-        paint.strokeWidth = 18f * scale
-        val leftShoulderX = cx - 44f * scale + lean
-        val rightShoulderX = cx + 44f * scale + lean
+        paint.strokeWidth = 18f * scale * limbScale
+        val leftShoulderX = cx - 44f * scale * shoulderScale + lean
+        val rightShoulderX = cx + 44f * scale * shoulderScale + lean
         val shoulderY = shoulder + bob
         val loadPrompt = (scene.narration + " " + scene.actionDescription + " " +
             scene.objectDescriptions.joinToString(" ")).lowercase()
@@ -2339,7 +2341,7 @@ class SceneIllustrator {
             val elbowX = sx + ux * along - uy * perpendicular * bendSide
             val elbowY = sy + uy * along + ux * perpendicular * bendSide
             paint.strokeCap = Paint.Cap.ROUND
-            paint.strokeWidth = (18f + 1.8f * liftStrain) * scale
+            paint.strokeWidth = (18f + 1.8f * liftStrain) * scale * limbScale
             canvas.drawLine(sx, sy, elbowX, elbowY, paint)
             canvas.drawLine(elbowX, elbowY, ex, ey, paint)
             // Articulated joints get a small rounded cap and a lighter tendon
@@ -2359,7 +2361,7 @@ class SceneIllustrator {
                 elbowX + (ex - elbowX) * 0.72f, elbowY + (ey - elbowY) * 0.72f - 2f * scale, paint
             )
             paint.color = jointColor
-            paint.strokeWidth = 18f * scale
+            paint.strokeWidth = 18f * scale * limbScale
             if (liftStrain > 0.05f) {
                 // A short wrist crease suggests the hand is bracing the load.
                 val nx = -dy / targetLength
@@ -2367,7 +2369,7 @@ class SceneIllustrator {
                 paint.strokeWidth = 2.8f * scale
                 canvas.drawLine(ex - nx * 7f * scale, ey - ny * 7f * scale,
                     ex + nx * 7f * scale, ey + ny * 7f * scale, paint)
-                paint.strokeWidth = 18f * scale
+                paint.strokeWidth = 18f * scale * limbScale
             }
         }
         when (action) {
