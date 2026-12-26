@@ -1084,6 +1084,20 @@ class SceneIllustrator {
     }
 
 
+    /** Precompute wrist/object contact coordinates before video rendering. */
+    fun prepareInteractionFrames(
+        scene: Scene,
+        actionId: Int,
+        motionFrames: List<PreparedCharacterMotionFrame>
+    ): List<PreparedInteractionFrame> {
+        if (actionId !in setOf(8, 9, 13, 14, 15, 16, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 70, 71, 72, 73, 74)) return emptyList()
+        return (0..20).map { index ->
+            val progress = index / 20f
+            val anchor = interactionHandAnchor(scene, actionId, progress, centerBetweenHands = actionId in setOf(26, 70, 71, 72), preparedMotionFrames = motionFrames)
+            PreparedInteractionFrame(progress, anchor?.first ?: 0f, anchor?.second ?: 0f)
+        }
+    }
+
     /** Draws scene-relevant objects with deterministic variation for each scene. */
     private fun drawSceneProps(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, indoor: Boolean, sceneId: Int, t: Float, preparedPropIds: List<String> = emptyList(), preparedPropAssets: List<PreparedPropAsset> = emptyList(), preparedSpriteFrames: Map<String, List<Bitmap>> = emptyMap()) {
         val groups = listOf(
@@ -1302,7 +1316,37 @@ class SceneIllustrator {
     }
 
     /** Shared right-hand contact anchor in scene coordinates; mirrors the actor pose transform. */
-    private fun interactionHandAnchor(scene: Scene, action: Int, t: Float, centerBetweenHands: Boolean = false): Pair<Float, Float>? {
+    private fun samplePreparedMotion(
+        live: ProceduralMotionEngine.MotionFrame,
+        frames: List<PreparedCharacterMotionFrame>,
+        progress: Float,
+        scale: Float
+    ): ProceduralMotionEngine.MotionFrame {
+        if (frames.isEmpty()) return live
+        val upperIndex = frames.indexOfFirst { it.progress >= progress }.let { if (it < 0) frames.lastIndex else it }
+        val lower = frames[(upperIndex - 1).coerceAtLeast(0)]
+        val upper = frames[upperIndex]
+        val amount = ((progress - lower.progress) / (upper.progress - lower.progress).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
+        fun mix(a: Float, b: Float) = a + (b - a) * amount
+        return live.copy(
+            rootX = mix(lower.rootX, upper.rootX) * scale,
+            rootY = mix(lower.rootY, upper.rootY) * scale,
+            torsoLean = mix(lower.torsoLean, upper.torsoLean) * scale,
+            bodyBob = mix(lower.bodyBob, upper.bodyBob) * scale,
+            stride = mix(lower.stride, upper.stride) * scale,
+            workBend = mix(lower.workBend, upper.workBend) * scale,
+            armReach = mix(lower.armReach, upper.armReach) * scale,
+            armLift = mix(lower.armLift, upper.armLift) * scale,
+            alternating = mix(lower.alternating, upper.alternating),
+            footLift = mix(lower.footLift, upper.footLift) * scale,
+            leftFootOffset = mix(lower.leftFootOffset, upper.leftFootOffset) * scale,
+            rightFootOffset = mix(lower.rightFootOffset, upper.rightFootOffset) * scale,
+            leftFootLift = mix(lower.leftFootLift, upper.leftFootLift) * scale,
+            rightFootLift = mix(lower.rightFootLift, upper.rightFootLift) * scale
+        )
+    }
+
+    private fun interactionHandAnchor(scene: Scene, action: Int, t: Float, centerBetweenHands: Boolean = false, preparedMotionFrames: List<PreparedCharacterMotionFrame> = emptyList()): Pair<Float, Float>? {
         if (action !in setOf(8, 9, 13, 14, 15, 16, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 70, 71, 72, 73, 74)) return null
         val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.environmentDescription).lowercase()
         val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "stage", "concert", "music venue", "studio", "कमरा", "घर", "रसोई", "मंच").any(prompt::contains)
@@ -1373,7 +1417,7 @@ class SceneIllustrator {
     }
 
     /** Draw a concrete object named by the current story beat beside the actor. */
-    private fun drawNarratedInteractionObject(c: Canvas, p: Paint, scene: Scene, action: Int, t: Float) {
+    private fun drawNarratedInteractionObject(c: Canvas, p: Paint, scene: Scene, action: Int, t: Float, preparedInteractionFrames: List<PreparedInteractionFrame> = emptyList()) {
         val datasetObjects = DatasetMotionLibrary.profileFor(action)?.objectHints?.joinToString(" ").orEmpty()
         val text = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ") + " " + datasetObjects).lowercase()
         val kind = when {
@@ -1438,7 +1482,14 @@ class SceneIllustrator {
             }
         }
         val twoHandedHold = action in setOf(26, 70, 71, 72)
-        val contact = interactionHandAnchor(scene, action, t, centerBetweenHands = twoHandedHold)
+        val preparedContact = if (preparedInteractionFrames.isEmpty()) null else {
+            val upper = preparedInteractionFrames.indexOfFirst { it.progress >= t }.let { if (it < 0) preparedInteractionFrames.lastIndex else it }
+            val lower = preparedInteractionFrames[(upper - 1).coerceAtLeast(0)]
+            val next = preparedInteractionFrames[upper]
+            val blend = ((t - lower.progress) / (next.progress - lower.progress).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
+            (lower.handX + (next.handX - lower.handX) * blend) to (lower.handY + (next.handY - lower.handY) * blend)
+        }
+        val contact = preparedContact ?: interactionHandAnchor(scene, action, t, centerBetweenHands = twoHandedHold)
         val baseY = when (kind) {
             3, 9 -> ground - 245f
             4 -> ground - 214f
@@ -1954,7 +2005,8 @@ class SceneIllustrator {
         val ground = if (indoor) height * 0.88f else height * 0.91f
         val scale = (if (indoor) 0.88f else 1f) * floatArrayOf(0.94f, 1.00f, 1.07f, 1.03f, 1.03f)[composition]
         // The hybrid motion engine evaluates deterministic action keyframes for each exported frame.
-        val motion = ProceduralMotionEngine.evaluate(action, t, scale)
+        val liveMotion = ProceduralMotionEngine.evaluate(action, t, scale)
+        val motion = samplePreparedMotion(liveMotion, preparedMotionFrames, t, scale)
         val movementPhase = t * (Math.PI * 2.0).toFloat()
         val isClimbing = motion.family == ProceduralMotionEngine.Family.CLIMB
         val travelX = motion.rootX
@@ -3957,7 +4009,8 @@ class SceneIllustrator {
         preparedMotionBeats: List<AnimationMotionBeat> = emptyList(),
         preparedPropIds: List<String> = emptyList(),
         preparedPropAssets: List<PreparedPropAsset> = emptyList(),
-        preparedCharacterMotionFrames: List<PreparedCharacterMotionFrame> = emptyList()
+        preparedCharacterMotionFrames: List<PreparedCharacterMotionFrame> = emptyList(),
+        preparedInteractionFrames: List<PreparedInteractionFrame> = emptyList()
     ): List<Pair<File, Long>> {
         outputDir.mkdirs()
         // Export uses animated vector layers only; no still scene image is created or decoded.
@@ -4256,7 +4309,7 @@ class SceneIllustrator {
                 canvas.scale(zoom, zoom)
                 drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t, preparedPropIds, preparedPropAssets, preparedSpriteFrames)
                 canvas.save(); canvas.scale(base.width / 720f, base.height / 1280f)
-                drawNarratedInteractionObject(canvas, p, scene, action, actionT)
+                drawNarratedInteractionObject(canvas, p, scene, action, actionT, preparedInteractionFrames)
                 canvas.restore()
                 drawSupportingCharacters(canvas, p, prompt, base.width, base.height, scene.characterSeed, scene.id, actionT)
                 canvas.save()
