@@ -3719,7 +3719,8 @@ class SceneIllustrator {
     fun renderAnimatedFrames(
         scene: Scene, outputDir: File, durationMs: Long, fps: Int = 8,
         style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR,
-        logoFile: File? = null, targetWidth: Int = 720, targetHeight: Int = 1280
+        logoFile: File? = null, targetWidth: Int = 720, targetHeight: Int = 1280,
+        preparedActionId: Int? = null
     ): List<Pair<File, Long>> {
         outputDir.mkdirs()
         // Export uses animated vector layers only; no still scene image is created or decoded.
@@ -3831,7 +3832,8 @@ class SceneIllustrator {
             .filter { narration.contains(it.phrase) }
             .maxByOrNull { it.phrase.length }
             ?.actionId
-        val action = datasetProfile?.actionId
+        val action = preparedActionId?.takeIf { it > 0 }
+            ?: datasetProfile?.actionId
             ?: catalogAction
             ?: detectedAction
         val frames = ArrayList<Pair<File, Long>>(frameCount)
