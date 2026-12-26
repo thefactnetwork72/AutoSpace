@@ -3716,11 +3716,29 @@ class SceneIllustrator {
         }
     }
 
+    /**
+     * Remap scene time through the precompiled beat boundaries. Each interval
+     * becomes one deliberate acting phase, while the background keeps real time.
+     */
+    private fun motionProgressAt(progress: Float, beats: List<AnimationMotionBeat>): Float {
+        if (beats.size < 2) return progress.coerceIn(0f, 1f)
+        val p = progress.coerceIn(0f, 1f)
+        val segment = (0 until beats.lastIndex).firstOrNull { index ->
+            p <= beats[index + 1].progress
+        } ?: beats.lastIndex - 1
+        val start = beats[segment].progress.coerceIn(0f, 1f)
+        val end = beats[segment + 1].progress.coerceIn(start + 0.001f, 1f)
+        val local = ((p - start) / (end - start)).coerceIn(0f, 1f)
+        val eased = local * local * (3f - 2f * local)
+        return ((segment + eased) / beats.lastIndex).coerceIn(0f, 1f)
+    }
+
     fun renderAnimatedFrames(
         scene: Scene, outputDir: File, durationMs: Long, fps: Int = 8,
         style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR,
         logoFile: File? = null, targetWidth: Int = 720, targetHeight: Int = 1280,
-        preparedActionId: Int? = null
+        preparedActionId: Int? = null,
+        preparedMotionBeats: List<AnimationMotionBeat> = emptyList()
     ): List<Pair<File, Long>> {
         outputDir.mkdirs()
         // Export uses animated vector layers only; no still scene image is created or decoded.
@@ -3840,6 +3858,7 @@ class SceneIllustrator {
         try {
             repeat(frameCount) { index ->
                 val t = index.toFloat() / frameCount.coerceAtLeast(1)
+                val actionT = motionProgressAt(t, preparedMotionBeats)
                 val frame = android.graphics.Bitmap.createBitmap(base.width, base.height, android.graphics.Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(frame)
                 // A deterministic cinematic camera move per scene: gentle push/pull,
@@ -4003,12 +4022,12 @@ class SceneIllustrator {
                 canvas.scale(zoom, zoom)
                 drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t)
                 canvas.save(); canvas.scale(base.width / 720f, base.height / 1280f)
-                drawNarratedInteractionObject(canvas, p, scene, action, t)
+                drawNarratedInteractionObject(canvas, p, scene, action, actionT)
                 canvas.restore()
-                drawSupportingCharacters(canvas, p, prompt, base.width, base.height, scene.characterSeed, scene.id, t)
+                drawSupportingCharacters(canvas, p, prompt, base.width, base.height, scene.characterSeed, scene.id, actionT)
                 canvas.save()
                 canvas.scale(base.width / 720f, base.height / 1280f)
-                drawAnimatedSubject(canvas, scene, t, action, p, style)
+                drawAnimatedSubject(canvas, scene, actionT, action, p, style)
                 canvas.restore()
                 canvas.restore()
                 // A separate near-camera plane creates foreground occlusion/parallax
