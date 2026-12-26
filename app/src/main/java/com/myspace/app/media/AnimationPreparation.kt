@@ -1,0 +1,140 @@
+package com.myspace.app.media
+
+import com.myspace.app.domain.Scene
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+
+/**
+ * First stage of the on-device animation pipeline.
+ *
+ * This compiler converts storyboard scenes into a serializable, deterministic
+ * animation plan. It does not draw frames or create still scene images.
+ */
+@Serializable
+data class AnimationBlueprint(
+    val schemaVersion: Int = 1,
+    val createdAtMs: Long,
+    val scenes: List<PreparedAnimationScene>
+)
+
+@Serializable
+data class PreparedAnimationScene(
+    val sceneId: Int,
+    val durationMs: Long,
+    val narration: String,
+    val actionDescription: String,
+    val actionId: Int,
+    val actionName: String,
+    val characterSeed: Int,
+    val subjectDescription: String,
+    val objectDescriptions: List<String>,
+    val environmentDescription: String,
+    val contactProgress: Float,
+    val motionBeats: List<AnimationMotionBeat>
+)
+
+@Serializable
+data class AnimationMotionBeat(
+    val progress: Float,
+    val phase: String
+)
+
+object AnimationPreparation {
+    private val json = Json {
+        prettyPrint = false
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+    }
+
+    /**
+     * Compile every scene before rendering starts. The result is written atomically
+     * so a cancelled preparation cannot leave a partially-written blueprint.
+     */
+    fun prepare(scenes: List<Scene>, destination: File): AnimationBlueprint {
+        require(scenes.size in 8..10) {
+            "Animation preparation requires 8–10 scenes; received ${scenes.size}."
+        }
+
+        val prepared = scenes.mapIndexed { index, scene ->
+            require(scene.narration.isNotBlank()) {
+                "Scene ${scene.id} is missing narration."
+            }
+            require(scene.durationSec > 0) {
+                "Scene ${scene.id} has an invalid duration."
+            }
+
+            val actionText = listOf(
+                scene.narration,
+                scene.actionDescription,
+                scene.visualPrompt
+            ).filter(String::isNotBlank).joinToString(" ")
+
+            val profile = DatasetMotionLibrary.resolve(actionText)
+            val actionId = profile?.actionId ?: 0
+            val actionName = profile?.name ?: "adaptive"
+            val contact = (profile?.contactPhase ?: 0.5f).coerceIn(0.1f, 0.9f)
+
+            PreparedAnimationScene(
+                sceneId = scene.id.takeIf { it > 0 } ?: index + 1,
+                durationMs = scene.durationSec.toLong() * 1_000L,
+                narration = scene.narration,
+                actionDescription = scene.actionDescription.ifBlank { scene.visualPrompt },
+                actionId = actionId,
+                actionName = actionName,
+                characterSeed = scene.characterSeed,
+                subjectDescription = scene.subjectDescription,
+                objectDescriptions = scene.objectDescriptions,
+                environmentDescription = scene.environmentDescription,
+                contactProgress = contact,
+                motionBeats = listOf(
+                    AnimationMotionBeat(0f, "anticipation"),
+                    AnimationMotionBeat((contact - 0.18f).coerceAtLeast(0.08f), "approach_contact"),
+                    AnimationMotionBeat(contact, "primary_action"),
+                    AnimationMotionBeat((contact + 0.18f).coerceAtMost(0.92f), "follow_through"),
+                    AnimationMotionBeat(1f, "settle")
+                )
+            )
+        }
+
+        require(prepared.map { it.sceneId }.distinct().size == prepared.size) {
+            "Animation preparation found duplicate scene IDs."
+        }
+        require(prepared.all { it.durationMs > 0L && it.motionBeats.size >= 5 }) {
+            "Animation blueprint contains an incomplete scene plan."
+        }
+
+        val blueprint = AnimationBlueprint(
+            createdAtMs = System.currentTimeMillis(),
+            scenes = prepared
+        )
+        destination.parentFile?.mkdirs()
+        val temporary = File(destination.parentFile ?: destination.absoluteFile.parentFile,
+            destination.name + ".tmp")
+        temporary.writeText(json.encodeToString(blueprint), Charsets.UTF_8)
+        if (destination.exists() && !destination.delete()) {
+            temporary.delete()
+            throw IllegalStateException("Could not replace the previous animation blueprint.")
+        }
+        if (!temporary.renameTo(destination)) {
+            temporary.delete()
+            throw IllegalStateException("Could not save the prepared animation blueprint.")
+        }
+        return blueprint
+    }
+
+    fun read(source: File): AnimationBlueprint {
+        require(source.isFile && source.length() > 0L) {
+            "Prepared animation blueprint is missing or empty."
+        }
+        return json.decodeFromString(source.readText(Charsets.UTF_8)).also { blueprint ->
+            require(blueprint.schemaVersion == 1) {
+                "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
+            }
+            require(blueprint.scenes.isNotEmpty()) {
+                "Prepared animation blueprint has no scenes."
+            }
+        }
+    }
+}
