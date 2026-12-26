@@ -1090,10 +1090,24 @@ class SceneIllustrator {
         motionFrames: List<PreparedCharacterMotionFrame>
     ): List<PreparedInteractionFrame> {
         if (actionId !in setOf(8, 9, 13, 14, 15, 16, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 70, 71, 72, 73, 74)) return emptyList()
+        val objectText = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ")).lowercase()
+        val grip = when {
+            listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(objectText::contains) -> 24f to 8f
+            listOf("book", "किताब", "पुस्तक", "notebook").any(objectText::contains) -> 34f to -24f
+            listOf("phone", "mobile", "मोबाइल", "फोन").any(objectText::contains) -> 12f to -30f
+            listOf("cup", "glass", "tea", "coffee", "चाय", "गिलास").any(objectText::contains) -> 24f to -20f
+            listOf("plant", "seed", "sapling", "पौधा", "बीज").any(objectText::contains) -> 0f to -30f
+            listOf("paintbrush", "brush", "paint", "ब्रश", "कूची", "hammer", "हथौड़ा", "nail", "कील", "broom", "झाड़ू", "mop", "पोछा").any(objectText::contains) -> 22f to -62f
+            listOf("camera", "कैमरा", "photo", "तस्वीर").any(objectText::contains) -> 22f to -12f
+            listOf("basket", "टोकरी", "harvest", "सब्जी", "vegetable").any(objectText::contains) -> 12f to -30f
+            listOf("box", "डिब्बा", "carton", "package").any(objectText::contains) -> 0f to -16f
+            listOf("laptop", "computer", "keyboard", "कंप्यूटर", "लैपटॉप").any(objectText::contains) -> 32f to -28f
+            else -> 42f to -62f
+        }
         return (0..20).map { index ->
             val progress = index / 20f
             val anchor = interactionHandAnchor(scene, actionId, progress, centerBetweenHands = actionId in setOf(26, 70, 71, 72), preparedMotionFrames = motionFrames)
-            PreparedInteractionFrame(progress, anchor?.first ?: 0f, anchor?.second ?: 0f)
+            PreparedInteractionFrame(progress, anchor?.first ?: 0f, anchor?.second ?: 0f, grip.first, grip.second)
         }
     }
 
@@ -1514,7 +1528,11 @@ class SceneIllustrator {
             val lower = preparedInteractionFrames[(upper - 1).coerceAtLeast(0)]
             val next = preparedInteractionFrames[upper]
             val blend = ((t - lower.progress) / (next.progress - lower.progress).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
-            (lower.handX + (next.handX - lower.handX) * blend) to (lower.handY + (next.handY - lower.handY) * blend)
+            Triple(
+                lower.handX + (next.handX - lower.handX) * blend,
+                lower.handY + (next.handY - lower.handY) * blend,
+                lower.gripOffsetX + (next.gripOffsetX - lower.gripOffsetX) * blend
+            ) to (lower.gripOffsetY + (next.gripOffsetY - lower.gripOffsetY) * blend)
         }
         // Interaction contact is compiled during preparation and persisted in the scene blueprint.
         // Do not infer a fresh hand target while rendering; scenes without a prepared
@@ -1536,24 +1554,12 @@ class SceneIllustrator {
         val legacyY = baseY - arc + if (kind == 1 && !ballPath) abs(kotlin.math.sin(phase)) * 25f else 0f
         // Offset the prop origin by its actual grip location so the
         // palm meets a handle or edge instead of an arbitrary +18,+18 point.
-        val gripPoint = when (kind) {
-            1 -> 24f to 8f
-            2 -> 34f to -24f
-            3 -> 12f to -30f
-            4 -> 24f to -20f
-            5 -> 0f to -30f
-            6, 7, 8 -> 22f to -62f
-            9 -> 22f to -12f
-            10 -> 12f to -30f
-            11 -> 0f to -16f
-            12 -> 32f to -28f
-            else -> 42f to -62f
-        }
-        // Two-handed lifts hold the prop centered between both palms;
-        // single-hand actions use the object's dedicated grip offset.
-        val effectiveGripX = if (twoHandedHold) 0f else gripPoint.first
-        val handX = (contact?.first ?: legacyX) - effectiveGripX
-        val handY = (contact?.second ?: legacyY) - gripPoint.second
+        // Grip offsets are stored with the prepared contact frames, not selected here.
+        val preparedGripX = preparedInteractionFrames.firstOrNull()?.gripOffsetX ?: return
+        val preparedGripY = preparedInteractionFrames.firstOrNull()?.gripOffsetY ?: return
+        val effectiveGripX = if (twoHandedHold) 0f else preparedGripX
+        val handX = contact.first - effectiveGripX
+        val handY = contact.second - preparedGripY
         val restX = legacyX
         val restY = ground - when (kind) { 1 -> 36f; 2 -> 48f; 3, 4, 9 -> 42f; else -> 18f }
         fun smooth(value: Float): Float {
