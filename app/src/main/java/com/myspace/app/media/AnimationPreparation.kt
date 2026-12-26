@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 5,
+    val schemaVersion: Int = 6,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -58,7 +58,8 @@ data class PreparedCharacterDesign(
     val headWidthScale: Float = 1f,
     val headHeightScale: Float = 1f,
     val shoulderWidthScale: Float = 1f,
-    val limbThicknessScale: Float = 1f
+    val limbThicknessScale: Float = 1f,
+    val legWidthScale: Float = 1f
 )
 
 @Serializable
@@ -218,6 +219,12 @@ object AnimationPreparation {
                     "slim" -> 0.88f
                     "broad", "stocky" -> 1.12f
                     else -> 1f
+                },
+                legWidthScale = when (bodyBuild) {
+                    "slim" -> 0.92f
+                    "broad" -> 1.10f
+                    "stocky" -> 1.14f
+                    else -> 1f
                 }
             )
             val preparedEnvironment = PreparedEnvironmentBlueprint(
@@ -316,7 +323,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..5) {
+            require(blueprint.schemaVersion in 1..6) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
