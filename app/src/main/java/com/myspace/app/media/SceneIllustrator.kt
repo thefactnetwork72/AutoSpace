@@ -2484,15 +2484,35 @@ class SceneIllustrator {
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 88f * scale, shoulderY - 34f * scale + wave * 18f)
                 drawArticulatedArm(rightShoulderX, shoulderY, cx + 88f * scale, shoulderY - 34f * scale - wave * 18f)
             }
-            13 -> { // reading: both forearms angle toward an imaginary open book
-                canvas.drawLine(leftShoulderX, shoulderY, cx - 55f * scale, shoulderY + 42f * scale, paint)
-                canvas.drawLine(cx - 55f * scale, shoulderY + 42f * scale, cx - 12f * scale, shoulderY + 62f * scale, paint)
-                canvas.drawLine(rightShoulderX, shoulderY, cx + 55f * scale, shoulderY + 42f * scale, paint)
-                canvas.drawLine(cx + 55f * scale, shoulderY + 42f * scale, cx + 12f * scale, shoulderY + 62f * scale, paint)
+            13 -> { // Reading consumes the saved two-hand book-hold pose.
+                val reading = preparedArmJoints
+                drawArticulatedArm(
+                    leftShoulderX, shoulderY,
+                    reading?.let { cx + it.leftWristX * scale + lean } ?: cx - 12f * scale,
+                    reading?.let { ground + it.leftWristY * scale + bob } ?: shoulderY + 62f * scale,
+                    reading?.let { (cx + it.leftElbowX * scale + lean) to (ground + it.leftElbowY * scale + bob) }
+                )
+                drawArticulatedArm(
+                    rightShoulderX, shoulderY,
+                    reading?.let { cx + it.rightWristX * scale + lean } ?: cx + 12f * scale,
+                    reading?.let { ground + it.rightWristY * scale + bob } ?: shoulderY + 62f * scale,
+                    reading?.let { (cx + it.rightElbowX * scale + lean) to (ground + it.rightElbowY * scale + bob) }
+                )
             }
-            14 -> { // phone call: one hand stays beside the ear, the other rests naturally
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 62f * scale, hip - 5f * scale)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 40f * scale, bodyTop + 4f * scale)
+            14 -> { // Phone call consumes the saved ear-level wrist and relaxed opposite arm.
+                val phoneCall = preparedArmJoints
+                drawArticulatedArm(
+                    leftShoulderX, shoulderY,
+                    phoneCall?.let { cx + it.leftWristX * scale + lean } ?: cx - 62f * scale,
+                    phoneCall?.let { ground + it.leftWristY * scale + bob } ?: hip - 5f * scale,
+                    phoneCall?.let { (cx + it.leftElbowX * scale + lean) to (ground + it.leftElbowY * scale + bob) }
+                )
+                drawArticulatedArm(
+                    rightShoulderX, shoulderY,
+                    phoneCall?.let { cx + it.rightWristX * scale + lean } ?: cx + 40f * scale,
+                    phoneCall?.let { ground + it.rightWristY * scale + bob } ?: bodyTop + 4f * scale,
+                    phoneCall?.let { (cx + it.rightElbowX * scale + lean) to (ground + it.rightElbowY * scale + bob) }
+                )
             }
             15 -> { // cooking: alternating small stirring movement
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 74f * scale, hip - 12f * scale)
