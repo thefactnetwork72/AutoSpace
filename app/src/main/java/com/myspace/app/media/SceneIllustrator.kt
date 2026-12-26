@@ -2428,8 +2428,24 @@ class SceneIllustrator {
                 drawArticulatedArm(rightShoulderX, shoulderY, cx + 62f * scale, hip - 15f * scale)
             }
             6 -> {
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 88f * scale, shoulderY + 55f * scale + wave * 8f)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 88f * scale, shoulderY + 55f * scale - wave * 8f)
+                // Waving wrists and elbows are prepared and persisted before rendering.
+                // Legacy blueprints retain the original deterministic pose as a fallback.
+                val leftWaveX = preparedArmJoints?.let { cx + it.leftWristX * scale + lean }
+                    ?: cx - 88f * scale
+                val leftWaveY = preparedArmJoints?.let { ground + it.leftWristY * scale + bob }
+                    ?: shoulderY + 55f * scale + wave * 8f
+                val rightWaveX = preparedArmJoints?.let { cx + it.rightWristX * scale + lean }
+                    ?: cx + 88f * scale
+                val rightWaveY = preparedArmJoints?.let { ground + it.rightWristY * scale + bob }
+                    ?: shoulderY + 55f * scale - wave * 8f
+                drawArticulatedArm(
+                    leftShoulderX, shoulderY, leftWaveX, leftWaveY,
+                    preparedArmJoints?.let { (cx + it.leftElbowX * scale + lean) to (ground + it.leftElbowY * scale + bob) }
+                )
+                drawArticulatedArm(
+                    rightShoulderX, shoulderY, rightWaveX, rightWaveY,
+                    preparedArmJoints?.let { (cx + it.rightElbowX * scale + lean) to (ground + it.rightElbowY * scale + bob) }
+                )
             }
             7 -> {
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 62f * scale, ground - 115f * scale)
