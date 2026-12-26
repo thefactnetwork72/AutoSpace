@@ -2514,13 +2514,35 @@ class SceneIllustrator {
                     phoneCall?.let { (cx + it.rightElbowX * scale + lean) to (ground + it.rightElbowY * scale + bob) }
                 )
             }
-            15 -> { // cooking: alternating small stirring movement
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 74f * scale, hip - 12f * scale)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 72f * scale, hip - 30f * scale + motion.armLift * 0.18f)
+            15 -> { // Cooking consumes the prepared stirring and supporting-hand keyframes.
+                val cooking = preparedArmJoints
+                drawArticulatedArm(
+                    leftShoulderX, shoulderY,
+                    cooking?.let { cx + it.leftWristX * scale + lean } ?: cx - 74f * scale,
+                    cooking?.let { ground + it.leftWristY * scale + bob } ?: hip - 12f * scale,
+                    cooking?.let { (cx + it.leftElbowX * scale + lean) to (ground + it.leftElbowY * scale + bob) }
+                )
+                drawArticulatedArm(
+                    rightShoulderX, shoulderY,
+                    cooking?.let { cx + it.rightWristX * scale + lean } ?: cx + 72f * scale,
+                    cooking?.let { ground + it.rightWristY * scale + bob } ?: hip - 30f * scale + motion.armLift * 0.18f,
+                    cooking?.let { (cx + it.rightElbowX * scale + lean) to (ground + it.rightElbowY * scale + bob) }
+                )
             }
-            16 -> { // gardening: reaching down toward a plant
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 78f * scale, hip + 12f * scale)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 68f * scale + motion.armReach * 0.12f, hip - 8f * scale + motion.armLift * 0.12f)
+            16 -> { // Gardening consumes the prepared reach toward the plant.
+                val gardening = preparedArmJoints
+                drawArticulatedArm(
+                    leftShoulderX, shoulderY,
+                    gardening?.let { cx + it.leftWristX * scale + lean } ?: cx - 78f * scale,
+                    gardening?.let { ground + it.leftWristY * scale + bob } ?: hip + 12f * scale,
+                    gardening?.let { (cx + it.leftElbowX * scale + lean) to (ground + it.leftElbowY * scale + bob) }
+                )
+                drawArticulatedArm(
+                    rightShoulderX, shoulderY,
+                    gardening?.let { cx + it.rightWristX * scale + lean } ?: cx + 68f * scale + motion.armReach * 0.12f,
+                    gardening?.let { ground + it.rightWristY * scale + bob } ?: hip - 8f * scale + motion.armLift * 0.12f,
+                    gardening?.let { (cx + it.rightElbowX * scale + lean) to (ground + it.rightElbowY * scale + bob) }
+                )
             }
             17 -> { // ball play: ready stance with arms open
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 104f * scale, shoulderY + 34f * scale)
