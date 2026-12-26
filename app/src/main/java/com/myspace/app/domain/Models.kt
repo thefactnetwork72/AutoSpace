@@ -40,7 +40,7 @@ enum class GenerationStep(val label: String) {
     IDLE("Ready"),
     WRITING("Writing story"),
     SCENES("Creating scenes"),
-    IMAGES("Generating images"),
+    IMAGES("Preparing 2D animation"),
     NARRATION("Creating narration"),
     RENDERING("Rendering video"),
     COMPLETE("Complete")
