@@ -2448,8 +2448,20 @@ class SceneIllustrator {
                 )
             }
             7 -> {
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 62f * scale, ground - 115f * scale)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 72f * scale, bodyTop - 28f * scale + wave * 13f)
+                // Greeting gesture consumes the wrists and elbows saved during preparation.
+                val greeting = preparedArmJoints
+                drawArticulatedArm(
+                    leftShoulderX, shoulderY,
+                    greeting?.let { cx + it.leftWristX * scale + lean } ?: cx - 62f * scale,
+                    greeting?.let { ground + it.leftWristY * scale + bob } ?: ground - 115f * scale,
+                    greeting?.let { (cx + it.leftElbowX * scale + lean) to (ground + it.leftElbowY * scale + bob) }
+                )
+                drawArticulatedArm(
+                    rightShoulderX, shoulderY,
+                    greeting?.let { cx + it.rightWristX * scale + lean } ?: cx + 72f * scale,
+                    greeting?.let { ground + it.rightWristY * scale + bob } ?: bodyTop - 28f * scale + wave * 13f,
+                    greeting?.let { (cx + it.rightElbowX * scale + lean) to (ground + it.rightElbowY * scale + bob) }
+                )
             }
             8 -> {
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 72f * scale, hip - 4f * scale)
