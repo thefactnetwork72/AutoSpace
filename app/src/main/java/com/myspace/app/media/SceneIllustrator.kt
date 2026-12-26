@@ -1,6 +1,7 @@
 package com.myspace.app.media
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -1084,7 +1085,7 @@ class SceneIllustrator {
 
 
     /** Draws scene-relevant objects with deterministic variation for each scene. */
-    private fun drawSceneProps(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, indoor: Boolean, sceneId: Int, t: Float, preparedPropIds: List<String> = emptyList(), preparedPropAssets: List<PreparedPropAsset> = emptyList()) {
+    private fun drawSceneProps(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, indoor: Boolean, sceneId: Int, t: Float, preparedPropIds: List<String> = emptyList(), preparedPropAssets: List<PreparedPropAsset> = emptyList(), preparedSpriteFrames: Map<String, List<Bitmap>> = emptyMap()) {
         val groups = listOf(
             "book" to listOf("book", "study", "school", "student", "library", "read"),
             "laptop" to listOf("laptop", "computer", "office", "work", "technology"),
@@ -1166,6 +1167,16 @@ class SceneIllustrator {
             c.translate(x + sway, groundY + bob)
             c.rotate(if (prop == "ball") kotlin.math.sin(phase) * 18f else sway * 0.12f)
             c.scale(asset.scale, asset.scale)
+            val savedFrames = preparedSpriteFrames[prop]
+            if (!savedFrames.isNullOrEmpty()) {
+                val frameIndex = (t.coerceIn(0f, 0.99999f) * savedFrames.size).toInt()
+                    .coerceIn(0, savedFrames.lastIndex)
+                // Sprite preparation used a 256px canvas with its object baseline at
+                // x=51px, y=199px. Align that baseline to the saved scene anchor.
+                c.drawBitmap(savedFrames[frameIndex], -51f, -199f, p)
+                c.restore()
+                return@forEachIndexed
+            }
             if (prop !in listOf("ball", "boat", "sailboat")) {
                 p.color = 0x44000000
                 c.drawOval(RectF(-4f, -2f, 148f, 9f), p)
@@ -4060,7 +4071,17 @@ class SceneIllustrator {
             ?: catalogAction
             ?: detectedAction
         val frames = ArrayList<Pair<File, Long>>(frameCount)
+        // Load the prebuilt transparent object frames once per scene, not once per
+        // video frame. Legacy blueprints without sprite paths retain procedural fallback.
+        val preparedSpriteFrames = linkedMapOf<String, List<Bitmap>>()
         try {
+            preparedPropAssets.filter { it.frameFiles.isNotEmpty() }.forEach { asset ->
+                val decoded = asset.frameFiles.map { path ->
+                    BitmapFactory.decodeFile(path)
+                        ?: throw IllegalStateException("Prepared prop frame is missing or unreadable: $path")
+                }
+                preparedSpriteFrames[asset.assetId] = decoded
+            }
             repeat(frameCount) { index ->
                 val t = index.toFloat() / frameCount.coerceAtLeast(1)
                 val actionT = motionProgressAt(t, preparedMotionBeats)
@@ -4230,7 +4251,7 @@ class SceneIllustrator {
                 canvas.save()
                 canvas.translate((base.width - sw) / 2f + panX, (base.height - sh) / 2f + panY)
                 canvas.scale(zoom, zoom)
-                drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t, preparedPropIds, preparedPropAssets)
+                drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t, preparedPropIds, preparedPropAssets, preparedSpriteFrames)
                 canvas.save(); canvas.scale(base.width / 720f, base.height / 1280f)
                 drawNarratedInteractionObject(canvas, p, scene, action, actionT)
                 canvas.restore()
@@ -4251,6 +4272,7 @@ class SceneIllustrator {
                 frames += file to (frameDuration + if (index == frameCount - 1) remainder else 0L)
             }
         } finally {
+            preparedSpriteFrames.values.flatten().forEach { bitmap -> if (!bitmap.isRecycled) bitmap.recycle() }
             base.recycle()
         }
         return frames
