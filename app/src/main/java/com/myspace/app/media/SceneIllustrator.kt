@@ -1971,8 +1971,21 @@ class SceneIllustrator {
             paint.color = palette[4]
             if (leftLift <= 0.5f * scale) drawFootContact(leftAnkleX - 2f * scale, ground - 1f * scale, 40f * scale)
             if (rightLift <= 0.5f * scale) drawFootContact(rightAnkleX + 2f * scale, ground - 1f * scale, 40f * scale)
+            // Subtle ankle pivot: shoes roll only while lifted, staying level in stance.
+            val leftRoll = if (leftLift > 0.5f * scale) {
+                (leftLift / (18f * scale)).coerceIn(0f, 1f) * (if (leftSwing >= 0f) 11f else -11f)
+            } else 0f
+            val rightRoll = if (rightLift > 0.5f * scale) {
+                (rightLift / (18f * scale)).coerceIn(0f, 1f) * (if (rightSwing >= 0f) 11f else -11f)
+            } else 0f
+            canvas.save()
+            canvas.rotate(leftRoll, leftAnkleX, leftAnkleY)
             canvas.drawRoundRect(RectF(leftAnkleX - 22f * scale, leftAnkleY - 8f * scale, leftAnkleX + 18f * scale, leftAnkleY + 10f * scale), 9f, 9f, paint)
+            canvas.restore()
+            canvas.save()
+            canvas.rotate(rightRoll, rightAnkleX, rightAnkleY)
             canvas.drawRoundRect(RectF(rightAnkleX - 18f * scale, rightAnkleY - 8f * scale, rightAnkleX + 22f * scale, rightAnkleY + 10f * scale), 9f, 9f, paint)
+            canvas.restore()
         }
 
         canvas.restore()
