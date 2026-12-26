@@ -1353,7 +1353,9 @@ class SceneIllustrator {
             leftWristX = mix(lower.leftWristX, upper.leftWristX),
             leftWristY = mix(lower.leftWristY, upper.leftWristY),
             rightWristX = mix(lower.rightWristX, upper.rightWristX),
-            rightWristY = mix(lower.rightWristY, upper.rightWristY)
+            rightWristY = mix(lower.rightWristY, upper.rightWristY),
+            leftGrip = mix(lower.leftGrip, upper.leftGrip),
+            rightGrip = mix(lower.rightGrip, upper.rightGrip)
         )
     }
 
@@ -2801,14 +2803,8 @@ class SceneIllustrator {
             // Fingers close only when the wrist reaches the prop, stay curled
             // during the hold, and open again on release. This keeps the grip
             // phase synchronized with the prop's pickup/place trajectory.
-            val grip = when (action) {
-                70 -> gripEase((t - 0.26f) / 0.18f) * (1f - gripEase((t - 0.78f) / 0.16f))
-                71 -> 1f - gripEase((t - 0.72f) / 0.20f)
-                72 -> 0.88f
-                73, 74, 25 -> 0.68f
-                15, 16, 19, 20, 23, 26 -> 0.58f
-                else -> 0f
-            }
+            // Grip closure is read from the persisted joint-keyframe blueprint.
+            val grip = if (isLeft) preparedArmJoints?.leftGrip ?: 0f else preparedArmJoints?.rightGrip ?: 0f
             val curl = when (action) {
                 22 -> 0.30f + abs(kotlin.math.sin(phase * 3f)) * 0.30f
                 23 -> 0.12f + grip * 0.18f
