@@ -51,13 +51,17 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
                 "Renderer expected 8–10 scenes but received ${scenes.size}."
             }
 
+            // Rendering is strictly a consumer of the completed on-device preparation.
+            // Never compile, infer, or create animation assets from storyboard text here.
             val blueprintPath = inputData.getString(KEY_BLUEPRINT_PATH)
-            val blueprint = if (!blueprintPath.isNullOrBlank()) {
-                AnimationPreparation.read(File(blueprintPath))
-            } else {
-                val fallback = File(applicationContext.cacheDir, "legacy_blueprint_${id}.json")
-                AnimationPreparation.prepare(scenes, fallback)
+                ?: throw IllegalStateException(
+                    "Animation preparation is incomplete. Prepare and save every scene before rendering."
+                )
+            val blueprintFile = File(blueprintPath)
+            require(blueprintFile.isFile && blueprintFile.length() > 0L) {
+                "Saved animation blueprint is missing. Prepare the animation again before rendering."
             }
+            val blueprint = AnimationPreparation.read(blueprintFile)
             require(blueprint.scenes.size == scenes.size &&
                 blueprint.scenes.map { it.sceneId } == scenes.map { it.id }) {
                 "Prepared animation blueprint does not match the storyboard scenes."
@@ -80,13 +84,8 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
             }
             val output = File(movieDirectory, "AutoSpace_${System.currentTimeMillis()}.mp4")
 
-            // Motion catalogs are optional enhancements. A network/cache failure must
-            // never prevent the offline renderer from producing the video.
-            runCatching { RemoteMotionLibrary.refresh(applicationContext) }
-                .onFailure { Log.w("AutoSpaceRender", "Remote motion catalog unavailable; using built-in motion.", it) }
-            runCatching { FineGymPoseLibrary.refresh(applicationContext) }
-                .onFailure { Log.w("AutoSpaceRender", "Pose catalog unavailable; using built-in poses.", it) }
-
+            // No motion/pose libraries are fetched or selected during rendering.
+            // All visual assets and motion data must already exist in the saved blueprint.
             val rendered = VideoRenderer(NarrationGenerator()).render(
                 applicationContext, scenes, output, ratio, language, frameRate, quality, logoFile, blueprint
             )
