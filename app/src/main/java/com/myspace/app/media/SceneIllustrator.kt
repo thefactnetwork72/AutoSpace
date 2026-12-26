@@ -1794,6 +1794,25 @@ class SceneIllustrator {
         val alternatingLeg = kotlin.math.sin(phase)
         val stepLift = abs(alternatingLeg) * 24f * scale
 
+        // Draw a subtle contact shadow and a visible sole edge so planted shoes
+        // read as touching the floor instead of floating above it.
+        fun drawFootContact(x: Float, y: Float, width: Float) {
+            val previousColor = paint.color
+            val previousStyle = paint.style
+            val previousStroke = paint.strokeWidth
+            paint.color = 0x26000000
+            paint.style = Paint.Style.FILL
+            canvas.drawOval(RectF(x - width * 0.5f, y - 2.5f * scale,
+                x + width * 0.5f, y + 3.5f * scale), paint)
+            paint.color = 0xFF403A35.toInt()
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2.2f * scale
+            canvas.drawLine(x - width * 0.42f, y, x + width * 0.42f, y, paint)
+            paint.color = previousColor
+            paint.style = previousStyle
+            paint.strokeWidth = previousStroke
+        }
+
         // Shift the leg rig under the torso as weight transfers from one foot
         // to the other. Keep seated poses planted and avoid exaggerated sway.
         val balanceShift = if (isSitting) 0f else
@@ -1924,6 +1943,8 @@ class SceneIllustrator {
             canvas.drawLine(cx + 18f * scale, hip, rightKneeX, rightKneeY, paint)
             canvas.drawLine(rightKneeX, rightKneeY, cx + 28f * scale + shift, ground - 10f * scale, paint)
             paint.color = palette[4]
+            drawFootContact(cx - 29f * scale - shift, ground - 1f * scale, 42f * scale)
+            drawFootContact(cx + 29f * scale + shift, ground - 1f * scale, 42f * scale)
             canvas.drawRoundRect(RectF(cx - 50f * scale - shift, ground - 20f * scale, cx - 8f * scale - shift, ground), 9f, 9f, paint)
             canvas.drawRoundRect(RectF(cx + 8f * scale + shift, ground - 20f * scale, cx + 50f * scale + shift, ground), 9f, 9f, paint)
         } else {
@@ -1948,6 +1969,8 @@ class SceneIllustrator {
             canvas.drawCircle(leftKneeX, leftKneeY, 10f * scale, paint)
             canvas.drawCircle(rightKneeX, rightKneeY, 10f * scale, paint)
             paint.color = palette[4]
+            if (leftLift <= 0.5f * scale) drawFootContact(leftAnkleX - 2f * scale, ground - 1f * scale, 40f * scale)
+            if (rightLift <= 0.5f * scale) drawFootContact(rightAnkleX + 2f * scale, ground - 1f * scale, 40f * scale)
             canvas.drawRoundRect(RectF(leftAnkleX - 22f * scale, leftAnkleY - 8f * scale, leftAnkleX + 18f * scale, leftAnkleY + 10f * scale), 9f, 9f, paint)
             canvas.drawRoundRect(RectF(rightAnkleX - 18f * scale, rightAnkleY - 8f * scale, rightAnkleX + 22f * scale, rightAnkleY + 10f * scale), 9f, 9f, paint)
         }
