@@ -3332,6 +3332,79 @@ class SceneIllustrator {
     }
 
     /**
+     * Animates fire, rising smoke and drifting embers only in scenes that mention them.
+     */
+    private fun drawAnimatedFireAtmosphere(
+        canvas: Canvas, width: Int, height: Int, t: Float, prompt: String, paint: Paint
+    ) {
+        val fireScene = listOf("fire", "flame", "burning", "bonfire", "campfire", "आग", "अग्नि", "लपट", "जलता").any(prompt::contains)
+        val smokeScene = listOf("smoke", "smoky", "धुआँ", "धुंआ", "धुएँ").any(prompt::contains)
+        if (!fireScene && !smokeScene) return
+
+        val fireX = width * 0.5f
+        val groundY = height * 0.79f
+        if (fireScene) {
+            // Layered tongues of flame stretch upward and change width/height independently.
+            repeat(9) { i ->
+                val phase = t * (Math.PI * 2.0 * (1.05 + (i % 4) * 0.13)) + i * 1.71
+                val sway = kotlin.math.sin(phase).toFloat() * (width * 0.012f)
+                val flicker = 0.78f + 0.22f * kotlin.math.sin(phase * 1.7).toFloat()
+                val x = fireX + (i - 4) * width * 0.018f + sway
+                val flameHeight = height * (0.075f + (i % 4) * 0.022f) * flicker
+                val flameWidth = width * (0.018f + (i % 3) * 0.004f) * flicker
+                val flame = Path().apply {
+                    moveTo(x - flameWidth, groundY)
+                    quadTo(x - flameWidth * 0.78f + sway, groundY - flameHeight * 0.55f,
+                        x + sway * 0.25f, groundY - flameHeight)
+                    quadTo(x + flameWidth * 1.1f + sway, groundY - flameHeight * 0.48f,
+                        x + flameWidth, groundY)
+                    close()
+                }
+                paint.style = Paint.Style.FILL
+                paint.color = when (i % 3) {
+                    0 -> 0xFFFF4B16.toInt()
+                    1 -> 0xFFFF8A24.toInt()
+                    else -> 0xFFFFC247.toInt()
+                }
+                canvas.drawPath(flame, paint)
+            }
+            // Bright inner flame gives the fire depth rather than a flat orange shape.
+            val innerFlicker = 0.9f + 0.1f * kotlin.math.sin(t * Math.PI * 8.0).toFloat()
+            paint.color = 0xFFFFE27A.toInt()
+            canvas.drawOval(RectF(fireX - width * 0.035f, groundY - height * 0.095f * innerFlicker,
+                fireX + width * 0.035f, groundY), paint)
+
+            // Embers rise with individual drift, speed and brief brightness pulses.
+            repeat(32) { i ->
+                val phase = (t * (0.32f + (i % 6) * 0.055f) + i * 0.137f) % 1f
+                val x = fireX + kotlin.math.sin(t * 5.1f + i * 1.9f) * (width * (0.025f + (i % 5) * 0.009f)) +
+                    (i % 7 - 3) * width * 0.012f
+                val y = groundY - phase * height * (0.20f + (i % 5) * 0.045f)
+                val pulse = 0.55f + 0.45f * kotlin.math.sin(t * 12f + i).toFloat().let { abs(it) }
+                paint.color = ((pulse * 210f).toInt().coerceIn(0, 255) shl 24) or 0x00FFB34A
+                canvas.drawCircle(x, y, 1.5f + (i % 3), paint)
+            }
+        }
+
+        if (smokeScene || fireScene) {
+            // Soft smoke puffs spiral upward and widen as they rise.
+            repeat(if (smokeScene) 14 else 8) { i ->
+                val rise = (t * (0.16f + (i % 4) * 0.025f) + i * 0.071f) % 1f
+                val drift = kotlin.math.sin(t * 2.4f + i * 0.8f) * width * 0.035f
+                val x = fireX + drift + (i % 5 - 2) * width * 0.012f
+                val y = groundY - height * (0.10f + rise * 0.47f)
+                val radius = width * (0.018f + rise * 0.045f)
+                val alpha = (38f * (1f - rise * 0.48f)).toInt().coerceIn(12, 42)
+                paint.color = (alpha shl 24) or 0x005C626B
+                canvas.drawCircle(x, y, radius, paint)
+                canvas.drawCircle(x - radius * 0.55f, y + radius * 0.12f, radius * 0.66f, paint)
+            }
+        }
+        paint.style = Paint.Style.FILL
+        paint.strokeWidth = 1f
+    }
+
+    /**
      * Adds layered, continuously moving wave crests and ripples to water scenes.
      * The lower-water clip keeps the motion away from the character and key story action.
      */
@@ -3636,6 +3709,7 @@ class SceneIllustrator {
                 drawSwayingShrubsAndFlowers(canvas, base.width, base.height, t, narration, p)
                 drawAnimatedWaterSurface(canvas, base.width, base.height, t, narration, p)
                 drawAnimatedStormAtmosphere(canvas, base.width, base.height, t, narration, p)
+                drawAnimatedFireAtmosphere(canvas, base.width, base.height, t, narration, p)
                 when (weather) {
                     1 -> {
                         p.color = 0xBBFFFFFF.toInt()
