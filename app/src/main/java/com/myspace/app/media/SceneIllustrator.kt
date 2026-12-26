@@ -3046,6 +3046,59 @@ class SceneIllustrator {
     }
 
     /**
+     * Wind-driven vegetation is drawn as articulated stems, not floating particles.
+     * Each blade bends around its rooted base with a slightly different phase and height.
+     */
+    private fun drawWindDrivenVegetation(
+        canvas: Canvas, width: Int, height: Int, t: Float, prompt: String, paint: Paint
+    ) {
+        val nature = listOf(
+            "forest", "garden", "farm", "field", "grass", "meadow", "jungle",
+            "tree", "village", "park", "जंगल", "बगीचा", "खेत", "घास", "पेड़", "गाँव"
+        ).any(prompt::contains)
+        if (!nature) return
+
+        val wind = kotlin.math.sin(t * Math.PI * 2.0).toFloat()
+        val gust = kotlin.math.sin(t * Math.PI * 4.0 + 0.7).toFloat()
+        repeat(34) { i ->
+            // Keep the central action readable; vegetation frames the lower side planes.
+            val side = if (i % 2 == 0) 1f else -1f
+            val column = i / 2
+            val x = if (side > 0f) width * (0.025f + column * 0.012f)
+                    else width * (0.975f - column * 0.012f)
+            val baseY = height * (0.79f + (i % 5) * 0.038f)
+            val bladeHeight = height * (0.035f + (i % 4) * 0.009f)
+            val phase = i * 0.57f
+            val bend = (wind * 7f + gust * 2.2f) * (0.65f + (i % 3) * 0.18f)
+            val tipX = x + bend * side
+            val tipY = baseY - bladeHeight
+
+            paint.color = if (i % 3 == 0) 0xCC547B43.toInt() else 0xCC3E7040.toInt()
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = 2.2f + (i % 3) * 0.65f
+            val stem = Path().apply {
+                moveTo(x, baseY)
+                quadTo(x + bend * side * 0.35f, baseY - bladeHeight * 0.55f,
+                    tipX, tipY)
+            }
+            canvas.drawPath(stem, paint)
+
+            // Small paired leaves follow the same bend, rotating around their attachment.
+            paint.style = Paint.Style.FILL
+            paint.color = if (i % 2 == 0) 0xDD6F984E.toInt() else 0xDD477C48.toInt()
+            val leafX = x + bend * side * 0.48f
+            val leafY = baseY - bladeHeight * 0.56f
+            canvas.save()
+            canvas.rotate(side * (18f + wind * 10f + phase % 9f), leafX, leafY)
+            canvas.drawOval(RectF(leafX - 7f, leafY - 3f, leafX + 5f, leafY + 3f), paint)
+            canvas.restore()
+        }
+        paint.style = Paint.Style.FILL
+        paint.strokeWidth = 1f
+    }
+
+    /**
      * Creates a low-memory sequence of illustrated frames from the spoken narration.
      * The scene meaning is inferred from the narration, then motion is layered over
      * one reusable background. Frames are written one at a time (never retained in RAM).
@@ -3287,6 +3340,7 @@ class SceneIllustrator {
                     else -> 0
                 }
                 drawDepthForeground(canvas, base.width, base.height, t, narration, p)
+                drawWindDrivenVegetation(canvas, base.width, base.height, t, narration, p)
                 when (weather) {
                     1 -> {
                         p.color = 0xBBFFFFFF.toInt()
