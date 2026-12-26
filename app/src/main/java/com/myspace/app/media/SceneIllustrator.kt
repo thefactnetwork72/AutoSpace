@@ -1335,7 +1335,11 @@ class SceneIllustrator {
             leftElbowX = mix(lower.leftElbowX, upper.leftElbowX),
             leftElbowY = mix(lower.leftElbowY, upper.leftElbowY),
             rightElbowX = mix(lower.rightElbowX, upper.rightElbowX),
-            rightElbowY = mix(lower.rightElbowY, upper.rightElbowY)
+            rightElbowY = mix(lower.rightElbowY, upper.rightElbowY),
+            leftWristX = mix(lower.leftWristX, upper.leftWristX),
+            leftWristY = mix(lower.leftWristY, upper.leftWristY),
+            rightWristX = mix(lower.rightWristX, upper.rightWristX),
+            rightWristY = mix(lower.rightWristY, upper.rightWristY)
         )
     }
 
@@ -2632,13 +2636,15 @@ class SceneIllustrator {
                 // Arms swing opposite the legs: when the left leg advances,
                 // the right arm advances, helping the gait read as balanced.
                 drawArticulatedArm(
-                    leftShoulderX, shoulderY, cx - 62f * scale + armSwing,
-                    ground - (118f - lift) * scale - walkArmLift,
+                    leftShoulderX, shoulderY,
+                    if ((action == 1 || action == 2) && preparedArmJoints != null) cx + preparedArmJoints.leftWristX * scale + lean else cx - 62f * scale + armSwing,
+                    if ((action == 1 || action == 2) && preparedArmJoints != null) ground + preparedArmJoints.leftWristY * scale + bob else ground - (118f - lift) * scale - walkArmLift,
                     if (action == 1 || action == 2) preparedArmJoints?.let { (cx + it.leftElbowX * scale + lean) to (ground + it.leftElbowY * scale + bob) } else null
                 )
                 drawArticulatedArm(
-                    rightShoulderX, shoulderY, cx + 62f * scale - armSwing,
-                    ground - (118f - lift) * scale + walkArmLift,
+                    rightShoulderX, shoulderY,
+                    if ((action == 1 || action == 2) && preparedArmJoints != null) cx + preparedArmJoints.rightWristX * scale + lean else cx + 62f * scale - armSwing,
+                    if ((action == 1 || action == 2) && preparedArmJoints != null) ground + preparedArmJoints.rightWristY * scale + bob else ground - (118f - lift) * scale + walkArmLift,
                     if (action == 1 || action == 2) preparedArmJoints?.let { (cx + it.rightElbowX * scale + lean) to (ground + it.rightElbowY * scale + bob) } else null
                 )
             }
