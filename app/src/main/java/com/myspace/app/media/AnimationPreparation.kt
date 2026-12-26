@@ -31,9 +31,20 @@ data class PreparedAnimationScene(
     val subjectDescription: String,
     val objectDescriptions: List<String>,
     val preparedPropIds: List<String> = emptyList(),
+    val preparedPropAssets: List<PreparedPropAsset> = emptyList(),
     val environmentDescription: String,
     val contactProgress: Float,
     val motionBeats: List<AnimationMotionBeat>
+)
+
+@Serializable
+data class PreparedPropAsset(
+    val assetId: String,
+    val anchorX: Float,
+    val groundY: Float,
+    val scale: Float,
+    val phaseOffset: Float,
+    val motionType: String
 )
 
 @Serializable
@@ -88,6 +99,7 @@ object AnimationPreparation {
                 subjectDescription = scene.subjectDescription,
                 objectDescriptions = scene.objectDescriptions,
                 preparedPropIds = SceneIllustrator().preparePropIds(scene),
+                preparedPropAssets = SceneIllustrator().preparePropAssets(scene),
                 environmentDescription = scene.environmentDescription,
                 contactProgress = contact,
                 motionBeats = listOf(
