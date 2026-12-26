@@ -44,7 +44,8 @@ data class PreparedPropAsset(
     val groundY: Float,
     val scale: Float,
     val phaseOffset: Float,
-    val motionType: String
+    val motionType: String,
+    val frameFiles: List<String> = emptyList()
 )
 
 @Serializable
@@ -69,6 +70,7 @@ object AnimationPreparation {
             "Animation preparation requires 8–10 scenes; received ${scenes.size}."
         }
 
+        val illustrator = SceneIllustrator()
         val prepared = scenes.mapIndexed { index, scene ->
             require(scene.narration.isNotBlank()) {
                 "Scene ${scene.id} is missing narration."
@@ -88,6 +90,15 @@ object AnimationPreparation {
             val actionName = profile?.name ?: "adaptive"
             val contact = (profile?.contactPhase ?: 0.5f).coerceIn(0.1f, 0.9f)
 
+            val preparedProps = illustrator.preparePropAssets(scene).map { asset ->
+                val assetDir = File(
+                    destination.parentFile ?: destination.absoluteFile.parentFile,
+                    "objects/scene_${scene.id}/${asset.assetId}"
+                )
+                val frameFiles = illustrator.preparePropSpriteFrames(asset, assetDir)
+                asset.copy(frameFiles = frameFiles.map { it.absolutePath })
+            }
+
             PreparedAnimationScene(
                 sceneId = scene.id.takeIf { it > 0 } ?: index + 1,
                 durationMs = scene.durationSec.toLong() * 1_000L,
@@ -98,8 +109,8 @@ object AnimationPreparation {
                 characterSeed = scene.characterSeed,
                 subjectDescription = scene.subjectDescription,
                 objectDescriptions = scene.objectDescriptions,
-                preparedPropIds = SceneIllustrator().preparePropIds(scene),
-                preparedPropAssets = SceneIllustrator().preparePropAssets(scene),
+                preparedPropIds = illustrator.preparePropIds(scene),
+                preparedPropAssets = preparedProps,
                 environmentDescription = scene.environmentDescription,
                 contactProgress = contact,
                 motionBeats = listOf(
