@@ -1976,25 +1976,50 @@ class SceneIllustrator {
             canvas.drawLine(leftKneeX, leftKneeY, leftAnkleX, leftAnkleY, paint)
             canvas.drawLine(cx + 18f * scale, hip, rightKneeX, rightKneeY, paint)
             canvas.drawLine(rightKneeX, rightKneeY, rightAnkleX, rightAnkleY, paint)
-            canvas.drawCircle(leftKneeX, leftKneeY, 10f * scale, paint)
-            canvas.drawCircle(rightKneeX, rightKneeY, 10f * scale, paint)
+            // Knee caps and slim calf highlights make the thigh/shin hinge
+            // readable in motion instead of looking like two straight sticks.
+            canvas.drawCircle(leftKneeX, leftKneeY, 11f * scale, paint)
+            canvas.drawCircle(rightKneeX, rightKneeY, 11f * scale, paint)
+            val legColor = paint.color
+            paint.color = 0x33FFFFFF
+            paint.strokeWidth = 3f * scale
+            canvas.drawLine(
+                leftKneeX + (leftAnkleX - leftKneeX) * .20f - 3f * scale,
+                leftKneeY + (leftAnkleY - leftKneeY) * .20f,
+                leftKneeX + (leftAnkleX - leftKneeX) * .72f - 3f * scale,
+                leftKneeY + (leftAnkleY - leftKneeY) * .72f, paint
+            )
+            canvas.drawLine(
+                rightKneeX + (rightAnkleX - rightKneeX) * .20f + 3f * scale,
+                rightKneeY + (rightAnkleY - rightKneeY) * .20f,
+                rightKneeX + (rightAnkleX - rightKneeX) * .72f + 3f * scale,
+                rightKneeY + (rightAnkleY - rightKneeY) * .72f, paint
+            )
+            paint.color = legColor
+            paint.strokeWidth = 25f * scale
             paint.color = palette[4]
             if (leftLift <= 0.5f * scale) drawFootContact(leftAnkleX - 2f * scale, ground - 1f * scale, 40f * scale)
             if (rightLift <= 0.5f * scale) drawFootContact(rightAnkleX + 2f * scale, ground - 1f * scale, 40f * scale)
-            // Subtle ankle pivot: shoes roll only while lifted, staying level in stance.
+            // Toe-off rolls the shoe forward as the heel leaves the floor;
+            // stance shoes remain level and their sole stays aligned to contact.
             val leftRoll = if (leftLift > 0.5f * scale) {
-                (leftLift / (18f * scale)).coerceIn(0f, 1f) * (if (leftSwing >= 0f) 11f else -11f)
+                (leftLift / (18f * scale)).coerceIn(0f, 1f) * (if (leftSwing >= 0f) 13f else -9f)
             } else 0f
             val rightRoll = if (rightLift > 0.5f * scale) {
-                (rightLift / (18f * scale)).coerceIn(0f, 1f) * (if (rightSwing >= 0f) 11f else -11f)
+                (rightLift / (18f * scale)).coerceIn(0f, 1f) * (if (rightSwing >= 0f) 13f else -9f)
             } else 0f
             canvas.save()
             canvas.rotate(leftRoll, leftAnkleX, leftAnkleY)
             canvas.drawRoundRect(RectF(leftAnkleX - 22f * scale, leftAnkleY - 8f * scale, leftAnkleX + 18f * scale, leftAnkleY + 10f * scale), 9f, 9f, paint)
+            paint.color = 0x55FFFFFF
+            canvas.drawRoundRect(RectF(leftAnkleX + 5f * scale, leftAnkleY - 5f * scale, leftAnkleX + 14f * scale, leftAnkleY + 1f * scale), 3f, 3f, paint)
             canvas.restore()
+            paint.color = palette[4]
             canvas.save()
             canvas.rotate(rightRoll, rightAnkleX, rightAnkleY)
             canvas.drawRoundRect(RectF(rightAnkleX - 18f * scale, rightAnkleY - 8f * scale, rightAnkleX + 22f * scale, rightAnkleY + 10f * scale), 9f, 9f, paint)
+            paint.color = 0x55FFFFFF
+            canvas.drawRoundRect(RectF(rightAnkleX - 14f * scale, rightAnkleY - 5f * scale, rightAnkleX - 5f * scale, rightAnkleY + 1f * scale), 3f, 3f, paint)
             canvas.restore()
         }
 
