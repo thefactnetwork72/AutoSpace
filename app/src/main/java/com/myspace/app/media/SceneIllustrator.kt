@@ -1516,7 +1516,10 @@ class SceneIllustrator {
             val blend = ((t - lower.progress) / (next.progress - lower.progress).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
             (lower.handX + (next.handX - lower.handX) * blend) to (lower.handY + (next.handY - lower.handY) * blend)
         }
-        val contact = preparedContact ?: interactionHandAnchor(scene, action, t, centerBetweenHands = twoHandedHold)
+        // Interaction contact is compiled during preparation and persisted in the scene blueprint.
+        // Do not infer a fresh hand target while rendering; scenes without a prepared
+        // contact frame simply omit this contact-driven object interaction.
+        val contact = preparedContact ?: return
         val baseY = when (kind) {
             3, 9 -> ground - 245f
             4 -> ground - 214f
