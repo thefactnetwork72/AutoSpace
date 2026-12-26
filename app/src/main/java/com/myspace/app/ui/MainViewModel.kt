@@ -23,6 +23,7 @@ import com.myspace.app.domain.VideoRatio
 import com.myspace.app.domain.VideoFrameRate
 import com.myspace.app.domain.VideoQuality
 import com.myspace.app.media.RenderWorker
+import com.myspace.app.media.AnimationPreparation
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -158,17 +159,27 @@ class MainViewModel @Inject constructor(
             var scenesFile: File? = null
             try {
                 val scenesJson = Json.encodeToString(project.scenes)
-                val preparedScenesFile = withContext(Dispatchers.IO) {
+                val preparedInput = withContext(Dispatchers.IO) {
                     val directory = File(getApplication<Application>().cacheDir, "render_input").apply { mkdirs() }
-                    File(directory, "scenes_${System.currentTimeMillis()}.json").apply {
+                    val token = System.currentTimeMillis()
+                    val sceneFile = File(directory, "scenes_${token}.json").apply {
                         writeText(scenesJson, Charsets.UTF_8)
                         check(isFile && length() > 0L) { "Could not prepare scene data for video rendering." }
                     }
+                    val blueprintFile = File(directory, "animation_${token}.json")
+                    AnimationPreparation.prepare(project.scenes, blueprintFile)
+                    check(blueprintFile.isFile && blueprintFile.length() > 0L) {
+                        "Could not prepare the complete animation blueprint."
+                    }
+                    sceneFile to blueprintFile
                 }
+                val preparedScenesFile = preparedInput.first
+                val preparedBlueprintFile = preparedInput.second
                 scenesFile = preparedScenesFile
                 val request = OneTimeWorkRequestBuilder<RenderWorker>()
                     .setInputData(Data.Builder()
                         .putString(RenderWorker.KEY_SCENES_PATH, preparedScenesFile.absolutePath)
+                        .putString(RenderWorker.KEY_BLUEPRINT_PATH, preparedBlueprintFile.absolutePath)
                         .putString(RenderWorker.KEY_RATIO, _state.value.ratio.label)
                         .putString(RenderWorker.KEY_AUDIO_LANGUAGE, _state.value.audioLanguage.name)
                         .putInt(RenderWorker.KEY_FRAME_RATE, _state.value.frameRate.fps)
