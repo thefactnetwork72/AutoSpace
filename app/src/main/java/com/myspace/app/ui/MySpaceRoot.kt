@@ -443,15 +443,17 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                 val scene = project.scenes[index]
                 Card {
                     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        coil3.compose.AsyncImage(
-                            model = scene.imagePath?.let { File(it) },
-                            contentDescription = "Scene ${scene.id}",
+                        Box(
                             modifier = Modifier.size(width = 104.dp, height = 140.dp)
-                        )
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Movie, contentDescription = "Animated scene", modifier = Modifier.size(42.dp))
+                        }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Scene ${scene.id} · ${scene.durationSec}s", style = MaterialTheme.typography.titleSmall)
-                            if (scene.isFallbackImage) Text("Offline illustrated background", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                            Text("2D animation · generated from narration", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                             Text(scene.narration, style = MaterialTheme.typography.bodyMedium)
                             Text(scene.visualPrompt, style = MaterialTheme.typography.bodySmall, maxLines = 3)
                         }
@@ -505,11 +507,13 @@ private fun SavedScreen(state: MainUiState, viewModel: MainViewModel, onPlay: (S
                 val scenes = runCatching { Json.decodeFromString<List<Scene>>(item.scenesJson) }.getOrDefault(emptyList())
                 Card {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        coil3.compose.AsyncImage(
-                            model = scenes.firstOrNull()?.imagePath?.let { File(it) },
-                            contentDescription = null,
+                        Box(
                             modifier = Modifier.size(84.dp)
-                        )
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Movie, contentDescription = "Animated video", modifier = Modifier.size(34.dp))
+                        }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(item.title, style = MaterialTheme.typography.titleMedium)
