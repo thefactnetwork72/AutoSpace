@@ -20,6 +20,12 @@ internal object DatasetMotionLibrary {
     // KIT CC0 action labels: approach, retreat, lift, place, hold, pour,
     // cut, hammer, saw, stir, screw, drink and wipe (idle intentionally omitted).
     private val profiles = listOf(
+        // Core locomotion must resolve directly during preparation, including Hindi narration.
+        Profile(1, "walk", listOf(
+            "walk", "walking", "walk through", "walking through", "stroll", "strolling",
+            "टहल", "टहल रहा", "टहल रही", "टहलते हुए", "टहलने", "चल रहा", "चल रही",
+            "चलते हुए", "चलकर", "चल पड़ा", "चल पड़ी", "पैदल चल"
+        ), emptyList(), .5f, .72f, 0f, 230f),
         Profile(68, "approach", listOf("approach", "approaching", "पास जाना", "करीब जाना"), listOf("object", "वस्तु"), .62f, .82f, 5f, 105f),
         Profile(69, "retreat", listOf("retreat", "retreating", "पीछे हट", "दूर हट"), listOf("object", "वस्तु"), .38f, .34f, 3f, 85f),
         Profile(70, "lift", listOf("lift", "lifting", "उठा रहा", "उठा रही", "उठाया", "उठाना"), listOf("box", "cup", "bottle", "basket", "bag", "डिब्बा", "गिलास", "बोतल"), .58f, .92f, 16f),
