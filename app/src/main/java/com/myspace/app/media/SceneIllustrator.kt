@@ -831,7 +831,6 @@ class SceneIllustrator {
             intArrayOf(0x33000000, 0x00000000, 0x33000000), null, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
         paint.shader = null
-        applyStyleTreatment(canvas, width, height, style)
 
         FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
@@ -4022,16 +4021,6 @@ class SceneIllustrator {
         // The storyboard visual prompt can describe an action that the spoken line does not repeat.
         // Use both sources so the character animation follows the actual scene direction.
         val narration = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ") + " " + scene.subjectDescription).lowercase()
-        // Select a motion grammar from the meaning/action of the narration, not storyboard keywords.
-        val profile = when {
-            listOf("walk", "चल", "यात्रा", "सफर", "आगे बढ़", "journey", "travel").any(narration::contains) -> 1
-            listOf("rain", "बारिश", "वर्षा", "storm", "तूफान", "बादल").any(narration::contains) -> 2
-            listOf("sea", "समुद्र", "लहर", "नदी", "river", "water", "पानी").any(narration::contains) -> 3
-            listOf("dream", "सपना", "hope", "उम्मीद", "आशा", "future", "भविष्य").any(narration::contains) -> 4
-            listOf("learn", "सीख", "ज्ञान", "book", "किताब", "study", "पढ़").any(narration::contains) -> 5
-            listOf("success", "सफल", "जीत", "विजय", "achieve", "कामयाब").any(narration::contains) -> 6
-            else -> 0
-        }
         // Select the character's acting independently from environmental animation.
         // Match meaningful action phrases rather than short fragments: e.g. "रो" also
         // occurs in "रोशनी", and "भाग" occurs in "भाग्य", which caused false poses.
@@ -4187,119 +4176,12 @@ class SceneIllustrator {
                 )
                 val p = Paint(Paint.ANTI_ALIAS_FLAG)
                 drawAnimatedSceneWorld(canvas, base.width, base.height, t, narration, scene.environmentDescription, scene.visualPrompt, p, scene.id)
-                when (profile) {
-                    1 -> { // forward journey: drifting depth particles and moving ground light
-                        repeat(16) { n ->
-                            val x = ((n * 97f + t * 520f) % base.width)
-                            val y = (base.height * (0.42f + (n % 7) * 0.075f))
-                            p.color = 0x66FFF0C2
-                            canvas.drawCircle(x, y, 2.5f + (n % 3), p)
-                        }
-                    }
-                    2 -> { // weather: falling rain streaks
-                        p.color = 0x887FE3F5.toInt(); p.strokeWidth = 3f
-                        repeat(95) { n ->
-                            val x = (n * 83f + t * 760f) % (base.width + 80f) - 40f
-                            val y = (n * 137f + t * 1250f) % base.height
-                            canvas.drawLine(x, y, x - 16f, y + 34f, p)
-                        }
-                    }
-                    3 -> { // flowing water: moving shimmer bands
-                        p.color = 0x88DDFBFF.toInt()
-                        repeat(26) { n ->
-                            val x = (n * 61f + t * 360f) % (base.width + 120f) - 60f
-                            val y = base.height * (0.62f + (n % 9) * 0.035f)
-                            canvas.drawRoundRect(RectF(x, y, x + 45f, y + 4f), 3f, 3f, p)
-                        }
-                    }
-                    4 -> { // hopeful/dreamlike narration: rising glowing motes
-                        repeat(34) { n ->
-                            val x = (n * 71f + kotlin.math.sin(t * 6.28f + n) * 28f) % base.width
-                            val y = base.height - ((n * 43f + t * 680f) % base.height)
-                            p.color = 0x99FFE6A6.toInt()
-                            canvas.drawCircle(x, y, 2f + (n % 4), p)
-                        }
-                    }
-                    5 -> { // learning: gentle moving light across the scene
-                        val x = -base.width.toFloat() * 0.35f + t * base.width.toFloat() * 1.7f
-                        p.shader = LinearGradient(x, 0f, x + base.width.toFloat() * 0.42f, base.height.toFloat(), 0x00FFFFFF, 0x33FFF3C4, Shader.TileMode.CLAMP)
-                        canvas.drawRect(0f, 0f, base.width.toFloat(), base.height.toFloat(), p)
-                        p.shader = null
-                    }
-                    6 -> { // achievement: subtle rays and celebratory sparks
-                        repeat(30) { n ->
-                            val angle = n * 0.2094f
-                            val radius = 90f + ((t * 430f + n * 17f) % 360f)
-                            val cx = base.width * 0.5f + kotlin.math.cos(angle) * radius
-                            val cy = base.height * 0.36f + kotlin.math.sin(angle) * radius
-                            p.color = 0x99FFE6A6.toInt()
-                            canvas.drawCircle(cx, cy, 2.5f, p)
-                        }
-                    }
-                    else -> { // natural ambient motion for general narration
-                        p.color = 0x44FFFFFF
-                        val x = (t * base.width * 1.3f) % (base.width + 180f) - 90f
-                        canvas.drawOval(RectF(x, 180f + 70f * kotlin.math.sin(t * 6.28f), x + 110f, 205f + 70f * kotlin.math.sin(t * 6.28f)), p)
-                    }
-                }
                 // Prop discovery must receive the complete storyboard beat. The old prompt
                 // omitted narration, actionDescription and objectDescriptions, so objects
                 // mentioned only in the story (such as a cycle or box) never reached the prop renderer.
                 val prompt = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " +
                     scene.objectDescriptions.joinToString(" ") + " " + scene.subjectDescription + " " +
                     scene.environmentDescription).lowercase()
-                // Lightweight atmosphere follows the scene's visual description.
-                val weather = when {
-                    listOf("snow", "winter", "बर्फ", "हिम").any(prompt::contains) -> 1
-                    listOf("wind", "हवा", "forest", "पेड़", "tree", "leaves", "पत्त").any(prompt::contains) -> 2
-                    listOf("sunset", "sunrise", "golden hour", "सूरज", "सूर्यास्त").any(prompt::contains) -> 3
-                    listOf("night", "stars", "आसमान", "तारे", "space").any(prompt::contains) -> 4
-                    else -> 0
-                }
-                drawDepthForeground(canvas, base.width, base.height, t, narration, p)
-                drawWindDrivenVegetation(canvas, base.width, base.height, t, narration, p)
-                drawSwayingTreeBranches(canvas, base.width, base.height, t, narration, p)
-                drawSwayingShrubsAndFlowers(canvas, base.width, base.height, t, narration, p)
-                drawAnimatedWaterSurface(canvas, base.width, base.height, t, narration, p)
-                drawAnimatedStormAtmosphere(canvas, base.width, base.height, t, narration, p)
-                drawAnimatedFireAtmosphere(canvas, base.width, base.height, t, narration, p)
-                when (weather) {
-                    1 -> {
-                        p.color = 0xBBFFFFFF.toInt()
-                        repeat(42) { n ->
-                            val x = (n * 79f + t * (65f + n % 5 * 18f)) % base.width
-                            val y = (n * 113f + t * 250f) % base.height
-                            canvas.drawCircle(x, y, 2f + n % 3, p)
-                        }
-                    }
-                    2 -> {
-                        repeat(18) { n ->
-                            val x = (n * 97f + t * 290f) % (base.width + 80f) - 40f
-                            val y = (n * 151f + t * 170f) % base.height
-                            p.color = if (n % 2 == 0) 0xBB9EBD69.toInt() else 0xBBD8A35D.toInt()
-                            canvas.save()
-                            canvas.rotate(35f + 22f * kotlin.math.sin(t * 6.28f + n), x, y)
-                            canvas.drawOval(RectF(x, y, x + 13f, y + 6f), p)
-                            canvas.restore()
-                        }
-                    }
-                    3 -> {
-                        val flareX = base.width * (0.15f + 0.70f * t)
-                        p.shader = LinearGradient(flareX, 0f, flareX + base.width * 0.22f, base.height.toFloat(),
-                            0x00FFE8B0, 0x20FFE8B0, Shader.TileMode.CLAMP)
-                        canvas.drawRect(0f, 0f, base.width.toFloat(), base.height.toFloat(), p)
-                        p.shader = null
-                    }
-                    4 -> {
-                        repeat(36) { n ->
-                            val x = (n * 89f) % base.width
-                            val y = (n * 137f) % (base.height * 0.62f).toInt().coerceAtLeast(1)
-                            val alpha = (90 + 90 * (0.5f + 0.5f * kotlin.math.sin(t * 6.28f + n))).toInt()
-                            p.color = (alpha shl 24) or 0x00FFF0C0
-                            canvas.drawCircle(x, y, 1.5f + (n % 3), p)
-                        }
-                    }
-                }
                 val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior").any(prompt::contains)
                 // Apply the same camera transform to foreground actors and props as the
                 // background. Previously only the background used this transform, making
@@ -4311,7 +4193,6 @@ class SceneIllustrator {
                 canvas.save(); canvas.scale(base.width / 720f, base.height / 1280f)
                 drawNarratedInteractionObject(canvas, p, scene, action, actionT, preparedInteractionFrames)
                 canvas.restore()
-                drawSupportingCharacters(canvas, p, prompt, base.width, base.height, scene.characterSeed, scene.id, actionT)
                 canvas.save()
                 canvas.scale(base.width / 720f, base.height / 1280f)
                 drawAnimatedSubject(canvas, scene, actionT, action, p, style, preparedCharacterMotionFrames)
@@ -4319,8 +4200,6 @@ class SceneIllustrator {
                 canvas.restore()
                 // A separate near-camera plane creates foreground occlusion/parallax
                 // after the actor and props, without covering the central action.
-                drawNearCameraDepth(canvas, base.width, base.height, t, prompt, p)
-                applyStyleTreatment(canvas, base.width, base.height, style)
                 val file = File(outputDir, "frame_${scene.id}_${index.toString().padStart(4, '0')}.jpg")
                 FileOutputStream(file).use { check(frame.compress(Bitmap.CompressFormat.JPEG, 86, it)) { "Could not write animated scene frame." } }
                 frame.recycle()
