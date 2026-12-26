@@ -4041,7 +4041,12 @@ class SceneIllustrator {
                         canvas.drawOval(RectF(x, 180f + 70f * kotlin.math.sin(t * 6.28f), x + 110f, 205f + 70f * kotlin.math.sin(t * 6.28f)), p)
                     }
                 }
-                val prompt = (scene.visualPrompt + " " + scene.environmentDescription).lowercase()
+                // Prop discovery must receive the complete storyboard beat. The old prompt
+                // omitted narration, actionDescription and objectDescriptions, so objects
+                // mentioned only in the story (such as a cycle or box) never reached the prop renderer.
+                val prompt = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " +
+                    scene.objectDescriptions.joinToString(" ") + " " + scene.subjectDescription + " " +
+                    scene.environmentDescription).lowercase()
                 // Lightweight atmosphere follows the scene's visual description.
                 val weather = when {
                     listOf("snow", "winter", "बर्फ", "हिम").any(prompt::contains) -> 1
