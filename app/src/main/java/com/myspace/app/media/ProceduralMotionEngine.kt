@@ -140,9 +140,22 @@ internal object ProceduralMotionEngine {
                 (30f - 60f * u) to 0f
             }
         }
+        val travelDirection = if (action % 2 == 0) 1f else -1f
+        // During stance, lock the foot to its world-space contact point. The
+        // local foot offset exactly cancels root translation since touchdown;
+        // this avoids sliding when travel speed and gait cadence differ.
+        fun plantedFootOffset(offset: Float): Float {
+            val cycle = ((t * cycles + offset) % 1f + 1f) % 1f
+            val swingFraction = 0.38f
+            if (cycle < swingFraction || travel <= 0f) {
+                return footPose(offset).first * scale * travelDirection
+            }
+            val stanceStartProgress = t - (cycle - swingFraction) / cycles
+            val rootAtTouchdown = (stanceStartProgress - .5f) * travel * travelDirection
+            return 30f * scale * travelDirection - (rootX - rootAtTouchdown)
+        }
         val leftFoot = if (family == Family.TRAVEL || family == Family.SPORT) footPose(0f) else 0f to 0f
         val rightFoot = if (family == Family.TRAVEL || family == Family.SPORT) footPose(0.5f) else 0f to 0f
-        val travelDirection = if (action % 2 == 0) 1f else -1f
         return MotionFrame(
             family = family,
             rootX = rootX,
@@ -169,8 +182,8 @@ internal object ProceduralMotionEngine {
             armLift = key.armLift * 150f * scale + profileToolAmplitude * sin(phase * 2f) * scale * (0.35f + contactPulse * 0.65f),
             alternating = wave,
             footLift = if (climbing) abs(wave) * 34f * scale else if (jumping) jumpArc * 42f * scale else 0f,
-            leftFootOffset = if (jumping) wave * 18f * scale else if (climbing) wave * 12f * scale else leftFoot.first * scale * travelDirection,
-            rightFootOffset = if (jumping) -wave * 18f * scale else if (climbing) -wave * 12f * scale else rightFoot.first * scale * travelDirection,
+            leftFootOffset = if (jumping) wave * 18f * scale else if (climbing) wave * 12f * scale else if (family == Family.TRAVEL || family == Family.SPORT) plantedFootOffset(0f) else leftFoot.first * scale * travelDirection,
+            rightFootOffset = if (jumping) -wave * 18f * scale else if (climbing) -wave * 12f * scale else if (family == Family.TRAVEL || family == Family.SPORT) plantedFootOffset(0.5f) else rightFoot.first * scale * travelDirection,
             leftFootLift = if (jumping) jumpArc * 42f * scale else if (climbing) maxOf(0f, wave) * 34f * scale else leftFoot.second,
             rightFootLift = if (jumping) jumpArc * 42f * scale else if (climbing) maxOf(0f, -wave) * 34f * scale else rightFoot.second
         )
