@@ -1303,6 +1303,10 @@ class SceneIllustrator {
             else -> handX to handY
         }
         c.save(); c.translate(x, y)
+        // A small, damped tilt makes pickup/release feel weighted rather than rigid.
+        val pickupTilt = if (action == 70) kotlin.math.sin(pickup * Math.PI).toFloat() * 4.5f else 0f
+        val releaseTilt = if (action == 71) kotlin.math.sin(placement * Math.PI).toFloat() * 3.5f else 0f
+        if (pickupTilt != 0f || releaseTilt != 0f) c.rotate(pickupTilt + releaseTilt)
         if (action == 73 && contact != null) {
             val pourPhase = smooth((t - 0.28f) / 0.48f)
             c.rotate(-58f * pourPhase)
@@ -2343,6 +2347,36 @@ class SceneIllustrator {
                 propPaint.strokeWidth = 2f * scale
                 canvas.drawLine(cx + 176f * scale, ground - 210f * scale, cx + 188f * scale, ground - 12f * scale, propPaint)
             }
+        }
+
+        // Finger curl follows the grasp/release phases: close on pickup, stay
+        // wrapped while carrying, then open only after the object is set down.
+        if (action in setOf(26, 70, 71, 72)) {
+            fun smoothGrip(value: Float): Float {
+                val v = value.coerceIn(0f, 1f)
+                return v * v * (3f - 2f * v)
+            }
+            val grip = when (action) {
+                70 -> smoothGrip((t - 0.18f) / 0.20f)
+                71 -> 1f - smoothGrip((t - 0.86f) / 0.12f)
+                else -> 1f
+            }
+            propPaint.color = palette[1]
+            propPaint.strokeWidth = 4.2f * scale
+            propPaint.strokeCap = Paint.Cap.ROUND
+            val curl = 7f * scale * grip
+            for (finger in 0..2) {
+                val offsetY = (finger - 1) * 6f * scale
+                canvas.drawLine(cx - 34f * scale, leftHandY + offsetY,
+                    cx - (25f - curl) * scale, leftHandY + offsetY + 2f * scale, propPaint)
+                canvas.drawLine(cx + 34f * scale, rightHandY + offsetY,
+                    cx + (25f - curl) * scale, rightHandY + offsetY + 2f * scale, propPaint)
+            }
+            // Thumbs oppose the fingers to visibly pinch the two side edges.
+            canvas.drawLine(cx - 34f * scale, leftHandY - 5f * scale,
+                cx - (25f - curl) * scale, leftHandY + 5f * scale, propPaint)
+            canvas.drawLine(cx + 34f * scale, rightHandY - 5f * scale,
+                cx + (25f - curl) * scale, rightHandY + 5f * scale, propPaint)
         }
 
         val headTilt = when (action) { in 27..74 -> wave * 3.5f;
