@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 6,
+    val schemaVersion: Int = 7,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -59,7 +59,15 @@ data class PreparedCharacterDesign(
     val headHeightScale: Float = 1f,
     val shoulderWidthScale: Float = 1f,
     val limbThicknessScale: Float = 1f,
-    val legWidthScale: Float = 1f
+    val legWidthScale: Float = 1f,
+    val upperArmLengthScale: Float = 1f,
+    val forearmLengthScale: Float = 1f,
+    val thighLengthScale: Float = 1f,
+    val shinLengthScale: Float = 1f,
+    val shoulderPivotScale: Float = 1f,
+    val hipPivotScale: Float = 1f,
+    val elbowBendScale: Float = 1f,
+    val kneeBendScale: Float = 1f
 )
 
 @Serializable
@@ -225,7 +233,23 @@ object AnimationPreparation {
                     "broad" -> 1.10f
                     "stocky" -> 1.14f
                     else -> 1f
-                }
+                },
+                upperArmLengthScale = 0.96f + Math.floorMod(appearanceSeed ushr 5, 9) * 0.01f,
+                forearmLengthScale = 0.95f + Math.floorMod(appearanceSeed ushr 9, 10) * 0.01f,
+                thighLengthScale = when (ageBand) {
+                    "toddler", "child" -> 0.88f
+                    "older" -> 0.96f
+                    else -> 0.96f + Math.floorMod(appearanceSeed ushr 19, 9) * 0.01f
+                },
+                shinLengthScale = when (ageBand) {
+                    "toddler", "child" -> 0.86f
+                    "older" -> 0.94f
+                    else -> 0.95f + Math.floorMod(appearanceSeed ushr 23, 8) * 0.01f
+                },
+                shoulderPivotScale = 0.96f + Math.floorMod(appearanceSeed ushr 11, 9) * 0.01f,
+                hipPivotScale = 0.94f + Math.floorMod(appearanceSeed ushr 15, 11) * 0.01f,
+                elbowBendScale = 0.92f + Math.floorMod(appearanceSeed ushr 21, 15) * 0.01f,
+                kneeBendScale = 0.92f + Math.floorMod(appearanceSeed ushr 25, 15) * 0.01f
             )
             val preparedEnvironment = PreparedEnvironmentBlueprint(
                 environmentType = when {
@@ -323,7 +347,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..6) {
+            require(blueprint.schemaVersion in 1..7) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
