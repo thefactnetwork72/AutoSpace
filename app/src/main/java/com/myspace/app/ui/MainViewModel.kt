@@ -166,7 +166,13 @@ class MainViewModel @Inject constructor(
                         writeText(scenesJson, Charsets.UTF_8)
                         check(isFile && length() > 0L) { "Could not prepare scene data for video rendering." }
                     }
-                    val blueprintFile = File(directory, "animation_${token}.json")
+                    // Keep the prepared animation library in persistent app storage,
+                    // not cacheDir: Android may clear cache files before the renderer reads them.
+                    val libraryDirectory = File(
+                        getApplication<Application>().filesDir,
+                        "animation_library/project_${token}"
+                    ).apply { mkdirs() }
+                    val blueprintFile = File(libraryDirectory, "animation_blueprint.json")
                     AnimationPreparation.prepare(project.scenes, blueprintFile)
                     check(blueprintFile.isFile && blueprintFile.length() > 0L) {
                         "Could not prepare the complete animation blueprint."
