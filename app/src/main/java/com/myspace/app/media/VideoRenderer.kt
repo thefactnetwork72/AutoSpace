@@ -167,7 +167,8 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 illustrator.renderAnimatedFrames(
                     scene, animatedDir, contentDuration, frameRate.coerceIn(25, 30),
                     sceneStyle, logoFile, width, height,
-                    preparedActionId = preparedScene?.actionId?.takeIf { it > 0 }
+                    preparedActionId = preparedScene?.actionId?.takeIf { it > 0 },
+                    preparedMotionBeats = preparedScene?.motionBeats.orEmpty()
                 )
             }
 
