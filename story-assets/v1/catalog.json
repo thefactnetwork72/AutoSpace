@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "libraryVersion": "1.0.0",
+  "dataset": "AutoSpace Original 2D Story Asset Library",
+  "license": "MIT",
+  "attribution": "Original procedural vector designs created for AutoSpace; no third-party character or prop artwork included.",
+  "renderer": "Android Canvas; generated locally at render time",
+  "characters": [
+    {
+      "id": "teacher",
+      "keywords": [
+        "teacher",
+        "शिक्षक"
+      ],
+      "outfit": "blue teacher jacket",
+      "accessory": "glasses"
+    },
+    {
+      "id": "doctor",
+      "keywords": [
+        "doctor",
+        "डॉक्टर"
+      ],
+      "outfit": "medical coat",
+      "accessory": "stethoscope"
+    },
+    {
+      "id": "nurse",
+      "keywords": [
+        "nurse",
+        "नर्स"
+      ],
+      "outfit": "teal uniform",
+      "accessory": "medical cross"
+    },
+    {
+      "id": "farmer",
+      "keywords": [
+        "farmer",
+        "किसान"
+      ],
+      "outfit": "field-green work clothes",
+      "accessory": "wide farmer hat"
+    },
+    {
+      "id": "chef",
+      "keywords": [
+        "chef",
+        "cook",
+        "रसोइया"
+      ],
+      "outfit": "light chef uniform",
+      "accessory": "chef hat"
+    },
+    {
+      "id": "police",
+      "keywords": [
+        "police",
+        "पुलिस"
+      ],
+      "outfit": "navy uniform",
+      "accessory": "police cap"
+    },
+    {
+      "id": "builder",
+      "keywords": [
+        "builder",
+        "construction worker",
+        "मजदूर"
+      ],
+      "outfit": "safety-orange workwear",
+      "accessory": "hard hat"
+    },
+    {
+      "id": "student",
+      "keywords": [
+        "student",
+        "छात्र",
+        "छात्रा"
+      ],
+      "outfit": "school outfit",
+      "accessory": "backpack straps"
+    },
+    {
+      "id": "shopkeeper",
+      "keywords": [
+        "shopkeeper",
+        "दुकानदार"
+      ],
+      "outfit": "shop apron",
+      "accessory": "apron"
+    },
+    {
+      "id": "artist",
+      "keywords": [
+        "artist",
+        "चित्रकार"
+      ],
+      "outfit": "studio workwear",
+      "accessory": "beret"
+    },
+    {
+      "id": "elder",
+      "keywords": [
+        "elder",
+        "grandfather",
+        "grandmother",
+        "बुजुर्ग"
+      ],
+      "outfit": "violet traditional jacket",
+      "accessory": "glasses"
+    }
+  ],
+  "objects": [
+    "tractor",
+    "schooldesk",
+    "blackboard",
+    "hospitalbed",
+    "wateringcan",
+    "cricketbat",
+    "lunchbox",
+    "lantern",
+    "well",
+    "stove",
+    "sofa",
+    "book",
+    "laptop",
+    "phone",
+    "bag",
+    "plant",
+    "car",
+    "bicycle",
+    "boat",
+    "ball",
+    "umbrella",
+    "cup",
+    "clock",
+    "house",
+    "sign",
+    "camera",
+    "microphone",
+    "guitar",
+    "basket",
+    "suitcase",
+    "motorcycle",
+    "train",
+    "airplane",
+    "fence",
+    "mailbox",
+    "toolbox",
+    "medical",
+    "trophy",
+    "candle"
+  ],
+  "environments": [
+    "classroom",
+    "clinic",
+    "farmyard",
+    "kitchen",
+    "market",
+    "living-room",
+    "workshop",
+    "street"
+  ],
+  "notes": "Character roles and prop identifiers are matched against narration, visual prompt, action description and object descriptions. Shapes are drawn by original Kotlin Canvas code and are not external image files."
+}
