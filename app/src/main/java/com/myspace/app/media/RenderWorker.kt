@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.myspace.app.domain.Scene
+import com.myspace.app.media.AnimationPreparation
 import com.myspace.app.domain.AudioLanguage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.decodeFromString
@@ -50,6 +51,18 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
                 "Renderer expected 8–10 scenes but received ${scenes.size}."
             }
 
+            val blueprintPath = inputData.getString(KEY_BLUEPRINT_PATH)
+            val blueprint = if (!blueprintPath.isNullOrBlank()) {
+                AnimationPreparation.read(File(blueprintPath))
+            } else {
+                val fallback = File(applicationContext.cacheDir, "legacy_blueprint_${id}.json")
+                AnimationPreparation.prepare(scenes, fallback)
+            }
+            require(blueprint.scenes.size == scenes.size &&
+                blueprint.scenes.map { it.sceneId } == scenes.map { it.id }) {
+                "Prepared animation blueprint does not match the storyboard scenes."
+            }
+
             val ratio = inputData.getString(KEY_RATIO) ?: "9:16"
             val language = runCatching {
                 AudioLanguage.valueOf(inputData.getString(KEY_AUDIO_LANGUAGE) ?: AudioLanguage.HINDI.name)
@@ -75,7 +88,7 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
                 .onFailure { Log.w("AutoSpaceRender", "Pose catalog unavailable; using built-in poses.", it) }
 
             val rendered = VideoRenderer(NarrationGenerator()).render(
-                applicationContext, scenes, output, ratio, language, frameRate, quality, logoFile
+                applicationContext, scenes, output, ratio, language, frameRate, quality, logoFile, blueprint
             )
             require(rendered.isFile && rendered.length() > 0L) {
                 "Renderer completed without creating a playable video file."
@@ -122,6 +135,7 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
     companion object {
         const val KEY_SCENES = "scenes_json"
         const val KEY_SCENES_PATH = "scenes_json_path"
+        const val KEY_BLUEPRINT_PATH = "animation_blueprint_path"
         const val KEY_RATIO = "video_ratio"
         const val KEY_AUDIO_LANGUAGE = "audio_language"
         const val KEY_FRAME_RATE = "frame_rate"
