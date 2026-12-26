@@ -646,6 +646,51 @@ class SceneIllustrator {
         }
     }
 
+    /**
+     * Rasterize each prepared prop into transparent, reusable animation frames.
+     * These files are created during the preparation stage, before video rendering.
+     */
+    fun preparePropSpriteFrames(asset: PreparedPropAsset, outputDir: File): List<File> {
+        outputDir.mkdirs()
+        val frameCount = when (asset.motionType) {
+            "wheel_rotation" -> 12
+            "bounce_roll", "sway" -> 8
+            else -> 1
+        }
+        val output = mutableListOf<File>()
+        repeat(frameCount) { frame ->
+            val bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+            try {
+                val spriteAsset = asset.copy(anchorX = 0.20f, groundY = 0.78f, scale = 1f)
+                drawSceneProps(
+                    Canvas(bitmap),
+                    Paint(Paint.ANTI_ALIAS_FLAG),
+                    asset.assetId,
+                    256,
+                    256,
+                    false,
+                    0,
+                    frame.toFloat() / frameCount,
+                    listOf(asset.assetId),
+                    listOf(spriteAsset)
+                )
+                val file = File(outputDir, "frame_${frame.toString().padStart(2, '0')}.png")
+                FileOutputStream(file).use { stream ->
+                    check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                        "Could not save prepared prop sprite: ${file.name}"
+                    }
+                }
+                output += file
+            } finally {
+                bitmap.recycle()
+            }
+        }
+        check(output.isNotEmpty() && output.all { it.isFile && it.length() > 0L }) {
+            "Prepared prop sprite frames are incomplete for ${asset.assetId}."
+        }
+        return output
+    }
+
     fun preparePropIds(scene: Scene): List<String> {
         val prompt = listOf(
             scene.narration, scene.visualPrompt, scene.actionDescription,
