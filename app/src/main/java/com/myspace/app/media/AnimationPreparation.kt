@@ -47,7 +47,10 @@ data class PreparedCharacterDesign(
     val outfitColor: Int,
     val trousersColor: Int,
     val accentColor: Int,
-    val accessory: String
+    val accessory: String,
+    val skinToneColor: Int,
+    val hairColor: Int,
+    val hairStyle: Int
 )
 
 @Serializable
@@ -139,12 +142,28 @@ object AnimationPreparation {
             val environmentText = listOf(scene.narration, scene.visualPrompt, scene.environmentDescription).joinToString(" ").lowercase()
             val designPrompt = listOf(scene.subjectDescription, scene.narration, scene.visualPrompt, scene.actionDescription).joinToString(" ").lowercase()
             val resolvedDesign = CharacterDesignLibrary.resolve(designPrompt, scene.characterSeed)
+            // Build a story-specific appearance during preparation and persist it.
+            // The renderer must consume these saved values; it must not choose a new look.
+            val appearanceSeed = designPrompt.hashCode() xor scene.characterSeed
+            val skinTones = intArrayOf(
+                0xFFF2C9A5.toInt(), 0xFFE5B58D.toInt(), 0xFFD39A70.toInt(),
+                0xFFB87958.toInt(), 0xFF9B6348.toInt(), 0xFF80513D.toInt(),
+                0xFF6E4638.toInt(), 0xFF4F342B.toInt()
+            )
+            val hairColors = intArrayOf(
+                0xFF211C1A.toInt(), 0xFF493326.toInt(), 0xFF302522.toInt(),
+                0xFF6A4630.toInt(), 0xFF8A6747.toInt(), 0xFFB08A58.toInt(),
+                0xFF343B48.toInt(), 0xFF5B343A.toInt()
+            )
             val preparedCharacterDesign = PreparedCharacterDesign(
                 designId = resolvedDesign.id,
                 outfitColor = resolvedDesign.outfit,
                 trousersColor = resolvedDesign.trousers,
                 accentColor = resolvedDesign.accent,
-                accessory = resolvedDesign.accessory.name
+                accessory = resolvedDesign.accessory.name,
+                skinToneColor = skinTones[Math.floorMod(appearanceSeed, skinTones.size)],
+                hairColor = hairColors[Math.floorMod(appearanceSeed ushr 3, hairColors.size)],
+                hairStyle = Math.floorMod(appearanceSeed ushr 7, 6)
             )
             val preparedEnvironment = PreparedEnvironmentBlueprint(
                 environmentType = when {
