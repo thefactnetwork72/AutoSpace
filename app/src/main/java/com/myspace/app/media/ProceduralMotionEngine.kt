@@ -119,12 +119,6 @@ internal object ProceduralMotionEngine {
             else -> wave * 3f * scale
         }
         val rootX = if (travel > 0f && !climbing) (t - .5f) * travel * (if (action % 2 == 0) 1f else -1f) else 0f
-        val rootY = when {
-            climbing -> -t * 118f
-            jumping -> -jumpArc * 132f
-            else -> -liftLoad * 3.5f + liftAnticipation * 2f
-        }
-        val planted = family == Family.PLANTED_WORK
         // Load response for carry / lift / lower / hold beats. The eased envelope
         // shifts the centre of mass and widens the stance without changing narration.
         val liftLoad = when (action) {
@@ -136,6 +130,12 @@ internal object ProceduralMotionEngine {
         val liftAnticipation = if (action == 70) 1f - smooth(t / .22f) else 0f
         val loadCounterLean = liftLoad * 5.5f + liftAnticipation * 2.5f
         val stanceWidening = liftLoad * 7f
+        val rootY = when {
+            climbing -> -t * 118f
+            jumping -> -jumpArc * 132f
+            else -> -liftLoad * 3.5f + liftAnticipation * 2f
+        }
+        val planted = family == Family.PLANTED_WORK
         // A walk cycle has a short airborne swing followed by a longer planted
         // stance. During stance the foot travels backward relative to the body,
         // counteracting root travel and preventing the familiar skating effect.
@@ -188,7 +188,7 @@ internal object ProceduralMotionEngine {
                 else -> wave * 2.5f * scale + sin(phase * .5f) * 2.4f * scale
             },
             stride = stride,
-            workBend = if (planted) key.bend * 58f * scale + abs(fast) * 5f * scale else 0f,
+            workBend = if (planted) key.bend * 58f * scale + abs(fast) * 5f * scale + liftLoad * 13f * scale + liftAnticipation * 5f * scale else 0f,
             armReach = key.armReach * 190f * scale * profileReach * (0.82f + contactPulse * 0.18f),
             armLift = key.armLift * 150f * scale + profileToolAmplitude * sin(phase * 2f) * scale * (0.35f + contactPulse * 0.65f),
             alternating = wave,
