@@ -1114,8 +1114,8 @@ class SceneIllustrator {
             // Layout and motion metadata are loaded from the locally prepared scene manifest.
             val groundY = h * asset.groundY
             val phase = t * (Math.PI * 2.0).toFloat() + asset.phaseOffset
-            val bob = if (prop == "ball") kotlin.math.sin(phase) * 15f else 0f
-            val sway = if (prop in listOf("plant", "tree", "flower", "sailboat", "boat", "candle"))
+            val bob = if (asset.motionType == "bounce_roll") kotlin.math.sin(phase) * 15f else 0f
+            val sway = if (asset.motionType == "sway")
                 kotlin.math.sin(phase * 0.7f) * 5f else 0f
             c.save()
             c.translate(x + sway, groundY + bob)
