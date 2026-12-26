@@ -3378,7 +3378,7 @@ class SceneIllustrator {
             repeat(32) { i ->
                 val phase = (t * (0.32f + (i % 6) * 0.055f) + i * 0.137f) % 1f
                 val x = fireX + kotlin.math.sin(t * 5.1f + i * 1.9f) * (width * (0.025f + (i % 5) * 0.009f)) +
-                    (i % 7 - 3) * width * 0.012f
+                    (i % 7 - 3).toFloat() * width * 0.012f
                 val y = groundY - phase * height * (0.20f + (i % 5) * 0.045f)
                 val pulse = 0.55f + 0.45f * kotlin.math.sin(t * 12f + i).toFloat().let { abs(it) }
                 paint.color = ((pulse * 210f).toInt().coerceIn(0, 255) shl 24) or 0x00FFB34A
