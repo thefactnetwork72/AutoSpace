@@ -1313,7 +1313,8 @@ class SceneIllustrator {
         val cx = 720f * centerRatio + if (city) 12f else 0f
         val ground = if (indoor) 1280f * 0.88f else 1280f * 0.91f
         val scale = (if (indoor) .88f else 1f) * floatArrayOf(0.94f, 1.00f, 1.07f, 1.03f, 1.03f)[composition]
-        val motion = ProceduralMotionEngine.evaluate(action, t, scale)
+        val liveMotion = ProceduralMotionEngine.evaluate(action, t, scale)
+        val motion = samplePreparedMotion(liveMotion, preparedMotionFrames, t, scale)
         val hip = ground - 92f * scale
         val bodyTop = hip - 158f * scale
         val shoulderY = bodyTop + 52f * scale
@@ -1916,7 +1917,8 @@ class SceneIllustrator {
     }
 
     private fun drawAnimatedSubject(
-        canvas: Canvas, scene: Scene, t: Float, action: Int, paint: Paint, style: IllustrationStyle
+        canvas: Canvas, scene: Scene, t: Float, action: Int, paint: Paint, style: IllustrationStyle,
+        preparedMotionFrames: List<PreparedCharacterMotionFrame> = emptyList()
     ) {
         val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.subjectDescription + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ") + " " + scene.environmentDescription).lowercase()
         val people = listOf("person", "people", "man", "woman", "boy", "girl", "child",
@@ -3954,7 +3956,8 @@ class SceneIllustrator {
         preparedActionId: Int? = null,
         preparedMotionBeats: List<AnimationMotionBeat> = emptyList(),
         preparedPropIds: List<String> = emptyList(),
-        preparedPropAssets: List<PreparedPropAsset> = emptyList()
+        preparedPropAssets: List<PreparedPropAsset> = emptyList(),
+        preparedCharacterMotionFrames: List<PreparedCharacterMotionFrame> = emptyList()
     ): List<Pair<File, Long>> {
         outputDir.mkdirs()
         // Export uses animated vector layers only; no still scene image is created or decoded.
@@ -4258,7 +4261,7 @@ class SceneIllustrator {
                 drawSupportingCharacters(canvas, p, prompt, base.width, base.height, scene.characterSeed, scene.id, actionT)
                 canvas.save()
                 canvas.scale(base.width / 720f, base.height / 1280f)
-                drawAnimatedSubject(canvas, scene, actionT, action, p, style)
+                drawAnimatedSubject(canvas, scene, actionT, action, p, style, preparedCharacterMotionFrames)
                 canvas.restore()
                 canvas.restore()
                 // A separate near-camera plane creates foreground occlusion/parallax
