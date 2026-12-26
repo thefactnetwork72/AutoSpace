@@ -76,6 +76,14 @@ internal object ProceduralMotionEngine {
         val phase = t * (Math.PI * 2.0).toFloat() * cycles
         val wave = sin(phase)
         val fast = sin(phase * 2f)
+        fun smooth(value: Float): Float {
+            val x = value.coerceIn(0f, 1f)
+            return x * x * (3f - 2f * x)
+        }
+        // A jump has anticipation, take-off, a clear airborne arc and a soft landing.
+        val jumpArc = if (jumping) sin(Math.PI.toFloat() * smooth((t - .14f) / .72f)) else 0f
+        val jumpAnticipation = if (jumping) 1f - smooth(t / .18f) else 0f
+        val jumpLanding = if (jumping) smooth((t - .82f) / .18f) else 0f
         val key = when (family) {
             Family.PLANTED_WORK -> sample(workKeys, t)
             Family.REACH -> sample(reachKeys, t)
@@ -107,13 +115,13 @@ internal object ProceduralMotionEngine {
             Family.CRAWLING -> wave * 24f * scale
             Family.ROWING -> wave * 12f * scale
             Family.RHYTHMIC -> wave * 30f * scale
-            Family.JUMP -> wave * 56f * scale
+            Family.JUMP -> wave * 24f * scale
             else -> wave * 3f * scale
         }
         val rootX = if (travel > 0f && !climbing) (t - .5f) * travel * (if (action % 2 == 0) 1f else -1f) else 0f
         val rootY = when {
             climbing -> -t * 118f
-            jumping -> -abs(wave) * 76f
+            jumping -> -jumpArc * 132f
             else -> 0f
         }
         val planted = family == Family.PLANTED_WORK
@@ -139,9 +147,10 @@ internal object ProceduralMotionEngine {
             family = family,
             rootX = rootX,
             rootY = rootY,
-            torsoLean = key.lean * 42f * scale + if (action == 2) 9f * scale else 0f,
+            torsoLean = key.lean * 42f * scale + if (action == 2) 9f * scale else 0f +
+                if (jumping) (jumpAnticipation * 10f - jumpArc * 5f + jumpLanding * 8f) * scale else 0f,
             bodyBob = when (family) {
-                Family.JUMP -> abs(wave) * 9f * scale
+                Family.JUMP -> (jumpAnticipation * 7f + jumpLanding * 5f - jumpArc * 2f) * scale
                 Family.CYCLING -> abs(wave) * 1.8f * scale
                 Family.SWIMMING -> wave * 1.2f * scale
                 Family.CRAWLING -> abs(wave) * 2.8f * scale
@@ -155,11 +164,11 @@ internal object ProceduralMotionEngine {
             armReach = key.armReach * 190f * scale * profileReach * (0.82f + contactPulse * 0.18f),
             armLift = key.armLift * 150f * scale + profileToolAmplitude * sin(phase * 2f) * scale * (0.35f + contactPulse * 0.65f),
             alternating = wave,
-            footLift = if (climbing) abs(wave) * 34f * scale else if (jumping) abs(wave) * 22f * scale else 0f,
-            leftFootOffset = leftFoot.first * scale * travelDirection,
-            rightFootOffset = rightFoot.first * scale * travelDirection,
-            leftFootLift = leftFoot.second,
-            rightFootLift = rightFoot.second
+            footLift = if (climbing) abs(wave) * 34f * scale else if (jumping) jumpArc * 42f * scale else 0f,
+            leftFootOffset = if (jumping) wave * 18f * scale else if (climbing) wave * 12f * scale else leftFoot.first * scale * travelDirection,
+            rightFootOffset = if (jumping) -wave * 18f * scale else if (climbing) -wave * 12f * scale else rightFoot.first * scale * travelDirection,
+            leftFootLift = if (jumping) jumpArc * 42f * scale else if (climbing) maxOf(0f, wave) * 34f * scale else leftFoot.second,
+            rightFootLift = if (jumping) jumpArc * 42f * scale else if (climbing) maxOf(0f, -wave) * 34f * scale else rightFoot.second
         )
     }
 
