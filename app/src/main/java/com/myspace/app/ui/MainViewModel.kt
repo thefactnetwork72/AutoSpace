@@ -138,11 +138,11 @@ class MainViewModel @Inject constructor(
                 _state.value = _state.value.copy(step = next, progressMessage = message)
             }
         }.onSuccess { project ->
-            // Once offline illustration has prepared every scene background, automatically render the video.
+            // Scene instructions are ready; render directly into animated frames without still images.
             _state.value = _state.value.copy(
                 project = project,
                 step = GenerationStep.COMPLETE,
-                progressMessage = "Offline scene illustrations ready; starting video render automatically."
+                progressMessage = "Scene instructions ready; starting 2D animation render."
             )
             renderVideo()
         }.onFailure {
