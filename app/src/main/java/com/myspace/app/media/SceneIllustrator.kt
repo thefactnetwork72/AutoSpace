@@ -1306,7 +1306,10 @@ class SceneIllustrator {
             12 -> 32f to -28f
             else -> 42f to -62f
         }
-        val handX = (contact?.first ?: legacyX) - gripPoint.first
+        // Two-handed lifts hold the prop centered between both palms;
+        // single-hand actions use the object's dedicated grip offset.
+        val effectiveGripX = if (twoHandedHold) 0f else gripPoint.first
+        val handX = (contact?.first ?: legacyX) - effectiveGripX
         val handY = (contact?.second ?: legacyY) - gripPoint.second
         val restX = legacyX
         val restY = ground - when (kind) { 1 -> 36f; 2 -> 48f; 3, 4, 9 -> 42f; else -> 18f }
