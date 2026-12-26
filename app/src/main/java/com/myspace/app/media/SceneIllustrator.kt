@@ -1301,22 +1301,35 @@ class SceneIllustrator {
         }
         // Give lift/place actions a visible pickup and release instead of teleporting
         // the prop to the hand for the entire scene.
-        val pickup = smooth((t - 0.18f) / 0.48f)
-        val placement = smooth((t - 0.62f) / 0.34f)
+        // Contact is a distinct beat: the prop remains at rest while the hand
+        // approaches, attaches only after contact, then follows the wrist.
+        val reach = smooth((t - 0.08f) / 0.22f)
+        val pickup = smooth((t - 0.30f) / 0.22f)
+        val placement = smooth((t - 0.70f) / 0.20f)
+        val contactBlend = when (action) {
+            70 -> pickup
+            71 -> 1f - placement
+            72, 73, 74, 25 -> reach
+            else -> 1f
+        }
+        val attachedX = restX + (handX - restX) * contactBlend
+        val attachedY = restY + (handY - restY) * contactBlend
         val (x, y) = when {
             ballPath -> legacyX to legacyY
             contact == null -> legacyX to legacyY
-            action == 70 -> (restX + (handX - restX) * pickup) to (restY + (handY - restY) * pickup)
-            action == 71 -> (handX + (restX - handX) * placement) to (handY + (restY - handY) * placement)
+            action == 70 -> attachedX to attachedY
+            action == 71 -> attachedX to attachedY
             action == 33 -> (restX + (handX - restX) * 0.45f + t * 88f) to (restY + (handY - restY) * 0.45f)
             action == 34 -> (restX - t * 88f + (handX - restX) * smooth(t * 2f)) to (restY + (handY - restY) * 0.45f)
-            else -> handX to handY
+            else -> attachedX to attachedY
         }
         c.save(); c.translate(x, y)
         // A small, damped tilt makes pickup/release feel weighted rather than rigid.
-        val pickupTilt = if (action == 70) kotlin.math.sin(pickup * Math.PI).toFloat() * 4.5f else 0f
-        val releaseTilt = if (action == 71) kotlin.math.sin(placement * Math.PI).toFloat() * 3.5f else 0f
-        if (pickupTilt != 0f || releaseTilt != 0f) c.rotate(pickupTilt + releaseTilt)
+        val pickupTilt = if (action == 70) kotlin.math.sin(pickup * Math.PI).toFloat() * 7f else 0f
+        val releaseTilt = if (action == 71) kotlin.math.sin(placement * Math.PI).toFloat() * 6f else 0f
+        val contactSettle = if (action in setOf(70, 71, 72, 73, 74, 25))
+            kotlin.math.sin((reach * Math.PI).toFloat()) * (1f - contactBlend) * 3f else 0f
+        if (pickupTilt != 0f || releaseTilt != 0f || contactSettle != 0f) c.rotate(pickupTilt + releaseTilt + contactSettle)
         if (action == 73 && contact != null) {
             val pourPhase = smooth((t - 0.28f) / 0.48f)
             c.rotate(-58f * pourPhase)
