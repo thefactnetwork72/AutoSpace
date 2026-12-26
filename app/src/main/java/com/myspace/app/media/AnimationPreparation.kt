@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 3,
+    val schemaVersion: Int = 4,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -50,7 +50,11 @@ data class PreparedCharacterDesign(
     val accessory: String,
     val skinToneColor: Int,
     val hairColor: Int,
-    val hairStyle: Int
+    val hairStyle: Int,
+    val ageBand: String = "adult",
+    val bodyWidthScale: Float = 1f,
+    val bodyHeightScale: Float = 1f,
+    val outfitFit: String = "regular"
 )
 
 @Serializable
@@ -155,6 +159,37 @@ object AnimationPreparation {
                 0xFF6A4630.toInt(), 0xFF8A6747.toInt(), 0xFFB08A58.toInt(),
                 0xFF343B48.toInt(), 0xFF5B343A.toInt()
             )
+            val ageBand = when {
+                listOf("newborn", "baby", "toddler", "infant", "शिशु", "नवजात", "छोटा बच्चा").any(designPrompt::contains) -> "toddler"
+                listOf("child", "kid", "boy", "girl", "schoolboy", "schoolgirl", "बच्चा", "लड़का", "लड़की", "बालक", "बालिका").any(designPrompt::contains) -> "child"
+                listOf("teen", "teenager", "adolescent", "किशोर", "किशोरी").any(designPrompt::contains) -> "teen"
+                listOf("elderly", "old man", "old woman", "grandfather", "grandmother", "बुजुर्ग", "वृद्ध", "दादा", "दादी", "नाना", "नानी").any(designPrompt::contains) -> "older"
+                else -> "adult"
+            }
+            val bodyBuild = when {
+                listOf("muscular", "strong build", "athletic", "मजबूत शरीर", "मांसल", "ताकतवर").any(designPrompt::contains) -> "broad"
+                listOf("slim", "thin", "lean", "पतला", "दुबला").any(designPrompt::contains) -> "slim"
+                listOf("heavyset", "stocky", "भारी शरीर").any(designPrompt::contains) -> "stocky"
+                else -> listOf("regular", "slim", "broad")[Math.floorMod(appearanceSeed ushr 11, 3)]
+            }
+            val heightScale = when (ageBand) {
+                "toddler" -> 0.68f
+                "child" -> 0.80f
+                "teen" -> 0.92f
+                "older" -> 0.98f
+                else -> 1f
+            }
+            val widthScale = when (bodyBuild) {
+                "slim" -> 0.88f
+                "broad" -> 1.12f
+                "stocky" -> 1.18f
+                else -> 1f
+            }
+            val outfitFit = when {
+                listOf("loose", "oversized", "ढीले कपड़े").any(designPrompt::contains) -> "loose"
+                listOf("fitted", "tight", "चुस्त कपड़े").any(designPrompt::contains) -> "fitted"
+                else -> "regular"
+            }
             val preparedCharacterDesign = PreparedCharacterDesign(
                 designId = resolvedDesign.id,
                 outfitColor = resolvedDesign.outfit,
@@ -163,7 +198,11 @@ object AnimationPreparation {
                 accessory = resolvedDesign.accessory.name,
                 skinToneColor = skinTones[Math.floorMod(appearanceSeed, skinTones.size)],
                 hairColor = hairColors[Math.floorMod(appearanceSeed ushr 3, hairColors.size)],
-                hairStyle = Math.floorMod(appearanceSeed ushr 7, 6)
+                hairStyle = Math.floorMod(appearanceSeed ushr 7, 6),
+                ageBand = ageBand,
+                bodyWidthScale = widthScale * if (outfitFit == "loose") 1.04f else if (outfitFit == "fitted") 0.98f else 1f,
+                bodyHeightScale = heightScale,
+                outfitFit = outfitFit
             )
             val preparedEnvironment = PreparedEnvironmentBlueprint(
                 environmentType = when {
@@ -261,7 +300,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..3) {
+            require(blueprint.schemaVersion in 1..4) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
