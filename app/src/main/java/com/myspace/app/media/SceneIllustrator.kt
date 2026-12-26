@@ -2049,8 +2049,24 @@ class SceneIllustrator {
             paint.strokeWidth = (18f + 1.8f * liftStrain) * scale
             canvas.drawLine(sx, sy, elbowX, elbowY, paint)
             canvas.drawLine(elbowX, elbowY, ex, ey, paint)
-            canvas.drawCircle(elbowX, elbowY, 7f * scale, paint)
+            // Articulated joints get a small rounded cap and a lighter tendon
+            // highlight so the elbow reads as a bend instead of a single tube.
+            canvas.drawCircle(sx, sy, 10f * scale, paint)
+            canvas.drawCircle(elbowX, elbowY, 8.5f * scale, paint)
             canvas.drawCircle(ex, ey, 8f * scale, paint)
+            val jointColor = paint.color
+            paint.color = 0x44FFFFFF
+            paint.strokeWidth = 2.2f * scale
+            canvas.drawLine(
+                sx + (elbowX - sx) * 0.18f, sy + (elbowY - sy) * 0.18f - 3f * scale,
+                sx + (elbowX - sx) * 0.72f, sy + (elbowY - sy) * 0.72f - 3f * scale, paint
+            )
+            canvas.drawLine(
+                elbowX + (ex - elbowX) * 0.18f, elbowY + (ey - elbowY) * 0.18f - 2f * scale,
+                elbowX + (ex - elbowX) * 0.72f, elbowY + (ey - elbowY) * 0.72f - 2f * scale, paint
+            )
+            paint.color = jointColor
+            paint.strokeWidth = 18f * scale
             if (liftStrain > 0.05f) {
                 // A short wrist crease suggests the hand is bracing the load.
                 val nx = -dy / length
@@ -2348,8 +2364,43 @@ class SceneIllustrator {
         val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13 -> cx - 12f * scale; 15 -> cx - 74f * scale; 16 -> cx - 78f * scale; 17, 21 -> cx - 104f * scale; 19 -> cx - 70f * scale; 20 -> cx - 92f * scale; 22 -> cx - 70f * scale; 23 -> cx - 34f * scale; 24 -> cx - 74f * scale; 26, 70, 71, 72 -> cx - 34f * scale; 73 -> cx - 68f * scale; 74 -> cx - 64f * scale; else -> cx - 62f * scale }
         val rightHandX = when (action) { 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; 13 -> cx + 12f * scale; 14 -> cx + 40f * scale; 15 -> cx + 72f * scale; 16 -> cx + 68f * scale; 17, 21 -> cx + 104f * scale; 19 -> cx + 112f * scale; 20 -> cx + 78f * scale; 22 -> cx + 66f * scale; 23 -> cx + 34f * scale; 24 -> cx + 82f * scale; 25 -> cx + 26f * scale; 26, 70, 71, 72 -> cx + 34f * scale; 73 -> cx + 90f * scale; 74 -> cx + 86f * scale; else -> cx + 62f * scale }
         paint.color = palette[1]
-        canvas.drawCircle(leftHandX, leftHandY, 9f * scale, paint)
-        canvas.drawCircle(rightHandX, rightHandY, 9f * scale, paint)
+        fun drawArticulatedHand(x: Float, y: Float, side: Float, isLeft: Boolean) {
+            val handColor = paint.color
+            val palmWidth = 12f * scale
+            val palmHeight = 15f * scale
+            val curl = when (action) {
+                26, 70, 71, 72 -> if (action == 71 && t > .94f) 0.18f else 0.78f
+                22 -> 0.30f + abs(kotlin.math.sin(phase * 3f)) * 0.30f
+                23 -> 0.12f
+                25 -> 0.58f
+                else -> 0.20f + abs(kotlin.math.sin(phase * 1.5f + if (isLeft) 0f else 1f)) * 0.12f
+            }
+            canvas.drawOval(RectF(x - palmWidth, y - palmHeight, x + palmWidth, y + palmHeight), paint)
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = 3.2f * scale
+            // Four separate finger strokes articulate from the palm; their spread
+            // and curl change with the task instead of ending in a round mitten.
+            for (finger in 0..3) {
+                val spread = (finger - 1.5f) * 5.2f * scale
+                val length = (13f - abs(finger - 1.5f) * 1.8f) * scale
+                val fan = (finger - 1.5f) * (1f - curl) * 3.2f * scale
+                val startX = x + spread * 0.52f
+                val startY = y - 7f * scale
+                val endX = startX + fan + side * (if (isLeft) -1f else 1f) * curl * 2.5f * scale
+                val endY = startY - length * (1f - curl * 0.42f)
+                canvas.drawLine(startX, startY, endX, endY, paint)
+                canvas.drawCircle(endX, endY, 1.8f * scale, paint)
+            }
+            // Opposing thumb gives the hand a readable pinch/grip silhouette.
+            val thumbDirection = if (isLeft) -1f else 1f
+            canvas.drawLine(
+                x + thumbDirection * 8f * scale, y - 1f * scale,
+                x + thumbDirection * (17f - curl * 5f) * scale, y + 5f * scale, paint
+            )
+            paint.color = handColor
+        }
+        drawArticulatedHand(leftHandX, leftHandY, -1f, true)
+        drawArticulatedHand(rightHandX, rightHandY, 1f, false)
 
         // Draw the key prop at the point of interaction so the action reads clearly,
         // rather than showing a generic pose with no visible object being used.
