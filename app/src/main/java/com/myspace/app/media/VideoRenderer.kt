@@ -44,15 +44,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
 
     suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 360, logoFile: File? = null): File {
         require(scenes.size in 8..10) { "A video must contain 8–10 scenes." }
-        scenes.forEach { scene ->
-            val imagePath = scene.imagePath
-            require(!imagePath.isNullOrBlank()) { "Scene ${scene.id} has no image path." }
-            val imageFile = File(imagePath)
-            require(imageFile.exists() && imageFile.length() > 0L) { "Scene ${scene.id} image file is missing or empty." }
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(imageFile.absolutePath, bounds)
-            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Scene ${scene.id} image is invalid; regenerate the scene visuals." }
-        }
+        // Scenes are rendered from narration and structured action prompts; still image files are not inputs.
 
         val audio = File(context.cacheDir, "my_space_narration_${System.currentTimeMillis()}.wav")
         var visualClips: List<VisualClip> = emptyList()
