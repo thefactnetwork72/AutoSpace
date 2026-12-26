@@ -2027,7 +2027,10 @@ class SceneIllustrator {
                 saved.designId, saved.outfitColor, saved.trousersColor, saved.accentColor,
                 runCatching { CharacterDesignLibrary.Accessory.valueOf(saved.accessory) }
                     .getOrDefault(CharacterDesignLibrary.Accessory.NONE)
-            )
+            ).also {
+                palette[1] = saved.skinToneColor
+                palette[2] = saved.hairColor
+            }
         } ?: throw IllegalStateException("Prepared character design is missing. Prepare the character before rendering.")
         CharacterDesignLibrary.applyPalette(palette, characterDesign)
         val phase = t * (Math.PI * 2.0).toFloat()
@@ -2899,7 +2902,8 @@ class SceneIllustrator {
             faceX + 37f * scale, headY + 19f * scale), 180f, 180f, true, paint)
 
         // Random preset signatures: varied hair, glasses, facial hair, headwear and clothing.
-        val archetypeIndex = (scene.characterSeed and Int.MAX_VALUE) % characterArchetypes.size
+        val archetypeIndex = preparedCharacterDesign?.hairStyle
+            ?: ((scene.characterSeed and Int.MAX_VALUE) % characterArchetypes.size)
         paint.color = palette[2]
         when (archetypeIndex % 6) {
             0 -> canvas.drawOval(RectF(faceX - 43f * scale, headY - 48f * scale, faceX - 20f * scale, headY + 20f * scale), paint)
