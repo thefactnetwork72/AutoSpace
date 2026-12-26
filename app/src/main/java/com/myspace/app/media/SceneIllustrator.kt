@@ -3099,6 +3099,64 @@ class SceneIllustrator {
     }
 
     /**
+     * Adds layered, continuously moving wave crests and ripples to water scenes.
+     * The lower-water clip keeps the motion away from the character and key story action.
+     */
+    private fun drawAnimatedWaterSurface(
+        canvas: Canvas, width: Int, height: Int, t: Float, prompt: String, paint: Paint
+    ) {
+        val water = listOf(
+            "river", "lake", "sea", "ocean", "water", "stream", "pond", "beach",
+            "नदी", "झील", "समुद्र", "पानी", "तालाब", "नाला", "समुद्र तट"
+        ).any(prompt::contains)
+        if (!water) return
+
+        val save = canvas.save()
+        val waterTop = height * 0.61f
+        canvas.clipRect(0f, waterTop, width.toFloat(), height.toFloat())
+        val phase = t * (Math.PI * 2.0).toFloat()
+
+        // Broad, low-contrast wave bands travel sideways at different speeds.
+        repeat(5) { band ->
+            val centerY = waterTop + height * (0.055f + band * 0.073f)
+            val amplitude = 5f + band * 1.7f
+            val offset = (t * (42f + band * 13f)) % (width * 0.42f)
+            val wave = Path().apply {
+                moveTo(-width * 0.1f, centerY)
+                var x = -width * 0.1f
+                while (x <= width * 1.1f) {
+                    val local = x + offset
+                    val y = centerY +
+                        kotlin.math.sin(local / (width * 0.105f) + phase * (0.72f + band * 0.08f)) * amplitude +
+                        kotlin.math.sin(local / (width * 0.047f) - phase * 0.43f) * 2.2f
+                    lineTo(x, y)
+                    x += 18f
+                }
+            }
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = 2.5f + band * 0.45f
+            paint.color = if (band % 2 == 0) 0x557FE4E8 else 0x4465C5D6
+            canvas.drawPath(wave, paint)
+        }
+
+        // Short highlights slide and rise/fall subtly, giving each ripple its own motion.
+        paint.style = Paint.Style.FILL
+        repeat(  36 ) { i ->
+            val lane = i % 11
+            val x = (i * 73f + t * (58f + lane * 7f)) % (width + 100f) - 50f
+            val baseY = waterTop + height * (0.035f + lane * 0.078f)
+            val y = baseY + kotlin.math.sin(phase + i * 0.83f) * (2.5f + lane % 3)
+            val length = 18f + (i % 5) * 8f
+            paint.color = if (i % 3 == 0) 0x99E5FFFF.toInt() else 0x668CE0E9
+            canvas.drawRoundRect(RectF(x, y, x + length, y + 2.4f + (i % 2)), 2f, 2f, paint)
+        }
+        paint.style = Paint.Style.FILL
+        paint.strokeWidth = 1f
+        canvas.restoreToCount(save)
+    }
+
+    /**
      * Creates a low-memory sequence of illustrated frames from the spoken narration.
      * The scene meaning is inferred from the narration, then motion is layered over
      * one reusable background. Frames are written one at a time (never retained in RAM).
@@ -3341,6 +3399,7 @@ class SceneIllustrator {
                 }
                 drawDepthForeground(canvas, base.width, base.height, t, narration, p)
                 drawWindDrivenVegetation(canvas, base.width, base.height, t, narration, p)
+                drawAnimatedWaterSurface(canvas, base.width, base.height, t, narration, p)
                 when (weather) {
                     1 -> {
                         p.color = 0xBBFFFFFF.toInt()
