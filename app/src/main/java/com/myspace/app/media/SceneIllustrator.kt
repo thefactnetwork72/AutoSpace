@@ -2071,18 +2071,24 @@ class SceneIllustrator {
         fun drawArticulatedArm(sx: Float, sy: Float, ex: Float, ey: Float) {
             val dx = ex - sx
             val dy = ey - sy
-            val length = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+            val targetLength = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
             val side = if (ex < cx) -1f else 1f
-            // Under load, elbows tuck inward and sit slightly lower, while
-            // the wrist remains anchored to the prop's grip point.
-            val gestureFlex = (abs(motion.armReach) * 0.035f + abs(motion.armLift) * 0.025f)
-                .coerceIn(0f, 9f * scale)
-            val bend = (length * 0.16f + gestureFlex + 13f * scale * liftStrain)
-                .coerceIn(10f * scale, 43f * scale)
-            val elbowX = (sx + ex) * 0.5f - (dy / length) * bend * side -
-                side * (8f * scale * liftStrain)
-            val elbowY = (sy + ey) * 0.5f + (dx / length) * bend * side +
-                5f * scale * liftStrain
+            // Two-bone inverse kinematics keeps upper arm and forearm
+            // connected with stable proportions while the wrist follows
+            // the animated target. This avoids a sliding, stretched elbow.
+            val upperLength = targetLength * 0.54f
+            val lowerLength = targetLength * 0.46f
+            val maxReach = upperLength + lowerLength - 0.5f * scale
+            val minReach = abs(upperLength - lowerLength) + 0.5f * scale
+            val solvedLength = targetLength.coerceIn(minReach, maxReach.coerceAtLeast(minReach + 0.1f))
+            val ux = dx / targetLength
+            val uy = dy / targetLength
+            val along = ((upperLength * upperLength - lowerLength * lowerLength +
+                solvedLength * solvedLength) / (2f * solvedLength)).coerceIn(0f, upperLength)
+            val perpendicular = kotlin.math.sqrt((upperLength * upperLength - along * along).coerceAtLeast(0f))
+            val bendSide = side * (1f + liftStrain * 0.12f)
+            val elbowX = sx + ux * along - uy * perpendicular * bendSide
+            val elbowY = sy + uy * along + ux * perpendicular * bendSide
             paint.strokeCap = Paint.Cap.ROUND
             paint.strokeWidth = (18f + 1.8f * liftStrain) * scale
             canvas.drawLine(sx, sy, elbowX, elbowY, paint)
