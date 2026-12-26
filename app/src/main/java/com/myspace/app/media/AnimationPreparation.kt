@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 10,
+    val schemaVersion: Int = 11,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -308,14 +308,14 @@ object AnimationPreparation {
                     leftAnkleY = -12f - frame.leftFootLift,
                     rightAnkleX = 20f + frame.rightFootOffset,
                     rightAnkleY = -12f - frame.rightFootLift,
-                    leftElbowX = if (actionId == 7) -53f else if (actionId == 6) -66f else (-44f + (-62f + frame.stride * 0.72f)) * 0.5f,
-                    leftElbowY = if (actionId == 7) -156.5f else if (actionId == 6) -170.5f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 4f else -198f + ((-118f - frame.alternating * 7f) - -198f) * 0.55f,
-                    rightElbowX = if (actionId == 7) 56f else if (actionId == 6) 66f else (44f + (62f - frame.stride * 0.72f)) * 0.5f,
-                    rightElbowY = if (actionId == 7) -238f else if (actionId == 6) -170.5f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 4f else -198f + ((-118f + frame.alternating * 7f) - -198f) * 0.55f,
-                    leftWristX = if (actionId == 7) -62f else if (actionId == 6) -88f else -62f + frame.stride * 0.72f,
-                    leftWristY = if (actionId == 7) -115f else if (actionId == 6) -143f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f else -118f - frame.alternating * 7f,
-                    rightWristX = if (actionId == 7) 72f else if (actionId == 6) 88f else 62f - frame.stride * 0.72f,
-                    rightWristY = if (actionId == 7) -278f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 13f else if (actionId == 6) -143f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f else -118f + frame.alternating * 7f
+                    leftElbowX = when (actionId) { 7 -> -53f; 6 -> -66f; 13 -> -55f; 14 -> -53f; else -> (-44f + (-62f + frame.stride * 0.72f)) * 0.5f },
+                    leftElbowY = when (actionId) { 7 -> -156.5f; 6 -> -170.5f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 4f; 13 -> -156f; 14 -> -147f; else -> -198f + ((-118f - frame.alternating * 7f) - -198f) * 0.55f },
+                    rightElbowX = when (actionId) { 7 -> 56f; 6 -> 66f; 13 -> 55f; 14 -> 42f; else -> (44f + (62f - frame.stride * 0.72f)) * 0.5f },
+                    rightElbowY = when (actionId) { 7 -> -238f; 6 -> -170.5f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 4f; 13 -> -156f; 14 -> -170f; else -> -198f + ((-118f + frame.alternating * 7f) - -198f) * 0.55f },
+                    leftWristX = when (actionId) { 7 -> -62f; 6 -> -88f; 13 -> -12f; 14 -> -62f; else -> -62f + frame.stride * 0.72f },
+                    leftWristY = when (actionId) { 7 -> -115f; 6 -> -143f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f; 13 -> -136f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 2f; 14 -> -97f; else -> -118f - frame.alternating * 7f },
+                    rightWristX = when (actionId) { 7 -> 72f; 6 -> 88f; 13 -> 12f; 14 -> 40f; else -> 62f - frame.stride * 0.72f },
+                    rightWristY = when (actionId) { 7 -> -278f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 13f; 6 -> -143f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f; 13 -> -136f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 2f; 14 -> -142f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 1.5f; else -> -118f + frame.alternating * 7f }
                 )
             }
 
@@ -392,7 +392,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..10) {
+            require(blueprint.schemaVersion in 1..11) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
