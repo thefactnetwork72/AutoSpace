@@ -3477,18 +3477,91 @@ class SceneIllustrator {
      * The scene meaning is inferred from the narration, then motion is layered over
      * one reusable background. Frames are written one at a time (never retained in RAM).
      */
+    /** Rebuilds the scene environment from moving vector layers on every frame. */
+    private fun drawAnimatedSceneWorld(
+        canvas: Canvas, width: Int, height: Int, t: Float, narration: String,
+        environment: String, visual: String, paint: Paint, seed: Int
+    ) {
+        val prompt = "$narration $environment $visual".lowercase()
+        val night = listOf("night", "midnight", "dark", "stars", "moon", "रात", "अंधेरा", "चाँद").any(prompt::contains)
+        val indoor = listOf("room", "house", "home", "office", "classroom", "stage", "concert", "studio", "कमरा", "घर", "मंच").any(prompt::contains)
+        val city = listOf("city", "town", "street", "building", "urban", "road", "market", "शहर", "सड़क", "बाजार").any(prompt::contains)
+        val water = listOf("sea", "ocean", "river", "lake", "beach", "water", "boat", "समुद्र", "नदी", "झील", "पानी").any(prompt::contains)
+        val nature = listOf("forest", "mountain", "hill", "village", "field", "garden", "जंगल", "पहाड़", "गाँव", "खेत", "बगीचा").any(prompt::contains)
+        val top = if (indoor) 0xFF35434D.toInt() else if (night) 0xFF111B39.toInt() else 0xFF69AFCB.toInt()
+        val bottom = if (indoor) 0xFF8A7667.toInt() else if (night) 0xFF293A50.toInt() else 0xFFB9D9CE.toInt()
+        paint.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), top, bottom, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        paint.shader = null
+        if (indoor) {
+            paint.color = 0xFF5C514A.toInt()
+            canvas.drawRect(0f, height * 0.70f, width.toFloat(), height.toFloat(), paint)
+            paint.color = 0xFFB79B78.toInt()
+            canvas.drawRect(0f, height * 0.685f, width.toFloat(), height * 0.705f, paint)
+            val beamX = ((t * 1.35f + (seed and 255) / 255f) % 1.4f - 0.2f) * width
+            paint.shader = LinearGradient(beamX, 0f, beamX + width * 0.32f, height * 0.72f, 0x00FFF0C0, 0x22FFF0C0, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, width.toFloat(), height * 0.72f, paint)
+            paint.shader = null
+        } else {
+            if (!night) repeat(5) { n ->
+                val x = ((n * width * 0.27f + t * width * (0.42f + n * 0.10f)) % (width + 240f)) - 120f
+                val y = height * (0.10f + (n % 3) * 0.085f)
+                paint.color = 0x55FFFFFF
+                canvas.drawOval(RectF(x, y, x + width * 0.20f, y + height * 0.035f), paint)
+                canvas.drawOval(RectF(x + width * 0.045f, y - height * 0.025f, x + width * 0.14f, y + height * 0.055f), paint)
+            }
+            if (night) repeat(40) { n ->
+                val x = (n * 83f) % width
+                val y = (n * 137f) % (height * 0.58f).toInt().coerceAtLeast(1)
+                val alpha = (100 + 100 * (0.5f + 0.5f * kotlin.math.sin(t * 6.28f + n))).toInt()
+                paint.color = (alpha shl 24) or 0x00FFFFFF
+                canvas.drawCircle(x, y, 1.5f + n % 3, paint)
+            }
+            val horizon = height * 0.69f
+            val drift = kotlin.math.sin(t * 6.28f).toFloat() * width * 0.012f
+            paint.color = if (nature) 0xFF426F55.toInt() else if (city) 0xFF647783.toInt() else 0xFF6F9A88.toInt()
+            val hills = Path().apply {
+                moveTo(0f, horizon); lineTo(width * 0.18f + drift, height * 0.48f)
+                lineTo(width * 0.42f - drift, height * 0.60f); lineTo(width * 0.68f + drift, height * 0.45f)
+                lineTo(width.toFloat(), height * 0.62f); lineTo(width.toFloat(), height.toFloat()); lineTo(0f, height.toFloat()); close()
+            }
+            canvas.drawPath(hills, paint)
+            if (city) repeat(7) { n ->
+                val bw = width * (0.07f + (n % 3) * 0.025f)
+                val x = n * width * 0.16f - (t * width * 0.025f % (width * 0.16f))
+                val bh = height * (0.12f + (n % 4) * 0.045f)
+                paint.color = 0xFF52636F.toInt()
+                canvas.drawRect(x, horizon - bh, x + bw, horizon, paint)
+                paint.color = if (night) 0xFFFFD88A.toInt() else 0x88D8E8D8.toInt()
+                repeat(3) { row ->
+                    val wy = horizon - bh + row * height * 0.035f
+                    canvas.drawRect(x + bw * 0.22f, wy, x + bw * 0.34f, wy + height * 0.018f, paint)
+                }
+            }
+            paint.color = if (water) 0xFF287F98.toInt() else if (nature) 0xFF315D45.toInt() else 0xFF526D61.toInt()
+            canvas.drawRect(0f, height * 0.78f, width.toFloat(), height.toFloat(), paint)
+            if (water) repeat(30) { n ->
+                val x = (n * 61f + t * width * (0.16f + (n % 5) * 0.018f)) % (width + 90f) - 45f
+                val y = height * (0.80f + (n % 12) * 0.017f)
+                paint.color = 0x99C7F2F0.toInt()
+                canvas.drawRoundRect(RectF(x, y, x + width * (0.045f + (n % 3) * 0.012f), y + 3f), 3f, 3f, paint)
+            } else repeat(24) { n ->
+                val x = (n * 53f - t * width * (0.10f + (n % 4) * 0.025f)) % (width + 60f)
+                val y = height * (0.82f + (n % 8) * 0.022f)
+                paint.color = 0x557FE0A0
+                canvas.drawLine(x, y, x + width * 0.035f, y - 2f, paint)
+            }
+        }
+    }
+
     fun renderAnimatedFrames(
         scene: Scene, outputDir: File, durationMs: Long, fps: Int = 8,
         style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR,
         logoFile: File? = null, targetWidth: Int = 720, targetHeight: Int = 1280
     ): List<Pair<File, Long>> {
         outputDir.mkdirs()
-        val baseFile = File(outputDir, "base_${scene.id}.png")
-        // Render background only: the animated subject is drawn once per frame below.
-        // This prevents the static pose from showing through or ghosting behind motion.
-        create(scene, baseFile, includeStaticSubject = false, style = style, includeSceneElements = false, targetWidth = targetWidth, targetHeight = targetHeight)
-        val base = android.graphics.BitmapFactory.decodeFile(baseFile.absolutePath)
-            ?: throw IllegalStateException("Could not decode illustrated scene.")
+        // Export uses animated vector layers only; no still scene image is created or decoded.
+        val base = Bitmap.createBitmap(targetWidth.coerceAtLeast(180), targetHeight.coerceAtLeast(320), Bitmap.Config.ARGB_8888)
         val safeFps = fps.coerceIn(25, 30)
         val frameCount = ((durationMs.coerceAtLeast(1L) * safeFps) / 1000L).toInt().coerceIn(1, 3_600)
         val frameDuration = durationMs / frameCount
@@ -3647,8 +3720,8 @@ class SceneIllustrator {
                     (base.width + sw) / 2f + panX,
                     (base.height + sh) / 2f + panY
                 )
-                canvas.drawBitmap(base, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
                 val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                drawAnimatedSceneWorld(canvas, base.width, base.height, t, narration, scene.environmentDescription, scene.visualPrompt, p, scene.id)
                 when (profile) {
                     1 -> { // forward journey: drifting depth particles and moving ground light
                         repeat(16) { n ->
@@ -3786,7 +3859,6 @@ class SceneIllustrator {
             }
         } finally {
             base.recycle()
-            baseFile.delete()
         }
         return frames
     }
