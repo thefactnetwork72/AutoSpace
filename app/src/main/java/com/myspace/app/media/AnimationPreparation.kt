@@ -123,7 +123,11 @@ data class PreparedCharacterJointFrame(
     val leftElbowX: Float = 0f,
     val leftElbowY: Float = 0f,
     val rightElbowX: Float = 0f,
-    val rightElbowY: Float = 0f
+    val rightElbowY: Float = 0f,
+    val leftWristX: Float = 0f,
+    val leftWristY: Float = 0f,
+    val rightWristX: Float = 0f,
+    val rightWristY: Float = 0f
 )
 
 @Serializable
@@ -307,7 +311,11 @@ object AnimationPreparation {
                     leftElbowX = (-44f + (-62f + frame.stride * 0.72f)) * 0.5f,
                     leftElbowY = -198f + ((-118f - frame.alternating * 7f) - -198f) * 0.55f,
                     rightElbowX = (44f + (62f - frame.stride * 0.72f)) * 0.5f,
-                    rightElbowY = -198f + ((-118f + frame.alternating * 7f) - -198f) * 0.55f
+                    rightElbowY = -198f + ((-118f + frame.alternating * 7f) - -198f) * 0.55f,
+                    leftWristX = -62f + frame.stride * 0.72f,
+                    leftWristY = -118f - frame.alternating * 7f,
+                    rightWristX = 62f - frame.stride * 0.72f,
+                    rightWristY = -118f + frame.alternating * 7f
                 )
             }
 
