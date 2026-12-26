@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 7,
+    val schemaVersion: Int = 8,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -33,6 +33,7 @@ data class PreparedAnimationScene(
     val preparedPropIds: List<String> = emptyList(),
     val preparedPropAssets: List<PreparedPropAsset> = emptyList(),
     val characterMotionFrames: List<PreparedCharacterMotionFrame> = emptyList(),
+    val characterJointFrames: List<PreparedCharacterJointFrame> = emptyList(),
     val interactionFrames: List<PreparedInteractionFrame> = emptyList(),
     val environmentDescription: String,
     val preparedEnvironment: PreparedEnvironmentBlueprint,
@@ -106,6 +107,19 @@ data class PreparedCharacterMotionFrame(
     val rightFootOffset: Float,
     val leftFootLift: Float,
     val rightFootLift: Float
+)
+
+@Serializable
+data class PreparedCharacterJointFrame(
+    val progress: Float,
+    val leftKneeX: Float,
+    val leftKneeY: Float,
+    val rightKneeX: Float,
+    val rightKneeY: Float,
+    val leftAnkleX: Float,
+    val leftAnkleY: Float,
+    val rightAnkleX: Float,
+    val rightAnkleY: Float
 )
 
 @Serializable
@@ -275,6 +289,20 @@ object AnimationPreparation {
                 )
             }
 
+            val characterJointFrames = characterMotionFrames.map { frame ->
+                PreparedCharacterJointFrame(
+                    progress = frame.progress,
+                    leftKneeX = -28f + frame.leftFootOffset * 0.42f,
+                    leftKneeY = -82f - frame.leftFootLift * 0.35f,
+                    rightKneeX = 28f + frame.rightFootOffset * 0.42f,
+                    rightKneeY = -82f - frame.rightFootLift * 0.35f,
+                    leftAnkleX = -20f + frame.leftFootOffset,
+                    leftAnkleY = -12f - frame.leftFootLift,
+                    rightAnkleX = 20f + frame.rightFootOffset,
+                    rightAnkleY = -12f - frame.rightFootLift
+                )
+            }
+
             val interactionFrames = illustrator.prepareInteractionFrames(
                 scene, actionId, characterMotionFrames
             )
@@ -301,6 +329,7 @@ object AnimationPreparation {
                 preparedPropIds = illustrator.preparePropIds(scene),
                 preparedPropAssets = preparedProps,
                 characterMotionFrames = characterMotionFrames,
+                characterJointFrames = characterJointFrames,
                 interactionFrames = interactionFrames,
                 environmentDescription = scene.environmentDescription,
                 preparedEnvironment = preparedEnvironment,
@@ -347,7 +376,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..7) {
+            require(blueprint.schemaVersion in 1..8) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
