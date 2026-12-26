@@ -3148,7 +3148,7 @@ class SceneIllustrator {
             val baseY = waterTop + height * (0.035f + lane * 0.078f)
             val y = baseY + kotlin.math.sin(phase + i * 0.83f) * (2.5f + lane % 3)
             val length = 18f + (i % 5) * 8f
-            paint.color = if (i % 3 == 0) 0x99E5FFFF.toInt() else 0x668CE0E9
+            paint.color = if (i % 3 == 0) 0x99E5FFFF.toInt() else 0x668CE0E9.toInt()
             canvas.drawRoundRect(RectF(x, y, x + length, y + 2.4f + (i % 2)), 2f, 2f, paint)
         }
         paint.style = Paint.Style.FILL
