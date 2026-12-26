@@ -1721,6 +1721,10 @@ class SceneIllustrator {
         }
         val palette = characterPalette(scene.characterSeed)
         val phase = t * (Math.PI * 2.0).toFloat()
+        val turningCue = listOf("turn", "turning", "turns", "turn around", "turns around", "मुड़", "मोड़", "घूम", "घूमता", "घूमती").any(prompt::contains)
+        val turnEnvelope = kotlin.math.sin(Math.PI.toFloat() * t)
+        val turnDirection = if ((prompt.hashCode() and 1) == 0) 1f else -1f
+        val turnAngle = if (turningCue) turnDirection * turnEnvelope * 9f else 0f
         // Use the action engine's cadence for gestures too, so hands, torso,
         // feet and props no longer drift out of sync on repeated actions.
         val wave = motion.alternating
@@ -1905,7 +1909,7 @@ class SceneIllustrator {
         // Rotate the complete upper-body rig around the hips so torso, shoulders,
         // articulated arms, held props and head share one coherent lean.
         canvas.save()
-        canvas.rotate((lean * 0.16f).coerceIn(-2.5f, 2.5f), cx, hip)
+        canvas.rotate((lean * 0.16f).coerceIn(-2.5f, 2.5f) + turnAngle, cx, hip)
         paint.color = palette[0]
         val torso = Path().apply {
             moveTo(cx - 52f * scale + lean, shoulder + bob)
@@ -2126,8 +2130,11 @@ class SceneIllustrator {
             else -> {
                 val armSwing = when (action) { 1 -> stride * 0.72f; 2 -> stride * 0.82f; else -> wave * 9f }
                 val lift = if (action == 3) 8f else 0f
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 62f * scale - armSwing, ground - (118f - lift) * scale)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 62f * scale + armSwing, ground - (118f - lift) * scale)
+                val walkArmLift = if (action == 1 || action == 2) wave * 7f * scale else 0f
+                // Arms swing opposite the legs: when the left leg advances,
+                // the right arm advances, helping the gait read as balanced.
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 62f * scale + armSwing, ground - (118f - lift) * scale - walkArmLift)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 62f * scale - armSwing, ground - (118f - lift) * scale + walkArmLift)
             }
         }
 
