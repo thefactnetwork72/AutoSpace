@@ -2131,8 +2131,8 @@ class SceneIllustrator {
             paint.strokeWidth = 18f * scale
             if (liftStrain > 0.05f) {
                 // A short wrist crease suggests the hand is bracing the load.
-                val nx = -dy / length
-                val ny = dx / length
+                val nx = -dy / targetLength
+                val ny = dx / targetLength
                 paint.strokeWidth = 2.8f * scale
                 canvas.drawLine(ex - nx * 7f * scale, ey - ny * 7f * scale,
                     ex + nx * 7f * scale, ey + ny * 7f * scale, paint)
