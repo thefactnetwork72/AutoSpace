@@ -2015,23 +2015,30 @@ class SceneIllustrator {
         // A restrained range of wide/medium/closer character framing keeps the
         // subject readable while avoiding identical full-body framing in every shot.
         val subjectZoom = floatArrayOf(1.02f, 1.10f, 1.16f, 1.06f, 1.12f)[composition]
-        canvas.scale(subjectZoom, subjectZoom, cx, ground)
+        val savedAppearance = preparedCharacterDesign
+            ?: throw IllegalStateException("Prepared character design is missing. Prepare the character before rendering.")
+        // Character proportions are compiled and stored before rendering. Apply the
+        // saved age/build dimensions here; never infer a new body type in the renderer.
+        canvas.scale(
+            subjectZoom * savedAppearance.bodyWidthScale.coerceIn(0.82f, 1.22f),
+            subjectZoom * savedAppearance.bodyHeightScale.coerceIn(0.62f, 1.05f),
+            cx, ground
+        )
         if (style == IllustrationStyle.STICK_FIGURE) {
             drawStickFigure(canvas, cx, ground, scale, t, action, paint)
             canvas.restore()
             return
         }
         val palette = characterPalette(scene.characterSeed)
-        val characterDesign = preparedCharacterDesign?.let { saved ->
-            CharacterDesignLibrary.Design(
-                saved.designId, saved.outfitColor, saved.trousersColor, saved.accentColor,
-                runCatching { CharacterDesignLibrary.Accessory.valueOf(saved.accessory) }
-                    .getOrDefault(CharacterDesignLibrary.Accessory.NONE)
-            ).also {
-                palette[1] = saved.skinToneColor
-                palette[2] = saved.hairColor
-            }
-        } ?: throw IllegalStateException("Prepared character design is missing. Prepare the character before rendering.")
+        val characterDesign = CharacterDesignLibrary.Design(
+            savedAppearance.designId, savedAppearance.outfitColor, savedAppearance.trousersColor,
+            savedAppearance.accentColor,
+            runCatching { CharacterDesignLibrary.Accessory.valueOf(savedAppearance.accessory) }
+                .getOrDefault(CharacterDesignLibrary.Accessory.NONE)
+        ).also {
+            palette[1] = savedAppearance.skinToneColor
+            palette[2] = savedAppearance.hairColor
+        }
         CharacterDesignLibrary.applyPalette(palette, characterDesign)
         val phase = t * (Math.PI * 2.0).toFloat()
         val turningCue = listOf("turn", "turning", "turns", "turn around", "turns around", "मुड़", "मोड़", "घूम", "घूमता", "घूमती").any(prompt::contains)
