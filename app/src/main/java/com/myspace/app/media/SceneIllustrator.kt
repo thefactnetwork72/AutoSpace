@@ -621,6 +621,55 @@ class SceneIllustrator {
         "nature_nest|bird nest,घोंसला|nature",
         "nature_fallen_leaves|fallen leaves,सूखे पत्ते|nature",
     )
+    /** Resolve story props during preparation so rendering consumes a saved manifest. */
+    fun preparePropIds(scene: Scene): List<String> {
+        val prompt = listOf(
+            scene.narration, scene.visualPrompt, scene.actionDescription,
+            scene.subjectDescription, scene.objectDescriptions.joinToString(" "),
+            scene.environmentDescription
+        ).joinToString(" ").lowercase()
+        val explicitKeywords = linkedMapOf(
+            "bicycle" to listOf("bicycle", "bike", "cycling", "cycle", "साइकिल", "साइकल"),
+            "box" to listOf("cardboard box", "box", "carton", "package", "crate", "डिब्बा", "बक्सा", "कार्टन"),
+            "book" to listOf("book", "किताब", "पुस्तक"),
+            "laptop" to listOf("laptop", "computer", "कंप्यूटर"),
+            "phone" to listOf("phone", "mobile", "फोन", "मोबाइल"),
+            "bag" to listOf("bag", "backpack", "बैग", "झोला"),
+            "car" to listOf("car", "vehicle", "गाड़ी", "कार"),
+            "boat" to listOf("boat", "ship", "नाव", "जहाज"),
+            "ball" to listOf("ball", "football", "गेंद"),
+            "umbrella" to listOf("umbrella", "छाता"),
+            "cup" to listOf("cup", "tea", "coffee", "कप", "चाय"),
+            "clock" to listOf("clock", "घड़ी"),
+            "house" to listOf("house", "home", "घर", "मकान"),
+            "camera" to listOf("camera", "कैमरा"),
+            "guitar" to listOf("guitar", "गिटार"),
+            "basket" to listOf("basket", "टोकरी"),
+            "suitcase" to listOf("suitcase", "सूटकेस"),
+            "motorcycle" to listOf("motorcycle", "motorbike", "मोटरसाइकिल"),
+            "train" to listOf("train", "रेल", "ट्रेन"),
+            "airplane" to listOf("airplane", "plane", "हवाई जहाज"),
+            "tractor" to listOf("tractor", "ट्रैक्टर"),
+            "chair" to listOf("chair", "कुर्सी"),
+            "sofa" to listOf("sofa", "couch", "सोफा")
+        )
+        val matches = (explicitKeywords.mapNotNull { (id, words) ->
+            if (words.any { prompt.contains(it) }) id else null
+        } + expandedObjectCatalog.mapNotNull { entry ->
+            val parts = entry.split('|')
+            val id = parts.firstOrNull().orEmpty()
+            val words = parts.getOrNull(1).orEmpty().split(',')
+            if (words.any { it.isNotBlank() && prompt.contains(it.lowercase()) }) id else null
+        }).distinct()
+        return matches.sortedBy { id ->
+            val words = explicitKeywords[id].orEmpty() +
+                expandedObjectCatalog.firstOrNull { it.startsWith("$id|") }
+                    ?.split('|')?.getOrNull(1)?.split(',').orEmpty()
+            words.mapNotNull { prompt.indexOf(it.lowercase()).takeIf { at -> at >= 0 } }.minOrNull()
+                ?: Int.MAX_VALUE
+        }.take(8)
+    }
+
     fun create(scene: Scene, output: File, includeStaticSubject: Boolean = true, style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR, includeSceneElements: Boolean = true, targetWidth: Int = 720, targetHeight: Int = 1280) {
         output.parentFile?.mkdirs()
         val width = targetWidth.coerceAtLeast(180)
@@ -966,7 +1015,7 @@ class SceneIllustrator {
 
 
     /** Draws scene-relevant objects with deterministic variation for each scene. */
-    private fun drawSceneProps(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, indoor: Boolean, sceneId: Int, t: Float) {
+    private fun drawSceneProps(c: Canvas, p: Paint, prompt: String, w: Int, h: Int, indoor: Boolean, sceneId: Int, t: Float, preparedPropIds: List<String> = emptyList()) {
         val groups = listOf(
             "book" to listOf("book", "study", "school", "student", "library", "read"),
             "laptop" to listOf("laptop", "computer", "office", "work", "technology"),
@@ -1023,7 +1072,7 @@ class SceneIllustrator {
         val candidates = (groups.filter { (_, words) -> words.any(prompt::contains) }.map { it.first } + expandedMatches).distinct()
         // Prioritize objects by where they are first mentioned in the story text.
         // The old catalogue-order take(3) could silently discard late entries such as bicycles.
-        val selectedProps = candidates.sortedBy { prop ->
+        val selectedProps = if (preparedPropIds.isNotEmpty()) preparedPropIds.distinct().take(8) else candidates.sortedBy { prop ->
             val groupWords = groups.firstOrNull { it.first == prop }?.second.orEmpty()
             val catalogWords = expandedObjectCatalog.firstOrNull { it.startsWith("$prop|") }
                 ?.split('|')?.getOrNull(1)?.split(',').orEmpty()
@@ -3819,7 +3868,8 @@ class SceneIllustrator {
         style: IllustrationStyle = IllustrationStyle.FLAT_VECTOR,
         logoFile: File? = null, targetWidth: Int = 720, targetHeight: Int = 1280,
         preparedActionId: Int? = null,
-        preparedMotionBeats: List<AnimationMotionBeat> = emptyList()
+        preparedMotionBeats: List<AnimationMotionBeat> = emptyList(),
+        preparedPropIds: List<String> = emptyList()
     ): List<Pair<File, Long>> {
         outputDir.mkdirs()
         // Export uses animated vector layers only; no still scene image is created or decoded.
@@ -4106,7 +4156,7 @@ class SceneIllustrator {
                 canvas.save()
                 canvas.translate((base.width - sw) / 2f + panX, (base.height - sh) / 2f + panY)
                 canvas.scale(zoom, zoom)
-                drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t)
+                drawSceneProps(canvas, p, prompt, base.width, base.height, indoor, scene.id, t, preparedPropIds)
                 canvas.save(); canvas.scale(base.width / 720f, base.height / 1280f)
                 drawNarratedInteractionObject(canvas, p, scene, action, actionT)
                 canvas.restore()
