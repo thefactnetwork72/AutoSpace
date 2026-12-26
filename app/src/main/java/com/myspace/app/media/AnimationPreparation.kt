@@ -33,6 +33,7 @@ data class PreparedAnimationScene(
     val preparedPropIds: List<String> = emptyList(),
     val preparedPropAssets: List<PreparedPropAsset> = emptyList(),
     val characterMotionFrames: List<PreparedCharacterMotionFrame> = emptyList(),
+    val interactionFrames: List<PreparedInteractionFrame> = emptyList(),
     val environmentDescription: String,
     val contactProgress: Float,
     val motionBeats: List<AnimationMotionBeat>
@@ -66,6 +67,13 @@ data class PreparedCharacterMotionFrame(
     val rightFootOffset: Float,
     val leftFootLift: Float,
     val rightFootLift: Float
+)
+
+@Serializable
+data class PreparedInteractionFrame(
+    val progress: Float,
+    val handX: Float,
+    val handY: Float
 )
 
 @Serializable
@@ -121,6 +129,10 @@ object AnimationPreparation {
                 )
             }
 
+            val interactionFrames = illustrator.prepareInteractionFrames(
+                scene, actionId, characterMotionFrames
+            )
+
             val preparedProps = illustrator.preparePropAssets(scene).map { asset ->
                 val assetDir = File(
                     destination.parentFile ?: destination.absoluteFile.parentFile,
@@ -143,6 +155,7 @@ object AnimationPreparation {
                 preparedPropIds = illustrator.preparePropIds(scene),
                 preparedPropAssets = preparedProps,
                 characterMotionFrames = characterMotionFrames,
+                interactionFrames = interactionFrames,
                 environmentDescription = scene.environmentDescription,
                 contactProgress = contact,
                 motionBeats = listOf(
