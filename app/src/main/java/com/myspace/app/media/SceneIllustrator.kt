@@ -3162,6 +3162,102 @@ class SceneIllustrator {
     }
 
     /**
+     * Animates low shrubs, flexible flower stems, leaves and petals in outdoor scenes.
+     * Stems stay rooted while foliage follows a soft, staggered breeze.
+     */
+    private fun drawSwayingShrubsAndFlowers(
+        canvas: Canvas, width: Int, height: Int, t: Float, prompt: String, paint: Paint
+    ) {
+        val nature = listOf(
+            "forest", "woodland", "jungle", "grove", "garden", "park", "village",
+            "farm", "field", "meadow", "flower", "flowers", "shrub", "bush",
+            "पेड़", "जंगल", "बगीचा", "उद्यान", "गाँव", "खेत", "फूल", "झाड़ी", "पौधा"
+        ).any(prompt::contains)
+        if (!nature) return
+
+        val breeze = kotlin.math.sin(t * Math.PI * 2.0).toFloat()
+        val gust = kotlin.math.sin(t * Math.PI * 4.0 + 1.1).toFloat()
+        // Side-framing shrubs keep the central narrated action unobstructed.
+        repeat(10) { i ->
+            val side = if (i % 2 == 0) 1f else -1f
+            val column = i / 2
+            val x = if (side > 0f) width * (0.035f + column * 0.035f)
+                    else width * (0.965f - column * 0.035f)
+            val baseY = height * (0.86f + (i % 3) * 0.025f)
+            val radius = width * (0.025f + (i % 3) * 0.006f)
+            val sway = breeze * (3.5f + (i % 4) * 1.2f) + gust * 1.4f
+            paint.style = Paint.Style.FILL
+            paint.color = if (i % 2 == 0) 0xFF356844.toInt() else 0xFF477A48.toInt()
+            canvas.drawOval(RectF(x - radius + sway, baseY - radius * 1.25f,
+                x + radius + sway, baseY + radius * 0.45f), paint)
+            paint.color = 0xFF5A8B50.toInt()
+            canvas.drawOval(RectF(x - radius * 0.7f - sway * 0.35f, baseY - radius * 0.85f,
+                x + radius * 0.35f - sway * 0.35f, baseY + radius * 0.1f), paint)
+        }
+
+        val flowerTerms = listOf("flower", "flowers", "blossom", "rose", "tulip", "sunflower",
+            "फूल", "गुलाब", "कमल", "खिल")
+        if (flowerTerms.none(prompt::contains)) {
+            paint.style = Paint.Style.FILL
+            paint.strokeWidth = 1f
+            return
+        }
+
+        repeat(7) { i ->
+            val x = width * (0.12f + i * 0.125f)
+            val baseY = height * (0.88f - (i % 3) * 0.018f)
+            val stemHeight = height * (0.075f + (i % 3) * 0.012f)
+            val phase = i * 0.91f
+            val sway = breeze * (4f + (i % 3) * 1.8f) + gust * 1.3f
+            val tipX = x + sway
+            val tipY = baseY - stemHeight
+
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = 2.2f
+            paint.color = 0xFF3E7847.toInt()
+            val stem = Path().apply {
+                moveTo(x, baseY)
+                quadTo(x + sway * 0.35f, baseY - stemHeight * 0.55f, tipX, tipY)
+            }
+            canvas.drawPath(stem, paint)
+
+            paint.style = Paint.Style.FILL
+            paint.color = 0xFF4D8B4B.toInt()
+            canvas.save()
+            canvas.rotate(sway * 1.8f, x + sway * 0.35f, baseY - stemHeight * 0.55f)
+            canvas.drawOval(RectF(x - 10f, baseY - stemHeight * 0.63f,
+                x + 1f, baseY - stemHeight * 0.43f), paint)
+            canvas.drawOval(RectF(x + 1f, baseY - stemHeight * 0.78f,
+                x + 12f, baseY - stemHeight * 0.58f), paint)
+            canvas.restore()
+
+            // Petals rotate gently around the moving flower head, not around the screen.
+            canvas.save()
+            canvas.rotate(sway * 1.35f + kotlin.math.sin(t * Math.PI * 2.0 + phase).toFloat() * 3f,
+                tipX, tipY)
+            paint.color = when (i % 4) {
+                0 -> 0xFFFFC5D2.toInt()
+                1 -> 0xFFFFD66E.toInt()
+                2 -> 0xFFE9C4FF.toInt()
+                else -> 0xFFFFE8B0.toInt()
+            }
+            repeat(5) { petal ->
+                val angle = petal * 72f
+                canvas.save()
+                canvas.rotate(angle, tipX, tipY)
+                canvas.drawOval(RectF(tipX - 3.5f, tipY - 11f, tipX + 3.5f, tipY - 2f), paint)
+                canvas.restore()
+            }
+            paint.color = 0xFFFFD34E.toInt()
+            canvas.drawCircle(tipX, tipY, 3.2f, paint)
+            canvas.restore()
+        }
+        paint.style = Paint.Style.FILL
+        paint.strokeWidth = 1f
+    }
+
+    /**
      * Adds layered, continuously moving wave crests and ripples to water scenes.
      * The lower-water clip keeps the motion away from the character and key story action.
      */
@@ -3463,6 +3559,7 @@ class SceneIllustrator {
                 drawDepthForeground(canvas, base.width, base.height, t, narration, p)
                 drawWindDrivenVegetation(canvas, base.width, base.height, t, narration, p)
                 drawSwayingTreeBranches(canvas, base.width, base.height, t, narration, p)
+                drawSwayingShrubsAndFlowers(canvas, base.width, base.height, t, narration, p)
                 drawAnimatedWaterSurface(canvas, base.width, base.height, t, narration, p)
                 when (weather) {
                     1 -> {
