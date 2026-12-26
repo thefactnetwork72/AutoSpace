@@ -101,8 +101,8 @@ internal object CharacterDesignLibrary {
             }
             Accessory.NURSE_CROSS -> {
                 paint.color = design.accent
-                canvas.drawRect(cx - 4f * scale, headY - 10f * scale, cx + 4f * scale, headY + 10f * scale, paint)
-                canvas.drawRect(cx - 10f * scale, headY - 4f * scale, cx + 10f * scale, headY + 4f * scale, paint)
+                canvas.drawRect(cx - 4f * scale, shoulderY + 17f * scale, cx + 4f * scale, shoulderY + 37f * scale, paint)
+                canvas.drawRect(cx - 10f * scale, shoulderY + 23f * scale, cx + 10f * scale, shoulderY + 31f * scale, paint)
             }
             Accessory.TEACHER_GLASSES, Accessory.ELDER_GLASSES -> {
                 paint.color = 0xFF343B43.toInt()
