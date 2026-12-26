@@ -3099,6 +3099,69 @@ class SceneIllustrator {
     }
 
     /**
+     * Draws rooted tree trunks with articulated, wind-bent branches and leaf clusters.
+     * The trunk remains anchored while branch tips and foliage sway at different phases.
+     */
+    private fun drawSwayingTreeBranches(
+        canvas: Canvas, width: Int, height: Int, t: Float, prompt: String, paint: Paint
+    ) {
+        val nature = listOf(
+            "forest", "woodland", "jungle", "grove", "garden", "park", "village",
+            "farm", "field", "tree", "trees", "पेड़", "जंगल", "बगीचा", "उद्यान", "गाँव", "खेत"
+        ).any(prompt::contains)
+        if (!nature) return
+
+        val breeze = kotlin.math.sin(t * Math.PI * 2.0).toFloat()
+        val gust = kotlin.math.sin(t * Math.PI * 4.0 + 0.8).toFloat()
+        val anchors = listOf(0.055f, 0.19f, 0.81f, 0.945f)
+        anchors.forEachIndexed { index, nx ->
+            val rootX = width * nx
+            val rootY = height * (0.79f + (index % 2) * 0.035f)
+            val crownY = height * (0.48f + (index % 2) * 0.045f)
+            val direction = if (index < 2) 1f else -1f
+            val sway = (breeze * 8f + gust * 2.5f) * (0.72f + index * 0.08f)
+            val trunkTopX = rootX + direction * 5f
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = width * 0.012f
+            paint.color = 0xFF594536.toInt()
+            canvas.drawLine(rootX, rootY, trunkTopX, crownY + height * 0.12f, paint)
+
+            repeat(3) { branch ->
+                val startY = crownY + height * (0.12f + branch * 0.055f)
+                val startX = trunkTopX + direction * branch * 2f
+                val reach = width * (0.075f + branch * 0.012f)
+                val branchPhase = breeze * (5.5f + branch * 1.8f) + gust * 1.8f
+                val tipX = startX + direction * reach + branchPhase
+                val tipY = startY - height * (0.055f + (branch % 2) * 0.018f)
+                val branchPath = Path().apply {
+                    moveTo(startX, startY)
+                    quadTo(startX + direction * reach * 0.48f + branchPhase * 0.35f,
+                        startY - height * 0.025f, tipX, tipY)
+                }
+                paint.strokeWidth = width * (0.0048f - branch * 0.0005f)
+                paint.color = 0xFF624B38.toInt()
+                canvas.drawPath(branchPath, paint)
+
+                // Foliage clusters are attached to the moving branch tips.
+                paint.style = Paint.Style.FILL
+                paint.color = if ((index + branch) % 2 == 0) 0xFF315F43.toInt() else 0xFF3E7049.toInt()
+                val leafRadius = width * (0.022f + (branch % 2) * 0.004f)
+                canvas.save()
+                canvas.rotate(direction * (breeze * 7f + branch * 5f), tipX, tipY)
+                canvas.drawOval(RectF(tipX - leafRadius, tipY - leafRadius * 0.58f,
+                    tipX + leafRadius, tipY + leafRadius * 0.58f), paint)
+                canvas.drawOval(RectF(tipX - leafRadius * 0.45f, tipY - leafRadius * 1.05f,
+                    tipX + leafRadius * 0.65f, tipY + leafRadius * 0.18f), paint)
+                canvas.restore()
+                paint.style = Paint.Style.STROKE
+            }
+        }
+        paint.style = Paint.Style.FILL
+        paint.strokeWidth = 1f
+    }
+
+    /**
      * Adds layered, continuously moving wave crests and ripples to water scenes.
      * The lower-water clip keeps the motion away from the character and key story action.
      */
@@ -3399,6 +3462,7 @@ class SceneIllustrator {
                 }
                 drawDepthForeground(canvas, base.width, base.height, t, narration, p)
                 drawWindDrivenVegetation(canvas, base.width, base.height, t, narration, p)
+                drawSwayingTreeBranches(canvas, base.width, base.height, t, narration, p)
                 drawAnimatedWaterSurface(canvas, base.width, base.height, t, narration, p)
                 when (weather) {
                     1 -> {
