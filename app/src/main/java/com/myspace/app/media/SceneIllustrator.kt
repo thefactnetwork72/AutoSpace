@@ -1528,11 +1528,7 @@ class SceneIllustrator {
             val lower = preparedInteractionFrames[(upper - 1).coerceAtLeast(0)]
             val next = preparedInteractionFrames[upper]
             val blend = ((t - lower.progress) / (next.progress - lower.progress).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
-            Triple(
-                lower.handX + (next.handX - lower.handX) * blend,
-                lower.handY + (next.handY - lower.handY) * blend,
-                lower.gripOffsetX + (next.gripOffsetX - lower.gripOffsetX) * blend
-            ) to (lower.gripOffsetY + (next.gripOffsetY - lower.gripOffsetY) * blend)
+            (lower.handX + (next.handX - lower.handX) * blend) to (lower.handY + (next.handY - lower.handY) * blend)
         }
         // Interaction contact is compiled during preparation and persisted in the scene blueprint.
         // Do not infer a fresh hand target while rendering; scenes without a prepared
