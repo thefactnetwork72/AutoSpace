@@ -2138,11 +2138,35 @@ class SceneIllustrator {
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 78f * scale, bodyTop - 10f * scale - lift)
                 drawArticulatedArm(rightShoulderX, shoulderY, cx + 78f * scale, bodyTop - 10f * scale - lift)
             }
-            22 -> { // Fret hand stays on the neck; picking hand performs repeated strums.
-                val strum = kotlin.math.sin(phase * 5.5f) * 13f * scale
-                val fretChange = kotlin.math.sin(phase * 1.35f) * 5f * scale
-                drawArticulatedArm(leftShoulderX, shoulderY, cx + 62f * scale, hip - 30f * scale + fretChange)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx - 18f * scale + strum, hip + 30f * scale + strum * 0.35f)
+            22 -> {
+                val instrumentText = (scene.narration + " " + scene.visualPrompt + " " +
+                    scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ")).lowercase()
+                when {
+                    listOf("piano", "keyboard", "कीबोर्ड", "पियानो").any(instrumentText::contains) -> {
+                        val travel = kotlin.math.sin(phase * 1.7f) * 15f * scale
+                        val leftTap = abs(kotlin.math.sin(phase * 6.2f)) * 9f * scale
+                        val rightTap = abs(kotlin.math.sin(phase * 6.2f + 1.4f)) * 9f * scale
+                        drawArticulatedArm(leftShoulderX, shoulderY, cx - 58f * scale + travel, hip + 3f * scale + leftTap)
+                        drawArticulatedArm(rightShoulderX, shoulderY, cx + 58f * scale + travel, hip + 3f * scale + rightTap)
+                    }
+                    listOf("tabla", "drum", "ढोलक", "तबला").any(instrumentText::contains) -> {
+                        val leftTap = abs(kotlin.math.sin(phase * 7f)) * 18f * scale
+                        val rightTap = abs(kotlin.math.sin(phase * 7f + 1.8f)) * 18f * scale
+                        drawArticulatedArm(leftShoulderX, shoulderY, cx - 50f * scale, hip + 18f * scale - leftTap)
+                        drawArticulatedArm(rightShoulderX, shoulderY, cx + 50f * scale, hip + 18f * scale - rightTap)
+                    }
+                    listOf("flute", "बांसुरी", "बाँसुरी").any(instrumentText::contains) -> {
+                        val fingerRun = kotlin.math.sin(phase * 5f) * 7f * scale
+                        drawArticulatedArm(leftShoulderX, shoulderY, cx - 76f * scale, bodyTop + 12f * scale + fingerRun)
+                        drawArticulatedArm(rightShoulderX, shoulderY, cx + 76f * scale, bodyTop + 12f * scale - fingerRun)
+                    }
+                    else -> {
+                        val strum = kotlin.math.sin(phase * 5.5f) * 13f * scale
+                        val fretChange = kotlin.math.sin(phase * 1.35f) * 5f * scale
+                        drawArticulatedArm(leftShoulderX, shoulderY, cx + 62f * scale, hip - 30f * scale + fretChange)
+                        drawArticulatedArm(rightShoulderX, shoulderY, cx - 18f * scale + strum, hip + 30f * scale + strum * 0.35f)
+                    }
+                }
             }
             23 -> { // holding a camera up to take a photo
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 34f * scale, bodyTop + 10f * scale)
@@ -2371,23 +2395,72 @@ class SceneIllustrator {
                 propPaint.color = 0xFFC49A5B.toInt()
                 canvas.drawLine(rightHandX - 5f * scale, ground - 22f * scale, rightHandX + 68f * scale + wave * 18f, ground - 22f * scale, propPaint)
             }
-            22 -> { // Guitar body, fretboard and strings align with the animated hands.
-                propPaint.color = 0xFFB87843.toInt()
-                canvas.drawOval(RectF(cx - 58f * scale, hip - 10f * scale, cx + 28f * scale, hip + 84f * scale), propPaint)
-                propPaint.color = 0xFF70452F.toInt()
-                canvas.drawRoundRect(RectF(cx - 4f * scale, hip - 42f * scale, cx + 102f * scale, hip - 18f * scale), 8f, 8f, propPaint)
-                propPaint.color = 0xFFFFD9A2.toInt()
-                canvas.drawCircle(cx - 16f * scale, hip + 34f * scale, 12f * scale, propPaint)
-                propPaint.color = 0xFFEAD7B5.toInt()
-                propPaint.strokeWidth = 1.4f * scale
-                repeat(6) { string ->
-                    val sx = cx - 18f * scale + string * 2.2f * scale
-                    canvas.drawLine(sx, hip - 4f * scale, cx + 96f * scale, hip - 30f * scale + string * 1.7f * scale, propPaint)
+            22 -> {
+                val instrumentText = (scene.narration + " " + scene.visualPrompt + " " +
+                    scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ")).lowercase()
+                when {
+                    listOf("piano", "keyboard", "कीबोर्ड", "पियानो").any(instrumentText::contains) -> {
+                        propPaint.color = 0xFF49382F.toInt()
+                        canvas.drawRoundRect(RectF(cx - 112f * scale, hip + 8f * scale, cx + 112f * scale, hip + 64f * scale), 7f, 7f, propPaint)
+                        propPaint.color = 0xFFF4F0E7.toInt()
+                        repeat(14) { key ->
+                            val x = cx - 104f * scale + key * 15f * scale
+                            val press = if (key % 2 == 0) abs(kotlin.math.sin(phase * 6.2f)) else abs(kotlin.math.sin(phase * 6.2f + 1.4f))
+                            canvas.drawRect(x, hip + 13f * scale + press * 5f * scale, x + 13f * scale, hip + 59f * scale, propPaint)
+                        }
+                        propPaint.color = 0xFF25252A.toInt()
+                        repeat(10) { key ->
+                            if (key % 3 != 2) {
+                                val x = cx - 96f * scale + key * 15f * scale
+                                canvas.drawRoundRect(RectF(x, hip + 12f * scale, x + 8f * scale, hip + 40f * scale), 2f, 2f, propPaint)
+                            }
+                        }
+                    }
+                    listOf("tabla", "drum", "ढोलक", "तबला").any(instrumentText::contains) -> {
+                        propPaint.color = 0xFF9B633B.toInt()
+                        canvas.drawOval(RectF(cx - 100f * scale, hip + 12f * scale, cx - 8f * scale, hip + 72f * scale), propPaint)
+                        canvas.drawOval(RectF(cx + 8f * scale, hip + 4f * scale, cx + 104f * scale, hip + 72f * scale), propPaint)
+                        propPaint.color = 0xFFE8D9B8.toInt()
+                        canvas.drawOval(RectF(cx - 91f * scale, hip + 17f * scale, cx - 17f * scale, hip + 49f * scale), propPaint)
+                        canvas.drawOval(RectF(cx + 18f * scale, hip + 10f * scale, cx + 94f * scale, hip + 47f * scale), propPaint)
+                        propPaint.color = 0xFF49352B.toInt()
+                        canvas.drawCircle(cx - 54f * scale, hip + 33f * scale, 10f * scale, propPaint)
+                        canvas.drawCircle(cx + 56f * scale, hip + 28f * scale, 10f * scale, propPaint)
+                        propPaint.color = 0x88FFFFFF.toInt()
+                        propPaint.strokeWidth = 3f * scale
+                        canvas.drawCircle(cx - 54f * scale, hip + 33f * scale, 16f * scale + abs(kotlin.math.sin(phase * 7f)) * 5f * scale, propPaint)
+                        canvas.drawCircle(cx + 56f * scale, hip + 28f * scale, 16f * scale + abs(kotlin.math.sin(phase * 7f + 1.8f)) * 5f * scale, propPaint)
+                    }
+                    listOf("flute", "बांसुरी", "बाँसुरी").any(instrumentText::contains) -> {
+                        propPaint.color = 0xFFB88B4B.toInt()
+                        propPaint.strokeWidth = 13f * scale
+                        canvas.drawLine(cx - 92f * scale, bodyTop + 18f * scale, cx + 92f * scale, bodyTop + 18f * scale, propPaint)
+                        propPaint.color = 0xFF342A20.toInt()
+                        repeat(7) { hole ->
+                            val x = cx - 66f * scale + hole * 22f * scale
+                            val covered = abs(kotlin.math.sin(phase * 5f + hole * 0.7f)) > 0.48f
+                            if (!covered) canvas.drawCircle(x, bodyTop + 18f * scale, 3.2f * scale, propPaint)
+                        }
+                    }
+                    else -> {
+                        propPaint.color = 0xFFB87843.toInt()
+                        canvas.drawOval(RectF(cx - 58f * scale, hip - 10f * scale, cx + 28f * scale, hip + 84f * scale), propPaint)
+                        propPaint.color = 0xFF70452F.toInt()
+                        canvas.drawRoundRect(RectF(cx - 4f * scale, hip - 42f * scale, cx + 102f * scale, hip - 18f * scale), 8f, 8f, propPaint)
+                        propPaint.color = 0xFFFFD9A2.toInt()
+                        canvas.drawCircle(cx - 16f * scale, hip + 34f * scale, 12f * scale, propPaint)
+                        propPaint.color = 0xFFEAD7B5.toInt()
+                        propPaint.strokeWidth = 1.4f * scale
+                        repeat(6) { string ->
+                            val sx = cx - 18f * scale + string * 2.2f * scale
+                            canvas.drawLine(sx, hip - 4f * scale, cx + 96f * scale, hip - 30f * scale + string * 1.7f * scale, propPaint)
+                        }
+                        val strum = kotlin.math.sin(phase * 5.5f) * 13f * scale
+                        propPaint.color = 0xAAFFF0C8.toInt()
+                        propPaint.strokeWidth = 3f * scale
+                        canvas.drawLine(cx - 31f * scale + strum, hip + 12f * scale, cx - 5f * scale + strum, hip + 54f * scale, propPaint)
+                    }
                 }
-                val strum = kotlin.math.sin(phase * 5.5f) * 13f * scale
-                propPaint.color = 0xAAFFF0C8.toInt()
-                propPaint.strokeWidth = 3f * scale
-                canvas.drawLine(cx - 31f * scale + strum, hip + 12f * scale, cx - 5f * scale + strum, hip + 54f * scale, propPaint)
             }
             23 -> { // photography: camera is held at eye level
                 propPaint.color = 0xFF343A43.toInt()
