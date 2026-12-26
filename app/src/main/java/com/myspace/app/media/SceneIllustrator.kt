@@ -2081,9 +2081,9 @@ class SceneIllustrator {
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 72f * scale, hip - 5f * scale)
                 drawArticulatedArm(rightShoulderX, shoulderY, cx + 26f * scale, bodyTop + 36f * scale)
             }
-            26 -> { // carrying a box with both hands
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 48f * scale, hip - 20f * scale)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 48f * scale, hip - 20f * scale)
+            26 -> { // carrying a box: hands meet the two side edges
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 34f * scale, hip - 20f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 34f * scale, hip - 20f * scale)
             }
             27, 62 -> { // jumping: swing both arms up during take-off, then lower on landing
                 val lift = motion.footLift * 0.72f
@@ -2117,8 +2117,9 @@ class SceneIllustrator {
                 val handStart = ground - 36f * scale
                 val handEnd = hip - 42f * scale
                 val handHeight = handStart + (handEnd - handStart) * liftProgress
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 46f * scale, handHeight)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 46f * scale, handHeight)
+                // Keep both wrists aligned with the carried prop's side grips.
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 34f * scale, handHeight)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 34f * scale, handHeight)
             }
             71 -> { // lower the held object to its resting surface before releasing
                 val raw = ((t - .62f) / .34f).coerceIn(0f, 1f)
@@ -2126,12 +2127,13 @@ class SceneIllustrator {
                 val handStart = hip - 42f * scale
                 val handEnd = ground - 36f * scale
                 val handHeight = handStart + (handEnd - handStart) * placeProgress
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 82f * scale, handHeight)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 82f * scale, handHeight)
+                // The hands converge on the object's left/right edges while lowering it.
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 34f * scale, handHeight)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 34f * scale, handHeight)
             }
             72 -> { // dataset hold: keep both hands in stable contact
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 56f * scale, hip - 24f * scale)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 56f * scale, hip - 24f * scale)
+                drawArticulatedArm(leftShoulderX, shoulderY, cx - 34f * scale, hip - 24f * scale)
+                drawArticulatedArm(rightShoulderX, shoulderY, cx + 34f * scale, hip - 24f * scale)
             }
             73 -> { // dataset pour: tilt the held container toward its target
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 68f * scale, hip - 6f * scale)
