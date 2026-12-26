@@ -1220,11 +1220,31 @@ class SceneIllustrator {
             else -> 0
         }
         val explicitObjects = scene.objectDescriptions.map { it.lowercase() }
-        val expandedProp = expandedObjectCatalog.firstOrNull { entry ->
-            val parts = entry.split('|')
-            val keywords = parts.getOrNull(1).orEmpty().split(',')
-            explicitObjects.any { named -> keywords.any { key -> key.isNotBlank() && named.contains(key) } }
-        }?.substringBefore('|')
+        // Search structured object labels first, then the actual narrated/action
+        // text. Previously only objectDescriptions were checked, so an object
+        // clearly named in narration (e.g. wrench, kettle, shoes) could be absent.
+        fun mentionsObject(source: String, keyword: String): Boolean {
+            val key = keyword.trim().lowercase()
+            if (key.isEmpty()) return false
+            return if (key.any { it in 'a'..'z' }) {
+                Regex("(?<![a-z])${Regex.escape(key)}(?![a-z])").containsMatchIn(source)
+            } else {
+                source.contains(key)
+            }
+        }
+        fun findExpandedProp(sources: List<String>): String? =
+            expandedObjectCatalog.firstOrNull { entry ->
+                val parts = entry.split('|')
+                val keywords = parts.getOrNull(1).orEmpty().split(',')
+                sources.any { source -> keywords.any { key -> mentionsObject(source, key) } }
+            }?.substringBefore('|')
+        val storySources = listOf(
+            scene.actionDescription.lowercase(),
+            scene.visualPrompt.lowercase(),
+            scene.narration.lowercase()
+        )
+        val expandedProp = findExpandedProp(explicitObjects)
+            ?: findExpandedProp(storySources)
         if (kind == 0 && expandedProp == null) return
         val phase = t * (Math.PI * 2.0).toFloat()
         val city = listOf("city", "town", "street", "market", "शहर", "सड़क", "बाजार").any(text::contains)
