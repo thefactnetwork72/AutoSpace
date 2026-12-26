@@ -2406,11 +2406,27 @@ class SceneIllustrator {
             val handColor = paint.color
             val palmWidth = 12f * scale
             val palmHeight = 15f * scale
+            fun gripEase(value: Float): Float {
+                val v = value.coerceIn(0f, 1f)
+                return v * v * (3f - 2f * v)
+            }
+            // Fingers close only when the wrist reaches the prop, stay curled
+            // during the hold, and open again on release. This keeps the grip
+            // phase synchronized with the prop's pickup/place trajectory.
+            val grip = when (action) {
+                70 -> gripEase((t - 0.26f) / 0.18f) * (1f - gripEase((t - 0.78f) / 0.16f))
+                71 -> 1f - gripEase((t - 0.72f) / 0.20f)
+                72 -> 0.88f
+                73, 74, 25 -> 0.68f
+                15, 16, 19, 20, 23, 26 -> 0.58f
+                else -> 0f
+            }
             val curl = when (action) {
-                26, 70, 71, 72 -> if (action == 71 && t > .94f) 0.18f else 0.78f
                 22 -> 0.30f + abs(kotlin.math.sin(phase * 3f)) * 0.30f
-                23 -> 0.12f
-                25 -> 0.58f
+                23 -> 0.12f + grip * 0.18f
+                25, 73, 74 -> 0.24f + grip * 0.52f
+                15, 16, 19, 20 -> 0.18f + grip * 0.54f
+                26, 70, 71, 72 -> 0.16f + grip * 0.76f
                 else -> 0.20f + abs(kotlin.math.sin(phase * 1.5f + if (isLeft) 0f else 1f)) * 0.12f
             }
             canvas.drawOval(RectF(x - palmWidth, y - palmHeight, x + palmWidth, y + palmHeight), paint)
