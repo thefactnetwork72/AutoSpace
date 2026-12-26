@@ -128,7 +128,7 @@ object AnimationPreparation {
         require(source.isFile && source.length() > 0L) {
             "Prepared animation blueprint is missing or empty."
         }
-        return json.decodeFromString(source.readText(Charsets.UTF_8)).also { blueprint ->
+        return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
             require(blueprint.schemaVersion == 1) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
