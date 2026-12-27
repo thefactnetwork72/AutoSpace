@@ -408,22 +408,22 @@ object AnimationPreparation {
             val characterJointFrames = characterMotionFrames.map { frame ->
                 PreparedCharacterJointFrame(
                     progress = frame.progress,
-                    leftKneeX = -28f + frame.leftFootOffset * 0.42f,
-                    leftKneeY = -82f - frame.leftFootLift * 0.35f,
-                    rightKneeX = 28f + frame.rightFootOffset * 0.42f,
-                    rightKneeY = -82f - frame.rightFootLift * 0.35f,
-                    leftAnkleX = -20f + frame.leftFootOffset,
-                    leftAnkleY = -12f - frame.leftFootLift,
-                    rightAnkleX = 20f + frame.rightFootOffset,
-                    rightAnkleY = -12f - frame.rightFootLift,
+                    leftKneeX = -28f + frame.leftFootOffset * 0.42f * storyMotionPlan.strideScale,
+                    leftKneeY = -82f - frame.leftFootLift * 0.35f * storyMotionPlan.paceScale,
+                    rightKneeX = 28f + frame.rightFootOffset * 0.42f * storyMotionPlan.strideScale,
+                    rightKneeY = -82f - frame.rightFootLift * 0.35f * storyMotionPlan.paceScale,
+                    leftAnkleX = -20f + frame.leftFootOffset * storyMotionPlan.strideScale,
+                    leftAnkleY = -12f - frame.leftFootLift * storyMotionPlan.paceScale,
+                    rightAnkleX = 20f + frame.rightFootOffset * storyMotionPlan.strideScale,
+                    rightAnkleY = -12f - frame.rightFootLift * storyMotionPlan.paceScale,
                     leftElbowX = when (actionId) { 7 -> -53f; 6 -> -66f; 13 -> -55f; 14 -> -53f; 15 -> -46f; 16 -> -58f; else -> (-44f + (-62f + frame.stride * 0.72f)) * 0.5f },
                     leftElbowY = when (actionId) { 7 -> -156.5f; 6 -> -170.5f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 4f; 13 -> -156f; 14 -> -147f; 15 -> -157f; 16 -> -139f; else -> -198f + ((-118f - frame.alternating * 7f) - -198f) * 0.55f },
                     rightElbowX = when (actionId) { 7 -> 56f; 6 -> 66f; 13 -> 55f; 14 -> 42f; 15 -> 45f; 16 -> 51f + frame.armReach * 0.12f; else -> (44f + (62f - frame.stride * 0.72f)) * 0.5f },
                     rightElbowY = when (actionId) { 7 -> -238f; 6 -> -170.5f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 4f; 13 -> -156f; 14 -> -170f; 15 -> -169f + frame.armLift * 0.08f; 16 -> -147f + frame.armReach * 0.08f; else -> -198f + ((-118f + frame.alternating * 7f) - -198f) * 0.55f },
                     leftWristX = when (actionId) { 7 -> -62f; 6 -> -88f; 13 -> -12f; 14 -> -62f; 15 -> -74f; 16 -> -78f; else -> -62f + frame.stride * 0.72f },
-                    leftWristY = when (actionId) { 7 -> -115f; 6 -> -143f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f; 13 -> -136f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 2f; 14 -> -97f; 15 -> -104f; 16 -> -80f; else -> -118f - frame.alternating * 7f },
+                    leftWristY = when (actionId) { 7 -> -115f; 6 -> -143f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f; 13 -> -136f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 2f; 14 -> -97f; 15 -> -104f; 16 -> -80f; else -> -118f - frame.alternating * 7f * storyMotionPlan.paceScale },
                     rightWristX = when (actionId) { 7 -> 72f; 6 -> 88f; 13 -> 12f; 14 -> 40f; 15 -> 72f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 7f; 16 -> 68f + frame.armReach * 0.12f; else -> 62f - frame.stride * 0.72f },
-                    rightWristY = when (actionId) { 7 -> -278f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 13f; 6 -> -143f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f; 13 -> -136f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 2f; 14 -> -142f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 1.5f; 15 -> -122f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 5f; 16 -> -100f + frame.armReach * 0.08f; else -> -118f + frame.alternating * 7f },
+                    rightWristY = when (actionId) { 7 -> -278f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 13f; 6 -> -143f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 8f; 13 -> -136f - kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 2f; 14 -> -142f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 1.5f; 15 -> -122f + kotlin.math.sin(frame.progress * (Math.PI * 2.0)).toFloat() * 5f; 16 -> -100f + frame.armReach * 0.08f; else -> -118f + frame.alternating * 7f * storyMotionPlan.paceScale },
                     leftGrip = when (actionId) {
                         70 -> smoothGrip((frame.progress - 0.26f) / 0.18f) * (1f - smoothGrip((frame.progress - 0.78f) / 0.16f))
                         71 -> 1f - smoothGrip((frame.progress - 0.72f) / 0.20f)
