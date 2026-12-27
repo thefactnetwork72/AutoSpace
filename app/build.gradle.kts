@@ -88,6 +88,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
     implementation(libs.coil.compose)
+    implementation("com.caverock:androidsvg-aar:1.4")
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
