@@ -74,6 +74,33 @@ data class SceneAnimationPlan(
                 add("Action track '${track.trackId}' has a keyframe outside the scene.")
             }
         }
+        if (actionTracks.map { it.joint }.distinct().size != actionTracks.size) {
+            add("Each character joint must have exactly one action track.")
+        }
+        val tracksByJoint = actionTracks.associateBy { it.joint }
+        actionTracks.forEach { track ->
+            if (track.parent == track.joint) add("Joint '${track.joint}' cannot parent itself.")
+            if (track.parent != null && track.parent !in tracksByJoint) {
+                add("Joint '${track.joint}' references a parent without an action track.")
+            }
+            val visited = mutableSetOf(track.joint)
+            var parent = track.parent
+            while (parent != null) {
+                if (!visited.add(parent)) {
+                    add("Joint hierarchy contains a cycle involving '${track.joint}'.")
+                    break
+                }
+                parent = tracksByJoint[parent]?.parent
+            }
+        }
+        character.layers.forEach { layer ->
+            val joint = runCatching {
+                JointName.valueOf(layer.layerName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_'))
+            }.getOrNull()
+            if (joint != null && joint !in tracksByJoint) {
+                add("Character layer '${layer.layerName}' has no matching action track.")
+            }
+        }
         contacts.forEach {
             if (it.timeMs !in 0L..durationMs) add("Object contact is outside the scene timeline.")
             if (it.characterJoint !in JointName.entries) add("Object contact has an invalid joint.")
