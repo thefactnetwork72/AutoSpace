@@ -33,7 +33,8 @@ data class StoryProject(
     val story: String,
     val scenes: List<Scene>,
     val createdAt: Long = System.currentTimeMillis(),
-    val videoPath: String? = null
+    val videoPath: String? = null,
+    val visualDesignPath: String? = null
 )
 
 enum class GenerationStep(val label: String) {
