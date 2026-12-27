@@ -67,7 +67,20 @@ class Prepared2DFrameRenderer {
                         ?: scene.actionTracks.firstOrNull { it.joint == JointName.ROOT }
                 } else null
 
-                val pose = track?.let { sample(it.keyframes, timeMs) }
+                val sampledPose = track?.let { sample(it.keyframes, timeMs) }
+                // A prepared contact is a hard alignment constraint at the contact
+                // moment: the named hand/foot must reach the prop's declared point.
+                // RELEASE ends that constraint and leaves subsequent motion to its track.
+                val contactConstraint = if (characterLayer && mappedJoint != null) {
+                    scene.contacts
+                        .asSequence()
+                        .filter { it.characterJoint == mappedJoint && it.timeMs <= timeMs }
+                        .maxByOrNull { it.timeMs }
+                        ?.takeUnless { it.contactType == ContactType.RELEASE }
+                } else null
+                val pose = if (sampledPose != null && contactConstraint != null) {
+                    sampledPose.copy(position = contactConstraint.targetPoint)
+                } else sampledPose
                 if (pose != null && track != null) {
                     if (track.joint == JointName.ROOT) {
                         // Root motion is a delta shared by all unbound character layers.
@@ -98,8 +111,10 @@ class Prepared2DFrameRenderer {
                     }
                 } else if (!characterLayer) {
                     val contact = scene.contacts
+                        .asSequence()
                         .filter { it.objectAssetId == layer.assetId && it.timeMs <= timeMs }
                         .maxByOrNull { it.timeMs }
+                        ?.takeUnless { it.contactType == ContactType.RELEASE }
                     if (contact != null) {
                         val targetX = contact.targetPoint.x * scene.canvasWidth
                         val targetY = contact.targetPoint.y * scene.canvasHeight
