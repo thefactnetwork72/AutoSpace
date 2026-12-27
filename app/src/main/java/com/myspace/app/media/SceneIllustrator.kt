@@ -1194,10 +1194,20 @@ class SceneIllustrator {
                 34 -> -progress * 88f
                 else -> 0f
             }
+            val pickup = smooth((progress - 0.30f) / 0.22f)
+            val placement = smooth((progress - 0.70f) / 0.20f)
+            val reach = smooth((progress - 0.08f) / 0.22f)
+            val propRotation = when (actionId) {
+                70 -> kotlin.math.sin(pickup * Math.PI).toFloat() * 7f
+                71 -> kotlin.math.sin(placement * Math.PI).toFloat() * 6f
+                73 -> -58f * smooth((progress - 0.28f) / 0.48f)
+                else -> 0f
+            } + if (actionId in setOf(70, 71, 72, 73, 74, 25))
+                kotlin.math.sin((reach * Math.PI).toFloat()) * (1f - attachment) * 3f else 0f
             PreparedInteractionFrame(
                 progress, anchor?.first ?: 0f, anchor?.second ?: 0f,
                 resolvedGrip.first, resolvedGrip.second, attachment,
-                propTravelX, 0f
+                propTravelX, 0f, propRotation
             )
         }
     }
@@ -1661,6 +1671,15 @@ class SceneIllustrator {
             (lower.propTravelX + (next.propTravelX - lower.propTravelX) * blend) to
                 (lower.propTravelY + (next.propTravelY - lower.propTravelY) * blend)
         }
+        val preparedPropRotation = if (preparedInteractionFrames.isEmpty()) null else {
+            val upper = preparedInteractionFrames.indexOfFirst { it.progress >= t }
+                .let { if (it < 0) preparedInteractionFrames.lastIndex else it }
+            val lower = preparedInteractionFrames[(upper - 1).coerceAtLeast(0)]
+            val next = preparedInteractionFrames[upper]
+            val blend = ((t - lower.progress) /
+                (next.progress - lower.progress).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
+            lower.propRotationDegrees + (next.propRotationDegrees - lower.propRotationDegrees) * blend
+        }
         val preparedContact = preparedContactSample?.first
         // Interaction contact is compiled during preparation and persisted in the scene blueprint.
         // Do not infer a fresh hand target while rendering; scenes without a prepared
@@ -1720,15 +1739,8 @@ class SceneIllustrator {
         }
         c.save(); c.translate(x, y)
         // A small, damped tilt makes pickup/release feel weighted rather than rigid.
-        val pickupTilt = if (action == 70) kotlin.math.sin(pickup * Math.PI).toFloat() * 7f else 0f
-        val releaseTilt = if (action == 71) kotlin.math.sin(placement * Math.PI).toFloat() * 6f else 0f
-        val contactSettle = if (action in setOf(70, 71, 72, 73, 74, 25))
-            kotlin.math.sin((reach * Math.PI).toFloat()) * (1f - contactBlend) * 3f else 0f
-        if (pickupTilt != 0f || releaseTilt != 0f || contactSettle != 0f) c.rotate(pickupTilt + releaseTilt + contactSettle)
-        if (action == 73 && contact != null) {
-            val pourPhase = smooth((t - 0.28f) / 0.48f)
-            c.rotate(-58f * pourPhase)
-        }
+        val interactionRotation = preparedPropRotation ?: 0f
+        if (interactionRotation != 0f) c.rotate(interactionRotation)
         when (kind) {
             1 -> { p.color=0xFFE9A93D.toInt(); c.drawCircle(0f,0f,34f,p); p.color=0xFF604A39.toInt(); p.style=Paint.Style.STROKE; p.strokeWidth=3f; c.drawCircle(0f,0f,34f,p); p.style=Paint.Style.FILL }
             2 -> { p.color=0xFFB94F45.toInt(); c.drawRoundRect(RectF(-42f,-52f,42f,4f),5f,5f,p); p.color=0xFFFFE9C2.toInt(); c.drawRect(-35f,-46f,35f,-3f,p); p.color=0xFF76523A.toInt(); c.drawLine(0f,-45f,0f,-4f,p) }
