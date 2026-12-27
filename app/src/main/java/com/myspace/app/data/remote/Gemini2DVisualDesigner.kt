@@ -1,0 +1,130 @@
+package com.myspace.app.data.remote
+
+import com.myspace.app.domain.Scene
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Requests a story-specific, editable 2D vector scene package from Gemini.
+ * The response is data only: it is validated here and must be converted to a
+ * StoryAnimationPlan and persisted before any renderer is allowed to run.
+ */
+@Singleton
+class Gemini2DVisualDesigner @Inject constructor() {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(180, TimeUnit.SECONDS)
+        .callTimeout(240, TimeUnit.SECONDS)
+        .build()
+
+    suspend fun design(apiKey: String, scenes: List<Scene>): String = withContext(Dispatchers.IO) {
+        require(apiKey.isNotBlank()) { "Gemini API key is missing." }
+        require(scenes.isNotEmpty()) { "There are no scenes to design." }
+
+        val sceneInput = JSONArray().apply {
+            scenes.forEach { scene ->
+                put(JSONObject().apply {
+                    put("sceneId", scene.id.toString())
+                    put("durationMs", scene.durationSec * 1000L)
+                    put("narration", scene.narration)
+                    put("visualDescription", scene.visualPrompt)
+                    put("subject", scene.subjectDescription)
+                    put("physicalAction", scene.actionDescription)
+                    put("objects", JSONArray(scene.objectDescriptions))
+                    put("environment", scene.environmentDescription)
+                })
+            }
+        }
+        val systemPrompt = """
+You are a professional 2D vector animation art director and character animator.
+Design ORIGINAL story-specific SVG assets and explicit 2D joint animation for every supplied scene.
+Do not use stock libraries, external URLs, raster images, emoji, text-as-art, or references to existing assets.
+Return ONLY valid JSON with this exact top-level shape:
+{"scenes":[{"sceneId":"1","characterId":"main-character","characterLayers":[{"assetId":"char-torso","layerName":"torso","zIndex":10,"pivot":{"x":0.5,"y":0.5},"svg":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 1280\">...</svg>"}],"environmentLayers":[...],"props":[...],"joints":["ROOT","PELVIS","SPINE","CHEST","NECK","HEAD","LEFT_SHOULDER","LEFT_ELBOW","LEFT_WRIST","LEFT_HAND","RIGHT_SHOULDER","RIGHT_ELBOW","RIGHT_WRIST","RIGHT_HAND","LEFT_HIP","LEFT_KNEE","LEFT_ANKLE","LEFT_FOOT","RIGHT_HIP","RIGHT_KNEE","RIGHT_ANKLE","RIGHT_FOOT"],"actionTracks":[{"trackId":"main-root","joint":"ROOT","parent":null,"keyframes":[{"timeMs":0,"position":{"x":0.35,"y":0.75},"rotationDegrees":0},{"timeMs":3000,"position":{"x":0.65,"y":0.75},"rotationDegrees":0}]}],"contacts":[{"characterJoint":"RIGHT_HAND","objectAssetId":"story-prop-id","timeMs":1200,"targetPoint":{"x":0.6,"y":0.5},"contactType":"HOLD"}],"camera":{"keyframes":[{"timeMs":0,"center":{"x":0.5,"y":0.5},"zoom":1.0}]},"narrationCues":[{"startMs":0,"endMs":6000,"text":"exact narration","relatedActionTrackIds":["main-root"]}]}]}
+Every vector layer object MUST contain assetId, layerName, zIndex, normalized pivot, and a complete self-contained SVG document in svg.
+Use separate vector layers for head, torso, upper/lower arms, hands, upper/lower legs, feet, background depth planes, and every action-critical prop. Keep all pieces aligned at the same 720x1280 viewBox; draw each piece in its correct scene position. SVG must use only safe inline geometry (path, rect, circle, ellipse, polygon, line, g); no scripts, stylesheets, filters, foreignObject, images, links, fonts, external references, or animation tags.
+Create a visually rich, coherent scene with foreground/midground/background depth. Draw the exact named subject, place, and props. Avoid generic scenery. Character identity, clothing, proportions, and object state must remain consistent across scenes.
+Animation tracks are actual joint transforms with at least 3 keyframes per moving joint: beginning, action/contact moment, and ending. Root position changes for travel. For stationary actions, keep feet planted and animate the relevant joints. Make hands reach and contact the exact prop; animate object response with its own ROOT track where needed. Never substitute walking or idle motion for the narrated action.
+Use only JointName enum values listed above. Contact types: TOUCH,HOLD,PUSH,PULL,RELEASE,STEP_ON. All normalized x/y coordinates must be between 0 and 1. Keyframe times must be within each scene duration. Include a camera track with at least two keyframes. Include narration cue matching exact supplied narration.
+Each scene needs non-empty characterLayers, environmentLayers, and actionTracks. Props may be empty only if no prop is involved. Do not reuse generic character or environment SVG across unrelated scenes; maintain continuity by redrawing consistent assets.
+Keep output compact but drawable. Never omit a required layer or invent an action. The narration, physicalAction, SVG composition, contacts, and joint tracks must depict the same exact event.
+""".trimIndent()
+        val body = JSONObject().apply {
+            put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
+            put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Create the complete story-specific 2D vector animation design for these chronological scenes. Return one JSON object only.\n" + sceneInput)))))
+            put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", 0.35).put("maxOutputTokens", 65536))
+        }
+        val request = Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
+            .addHeader("x-goog-api-key", apiKey.trim())
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        val response = try {
+            client.newCall(request).execute()
+        } catch (error: java.net.UnknownHostException) {
+            throw IOException("Internet connection is required to prepare 2D animation assets.", error)
+        } catch (error: java.net.SocketTimeoutException) {
+            throw IOException("2D visual design generation timed out. Please retry.", error)
+        }
+        response.use {
+            val responseText = it.body?.string().orEmpty()
+            if (!it.isSuccessful) {
+                val message = runCatching { JSONObject(responseText).getJSONObject("error").optString("message") }.getOrDefault(responseText)
+                throw IOException("Gemini visual-design request failed (${it.code}): $message")
+            }
+            val candidates = JSONObject(responseText).optJSONArray("candidates")
+                ?: throw IOException("Gemini returned no visual-design candidates.")
+            val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+                ?: throw IOException("Gemini returned an empty visual-design response.")
+            val raw = buildString {
+                for (index in 0 until parts.length()) append(parts.optJSONObject(index)?.optString("text").orEmpty())
+            }.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+            if (raw.isBlank()) throw IOException("Gemini returned an empty visual-design package.")
+            val root = try { JSONObject(raw) } catch (error: Exception) {
+                throw IOException("Gemini visual-design response was not valid JSON.", error)
+            }
+            val designedScenes = root.optJSONArray("scenes") ?: throw IOException("Visual-design package has no scenes array.")
+            if (designedScenes.length() != scenes.size) {
+                throw IOException("Visual-design package scene count does not match the storyboard.")
+            }
+            val expectedIds = scenes.map { it.id.toString() }.toSet()
+            val actualIds = (0 until designedScenes.length()).map { designedScenes.getJSONObject(it).optString("sceneId") }
+            if (actualIds.toSet() != expectedIds || actualIds.distinct().size != actualIds.size) {
+                throw IOException("Visual-design package has missing, duplicate, or unexpected scene IDs.")
+            }
+            for (index in 0 until designedScenes.length()) {
+                val scene = designedScenes.getJSONObject(index)
+                if (scene.optJSONArray("characterLayers").isNullOrEmpty() ||
+                    scene.optJSONArray("environmentLayers").isNullOrEmpty() ||
+                    scene.optJSONArray("actionTracks").isNullOrEmpty() ||
+                    scene.optJSONObject("camera")?.optJSONArray("keyframes").isNullOrEmpty()
+                ) throw IOException("Scene ${scene.optString("sceneId")} is missing character, environment, movement, or camera assets.")
+                val allLayers = JSONArray().apply {
+                    listOf("characterLayers", "environmentLayers", "props").forEach { key ->
+                        val layers = scene.optJSONArray(key) ?: JSONArray()
+                        for (layerIndex in 0 until layers.length()) put(layers.getJSONObject(layerIndex))
+                    }
+                }
+                for (layerIndex in 0 until allLayers.length()) {
+                    val svg = allLayers.getJSONObject(layerIndex).optString("svg").trim()
+                    if (!svg.startsWith("<svg", true) || !svg.endsWith("</svg>", true) ||
+                        listOf("<script", "javascript:", "http://", "https://", "file://", "<!doctype", "<!entity", "<image", "foreignObject").any { svg.contains(it, true) }
+                    ) throw IOException("Scene ${scene.optString("sceneId")} contains an invalid or unsafe SVG layer.")
+                }
+            }
+            raw
+        }
+    }
+
+    private fun JSONArray?.isNullOrEmpty(): Boolean = this == null || length() == 0
+}
