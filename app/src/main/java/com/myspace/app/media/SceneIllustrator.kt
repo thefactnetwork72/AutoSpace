@@ -2453,8 +2453,14 @@ class SceneIllustrator {
             val rightKneeY = ground + (jointFrame?.rightKneeY ?: (-82f * thighLengthScale - rightLift * 0.35f)) * scale
             val leftAnkleX = cx + (jointFrame?.leftAnkleX ?: (-20f + leftSwing)) * scale
             val rightAnkleX = cx + (jointFrame?.rightAnkleX ?: (20f + rightSwing)) * scale
-            val leftAnkleY = ground + (jointFrame?.leftAnkleY ?: (-12f * shinLengthScale - leftLift)) * scale
-            val rightAnkleY = ground + (jointFrame?.rightAnkleY ?: (-12f * shinLengthScale - rightLift)) * scale
+            val preparedLeftAnkleY = jointFrame?.leftAnkleY ?: (-12f * shinLengthScale - leftLift)
+            val preparedRightAnkleY = jointFrame?.rightAnkleY ?: (-12f * shinLengthScale - rightLift)
+            // Ease the ankle back to the exact sole-on-ground height as the saved
+            // plant weight settles, preventing a small floating gap after landing.
+            val leftPlant = jointFrame?.leftFootPlant ?: 0f
+            val rightPlant = jointFrame?.rightFootPlant ?: 0f
+            val leftAnkleY = ground + (preparedLeftAnkleY + (-12f - preparedLeftAnkleY) * leftPlant) * scale
+            val rightAnkleY = ground + (preparedRightAnkleY + (-12f - preparedRightAnkleY) * rightPlant) * scale
             // Use the prepared ankle trajectory as the source of truth for foot contact
             // and toe-off, so shoe rotation cannot disagree with the saved leg keyframes.
             val leftFootLiftForRig = jointFrame?.let { (-12f - it.leftAnkleY).coerceAtLeast(0f) } ?: leftLift
