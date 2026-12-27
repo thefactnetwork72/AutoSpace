@@ -4,6 +4,7 @@ import android.content.Context
 import com.myspace.app.data.local.StoryDao
 import com.myspace.app.data.local.StoryEntity
 import com.myspace.app.data.remote.GeminiService
+import com.myspace.app.data.remote.Gemini2DVisualDesigner
 import com.myspace.app.domain.Scene
 import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.StoryProject
@@ -12,6 +13,8 @@ import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.UserSettings
 import com.myspace.app.media.GalleryExporter
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
@@ -25,6 +28,7 @@ import javax.inject.Singleton
 class StoryRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val gemini: GeminiService,
+    private val visualDesigner: Gemini2DVisualDesigner,
     private val dao: StoryDao,
     private val settings: UserSettings
 ) {
@@ -52,9 +56,7 @@ class StoryRepository @Inject constructor(
             )
         }
 
-        onStep("Preparing animated scene instructions")
-        // Keep only narration and structured scene instructions. No still PNG/JPG
-        // scene assets are generated or attached to the project.
+        onStep("Preparing story-specific 2D visual assets")
         val characterSeed = story.hashCode()
         val scenes = draftScenes.map { draftScene ->
             draftScene.copy(
@@ -65,7 +67,18 @@ class StoryRepository @Inject constructor(
                 imageAttributionUrl = null
             )
         }
-        return StoryProject(title, story, scenes)
+        val visualDesignJson = visualDesigner.design(key, scenes)
+        val designFile = withContext(Dispatchers.IO) {
+            val directory = File(context.filesDir, "story_visual_designs")
+            check(directory.mkdirs() || directory.isDirectory) { "Could not create the visual-design cache." }
+            val destination = File(directory, "story_${System.currentTimeMillis()}_${story.hashCode().toUInt().toString(16)}.json")
+            val temporary = File(directory, destination.name + ".tmp")
+            temporary.writeText(visualDesignJson, Charsets.UTF_8)
+            check(temporary.isFile && temporary.length() > 0L) { "Could not save the generated 2D visual design." }
+            check(temporary.renameTo(destination)) { "Could not finalize the generated 2D visual design." }
+            destination
+        }
+        return StoryProject(title, story, scenes, visualDesignPath = designFile.absolutePath)
     }
 
     suspend fun save(project: StoryProject, videoPath: String? = project.videoPath): Long {
