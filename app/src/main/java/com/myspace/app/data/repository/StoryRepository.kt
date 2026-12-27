@@ -12,6 +12,7 @@ import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.UserSettings
 import com.myspace.app.media.GalleryExporter
+import com.myspace.app.media.GeminiVisualDesignImporter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -68,17 +69,18 @@ class StoryRepository @Inject constructor(
             )
         }
         val visualDesignJson = visualDesigner.design(key, scenes)
-        val designFile = withContext(Dispatchers.IO) {
-            val directory = File(context.filesDir, "story_visual_designs")
-            check(directory.mkdirs() || directory.isDirectory) { "Could not create the visual-design cache." }
-            val destination = File(directory, "story_${System.currentTimeMillis()}_${story.hashCode().toUInt().toString(16)}.json")
-            val temporary = File(directory, destination.name + ".tmp")
-            temporary.writeText(visualDesignJson, Charsets.UTF_8)
-            check(temporary.isFile && temporary.length() > 0L) { "Could not save the generated 2D visual design." }
-            check(temporary.renameTo(destination)) { "Could not finalize the generated 2D visual design." }
-            destination
+        val preparedPackage = withContext(Dispatchers.IO) {
+            val directory = File(context.filesDir, "story_2d_animation_assets")
+            check(directory.mkdirs() || directory.isDirectory) { "Could not create the 2D animation asset cache." }
+            val storyId = "story_${System.currentTimeMillis()}_${story.hashCode().toUInt().toString(16)}"
+            GeminiVisualDesignImporter().importAndPrepare(
+                json = visualDesignJson,
+                storyId = storyId,
+                scenes = scenes,
+                outputDirectory = directory
+            )
         }
-        return StoryProject(title, story, scenes, visualDesignPath = designFile.absolutePath)
+        return StoryProject(title, story, scenes, visualDesignPath = preparedPackage.planFile.absolutePath)
     }
 
     suspend fun save(project: StoryProject, videoPath: String? = project.videoPath): Long {
