@@ -1368,7 +1368,19 @@ class SceneIllustrator {
             rightWristX = mix(lower.rightWristX, upper.rightWristX),
             rightWristY = mix(lower.rightWristY, upper.rightWristY),
             leftGrip = mix(lower.leftGrip, upper.leftGrip),
-            rightGrip = mix(lower.rightGrip, upper.rightGrip)
+            rightGrip = mix(lower.rightGrip, upper.rightGrip),
+            leftFingerSpread = mix(lower.leftFingerSpread, upper.leftFingerSpread),
+            rightFingerSpread = mix(lower.rightFingerSpread, upper.rightFingerSpread),
+            leftThumbReach = mix(lower.leftThumbReach, upper.leftThumbReach),
+            rightThumbReach = mix(lower.rightThumbReach, upper.rightThumbReach),
+            leftIndexTipX = mix(lower.leftIndexTipX, upper.leftIndexTipX),
+            leftIndexTipY = mix(lower.leftIndexTipY, upper.leftIndexTipY),
+            rightIndexTipX = mix(lower.rightIndexTipX, upper.rightIndexTipX),
+            rightIndexTipY = mix(lower.rightIndexTipY, upper.rightIndexTipY),
+            leftThumbTipX = mix(lower.leftThumbTipX, upper.leftThumbTipX),
+            leftThumbTipY = mix(lower.leftThumbTipY, upper.leftThumbTipY),
+            rightThumbTipX = mix(lower.rightThumbTipX, upper.rightThumbTipX),
+            rightThumbTipY = mix(lower.rightThumbTipY, upper.rightThumbTipY)
         )
     }
 
@@ -2847,8 +2859,14 @@ class SceneIllustrator {
                 val fan = (finger - 1.5f) * (1f - curl) * 3.2f * scale
                 val startX = x + spread * 0.52f
                 val startY = y - 7f * scale
-                val endX = startX + fan + side * (if (isLeft) -1f else 1f) * curl * 2.5f * scale
-                val endY = startY - length * (1f - curl * 0.42f)
+                val savedIndexX = if (isLeft) preparedArmJoints?.leftIndexTipX else preparedArmJoints?.rightIndexTipX
+                val savedIndexY = if (isLeft) preparedArmJoints?.leftIndexTipY else preparedArmJoints?.rightIndexTipY
+                val endX = if (finger == 3 && savedIndexX != null && savedIndexX != 0f)
+                    x + side * savedIndexX * scale
+                else startX + fan + side * (if (isLeft) -1f else 1f) * curl * 2.5f * scale
+                val endY = if (finger == 3 && savedIndexY != null && savedIndexY != 0f)
+                    y + savedIndexY * scale
+                else startY - length * (1f - curl * 0.42f)
                 canvas.drawLine(startX, startY, endX, endY, paint)
                 canvas.drawCircle(endX, endY, 1.8f * scale, paint)
             }
@@ -2856,10 +2874,12 @@ class SceneIllustrator {
             val thumbDirection = if (isLeft) -1f else 1f
             val savedThumbReach = if (isLeft) preparedArmJoints?.leftThumbReach ?: 1f
                 else preparedArmJoints?.rightThumbReach ?: 1f
+            val savedThumbTipX = if (isLeft) preparedArmJoints?.leftThumbTipX else preparedArmJoints?.rightThumbTipX
+            val savedThumbTipY = if (isLeft) preparedArmJoints?.leftThumbTipY else preparedArmJoints?.rightThumbTipY
             canvas.drawLine(
                 x + thumbDirection * 8f * scale, y - 1f * scale,
-                x + thumbDirection * (17f - curl * 5f) * scale * savedThumbReach,
-                y + 5f * scale, paint
+                x + thumbDirection * (savedThumbTipX?.takeIf { it != 0f } ?: ((17f - curl * 5f) * savedThumbReach)) * scale,
+                y + (savedThumbTipY?.takeIf { it != 0f } ?: 5f) * scale, paint
             )
             paint.color = handColor
         }
