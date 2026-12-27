@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 19,
+    val schemaVersion: Int = 20,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -495,7 +495,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..19) {
+            require(blueprint.schemaVersion in 1..20) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
