@@ -2474,17 +2474,23 @@ class SceneIllustrator {
             paint.color = palette[4]
             // Fade ground contact continuously during toe-off instead of
             // popping the shadow and sole on/off at a single lift threshold.
-            val leftContact = 1f - (leftFootLiftForRig / 18f).coerceIn(0f, 1f)
-            val rightContact = 1f - (rightFootLiftForRig / 18f).coerceIn(0f, 1f)
+            // Ease contact loss and toe-off rotation with a smoothstep curve.
+            // This avoids a linear-looking fade and softens the heel's lift at both ends.
+            val leftLiftRatio = (leftFootLiftForRig / 18f).coerceIn(0f, 1f)
+            val rightLiftRatio = (rightFootLiftForRig / 18f).coerceIn(0f, 1f)
+            val leftToeOff = leftLiftRatio * leftLiftRatio * (3f - 2f * leftLiftRatio)
+            val rightToeOff = rightLiftRatio * rightLiftRatio * (3f - 2f * rightLiftRatio)
+            val leftContact = 1f - leftToeOff
+            val rightContact = 1f - rightToeOff
             drawFootContact(leftAnkleX - 2f * scale, ground - 1f * scale, 40f * scale, leftContact)
             drawFootContact(rightAnkleX + 2f * scale, ground - 1f * scale, 40f * scale, rightContact)
             // Toe-off rolls the shoe forward as the heel leaves the floor;
             // stance shoes remain level and their sole stays aligned to contact.
             val leftRoll = if (leftFootLiftForRig > 0.5f) {
-                (leftFootLiftForRig / 18f).coerceIn(0f, 1f) * (if (leftSwing >= 0f) 13f else -9f)
+                leftToeOff * (if (leftSwing >= 0f) 13f else -9f)
             } else 0f
             val rightRoll = if (rightFootLiftForRig > 0.5f) {
-                (rightFootLiftForRig / 18f).coerceIn(0f, 1f) * (if (rightSwing >= 0f) 13f else -9f)
+                rightToeOff * (if (rightSwing >= 0f) 13f else -9f)
             } else 0f
             canvas.save()
             // Pivot at the toe, not the ankle: the planted forefoot stays near
