@@ -1125,7 +1125,8 @@ class SceneIllustrator {
     fun prepareInteractionFrames(
         scene: Scene,
         actionId: Int,
-        motionFrames: List<PreparedCharacterMotionFrame>
+        motionFrames: List<PreparedCharacterMotionFrame>,
+        preparedPropAssets: List<PreparedPropAsset> = emptyList()
     ): List<PreparedInteractionFrame> {
         if (actionId !in setOf(8, 9, 13, 14, 15, 16, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 70, 71, 72, 73, 74)) return emptyList()
         val objectText = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ")).lowercase()
@@ -1155,10 +1156,24 @@ class SceneIllustrator {
             listOf("laptop", "computer", "keyboard", "कंप्यूटर", "लैपटॉप").any(objectText::contains) -> 32f to -28f
             else -> 42f to -62f
         }
+        // Sprite alpha bounds are measured and persisted during preparation.
+        // Convert the visible silhouette bounds into the sprite's baseline-local
+        // coordinate system, then keep the chosen contact point on that silhouette.
+        val measuredBounds = preparedPropAssets.firstOrNull()?.let { asset ->
+            val left = asset.boundsLeft * 256f - 51f
+            val top = asset.boundsTop * 256f - 199f
+            val right = asset.boundsRight * 256f - 51f
+            val bottom = asset.boundsBottom * 256f - 199f
+            if (right > left && bottom > top) floatArrayOf(left, top, right, bottom) else null
+        }
+        val resolvedGrip = measuredBounds?.let { bounds ->
+            grip.first.coerceIn(bounds[0], bounds[2]) to
+                grip.second.coerceIn(bounds[1], bounds[3])
+        } ?: grip
         return (0..20).map { index ->
             val progress = index / 20f
             val anchor = interactionHandAnchor(scene, actionId, progress, centerBetweenHands = actionId in setOf(26, 70, 71, 72), preparedMotionFrames = motionFrames)
-            PreparedInteractionFrame(progress, anchor?.first ?: 0f, anchor?.second ?: 0f, grip.first, grip.second)
+            PreparedInteractionFrame(progress, anchor?.first ?: 0f, anchor?.second ?: 0f, resolvedGrip.first, resolvedGrip.second)
         }
     }
 
