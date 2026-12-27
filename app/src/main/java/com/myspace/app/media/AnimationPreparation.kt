@@ -361,6 +361,7 @@ object AnimationPreparation {
                         71 -> 1f - smoothGrip((frame.progress - 0.72f) / 0.20f)
                         72 -> 0.88f
                         15, 16, 19, 20, 23, 26 -> 0.58f
+                        49, 50, 51, 52 -> 0.24f
                         else -> 0f
                     },
                     rightGrip = when (actionId) {
@@ -369,6 +370,7 @@ object AnimationPreparation {
                         72 -> 0.88f
                         73, 74, 25 -> 0.68f
                         15, 16, 19, 20, 23, 26 -> 0.58f
+                        49, 50, 51, 52 -> 0.84f
                         else -> 0f
                     },
                     leftFingerSpread = fingerSpread,
@@ -384,7 +386,7 @@ object AnimationPreparation {
                         15, 16, 19, 20, 23, 26 -> 0.58f
                         73, 74, 25 -> 0.68f
                         else -> 0f
-                    }) * 4.8f + when (actionId) { 70, 71, 72, 73, 74, 25, 15, 16, 19, 20, 23, 26 -> 1.5f else -> 0f }),
+                    }) * 4.8f + when (actionId) { 70, 71, 72, 73, 74, 25, 15, 16, 19, 20, 23, 26, 49, 50, 51, 52 -> 1.5f else -> 0f }),
                     leftIndexTipY = -(13f - 1.8f * 1.5f) * (1f - when (actionId) {
                         70 -> smoothGrip((frame.progress - 0.26f) / 0.18f) * (1f - smoothGrip((frame.progress - 0.78f) / 0.16f))
                         71 -> 1f - smoothGrip((frame.progress - 0.72f) / 0.20f)
@@ -400,7 +402,7 @@ object AnimationPreparation {
                         15, 16, 19, 20, 23, 26 -> 0.58f
                         73, 74, 25 -> 0.68f
                         else -> 0f
-                    }) * 4.8f + when (actionId) { 70, 71, 72, 73, 74, 25, 15, 16, 19, 20, 23, 26 -> 1.5f else -> 0f }),
+                    }) * 4.8f + when (actionId) { 70, 71, 72, 73, 74, 25, 15, 16, 19, 20, 23, 26, 49, 50, 51, 52 -> 1.5f else -> 0f }),
                     rightIndexTipY = -(13f - 1.8f * 1.5f) * (1f - when (actionId) {
                         70 -> smoothGrip((frame.progress - 0.26f) / 0.18f) * (1f - smoothGrip((frame.progress - 0.78f) / 0.16f))
                         71 -> 1f - smoothGrip((frame.progress - 0.72f) / 0.20f)
