@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 14,
+    val schemaVersion: Int = 15,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -129,7 +129,11 @@ data class PreparedCharacterJointFrame(
     val rightWristX: Float = 0f,
     val rightWristY: Float = 0f,
     val leftGrip: Float = 0f,
-    val rightGrip: Float = 0f
+    val rightGrip: Float = 0f,
+    val leftFingerSpread: Float = 1f,
+    val rightFingerSpread: Float = 1f,
+    val leftThumbReach: Float = 1f,
+    val rightThumbReach: Float = 1f
 )
 
 @Serializable
@@ -306,6 +310,17 @@ object AnimationPreparation {
                 )
             }
 
+            val contactShapeText = (scene.narration + " " + scene.visualPrompt + " " +
+                scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ")).lowercase()
+            val (fingerSpread, thumbReach) = when {
+                listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(contactShapeText::contains) -> 1.18f to 1.12f
+                listOf("book", "notebook", "किताब", "पुस्तक").any(contactShapeText::contains) -> 0.78f to 0.82f
+                listOf("phone", "mobile", "मोबाइल", "फोन").any(contactShapeText::contains) -> 0.72f to 0.88f
+                listOf("cup", "glass", "mug", "गिलास", "कप").any(contactShapeText::contains) -> 0.92f to 1.24f
+                listOf("hammer", "brush", "paintbrush", "spoon", "हथौड़ा", "ब्रश", "चम्मच").any(contactShapeText::contains) -> 0.62f to 1.30f
+                listOf("box", "carton", "package", "डिब्बा", "बक्सा").any(contactShapeText::contains) -> 1.12f to 0.72f
+                else -> 1f to 1f
+            }
             val characterJointFrames = characterMotionFrames.map { frame ->
                 PreparedCharacterJointFrame(
                     progress = frame.progress,
@@ -339,7 +354,11 @@ object AnimationPreparation {
                         73, 74, 25 -> 0.68f
                         15, 16, 19, 20, 23, 26 -> 0.58f
                         else -> 0f
-                    }
+                    },
+                    leftFingerSpread = fingerSpread,
+                    rightFingerSpread = fingerSpread,
+                    leftThumbReach = thumbReach,
+                    rightThumbReach = thumbReach
                 )
             }
 
@@ -416,7 +435,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..14) {
+            require(blueprint.schemaVersion in 1..15) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
