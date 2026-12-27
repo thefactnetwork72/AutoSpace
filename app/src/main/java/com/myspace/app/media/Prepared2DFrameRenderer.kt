@@ -36,10 +36,14 @@ class Prepared2DFrameRenderer {
             val canvas = Canvas(bitmap)
             canvas.drawColor(backgroundColor)
             canvas.save()
-            canvas.scale(
+            val fitScale = minOf(
                 outputWidth.toFloat() / scene.canvasWidth,
                 outputHeight.toFloat() / scene.canvasHeight
             )
+            val offsetX = (outputWidth - scene.canvasWidth * fitScale) / 2f
+            val offsetY = (outputHeight - scene.canvasHeight * fitScale) / 2f
+            canvas.translate(offsetX, offsetY)
+            canvas.scale(fitScale, fitScale)
             applyCamera(canvas, scene, timeMs)
 
             val layers = buildList {
