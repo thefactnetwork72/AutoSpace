@@ -2506,16 +2506,26 @@ class SceneIllustrator {
                 rightToeOff * (if (rightSwing >= 0f) 13f else -9f)
             } else 0f
             canvas.save()
-            // Pivot at the toe, not the ankle: the planted forefoot stays near
-            // the floor while the heel lifts during push-off.
-            canvas.rotate(-kotlin.math.abs(leftRoll), leftAnkleX - 22f * scale, ground - 1f * scale)
+            // A descending foot briefly raises its toe around the heel before contact.
+            // Once the heel-strike phase ends, retain the existing toe-pivot push-off.
+            val leftHeelStrike = jointFrame?.leftHeelStrike ?: 0f
+            if (leftHeelStrike > 0.01f) {
+                canvas.rotate(6f * leftHeelStrike, leftAnkleX + 18f * scale, ground - 1f * scale)
+            } else {
+                canvas.rotate(-kotlin.math.abs(leftRoll), leftAnkleX - 22f * scale, ground - 1f * scale)
+            }
             canvas.drawRoundRect(RectF(leftAnkleX - 22f * scale, leftAnkleY - 6f * scale, leftAnkleX + 18f * scale, leftAnkleY + 12f * scale), 9f, 9f, paint)
             paint.color = 0x55FFFFFF
             canvas.drawRoundRect(RectF(leftAnkleX + 5f * scale, leftAnkleY - 3f * scale, leftAnkleX + 14f * scale, leftAnkleY + 3f * scale), 3f, 3f, paint)
             canvas.restore()
             paint.color = palette[4]
             canvas.save()
-            canvas.rotate(kotlin.math.abs(rightRoll), rightAnkleX + 22f * scale, ground - 1f * scale)
+            val rightHeelStrike = jointFrame?.rightHeelStrike ?: 0f
+            if (rightHeelStrike > 0.01f) {
+                canvas.rotate(-6f * rightHeelStrike, rightAnkleX - 18f * scale, ground - 1f * scale)
+            } else {
+                canvas.rotate(kotlin.math.abs(rightRoll), rightAnkleX + 22f * scale, ground - 1f * scale)
+            }
             canvas.drawRoundRect(RectF(rightAnkleX - 18f * scale, rightAnkleY - 6f * scale, rightAnkleX + 22f * scale, rightAnkleY + 12f * scale), 9f, 9f, paint)
             paint.color = 0x55FFFFFF
             canvas.drawRoundRect(RectF(rightAnkleX - 14f * scale, rightAnkleY - 3f * scale, rightAnkleX - 5f * scale, rightAnkleY + 3f * scale), 3f, 3f, paint)
