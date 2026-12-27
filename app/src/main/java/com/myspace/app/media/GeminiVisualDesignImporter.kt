@@ -95,7 +95,7 @@ class GeminiVisualDesignImporter(
         (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
             val frames = item.getJSONArray("keyframes")
-            require(frames.length() >= 2) { "Action track ${item.optString("trackId")} needs at least two keyframes." }
+            require(frames.length() >= 3) { "Action track ${item.optString("trackId")} needs start, action/contact, and end keyframes." }
             val parsedFrames = (0 until frames.length()).map { frameIndex ->
                 val frame = frames.getJSONObject(frameIndex)
                 val time = frame.getLong("timeMs")
@@ -136,7 +136,7 @@ class GeminiVisualDesignImporter(
     private fun camera(item: JSONObject, duration: Long): CameraTrackPlan {
         val frames = item.getJSONArray("keyframes")
         require(frames.length() >= 2) { "Camera needs at least two keyframes." }
-        return CameraTrackPlan((0 until frames.length()).map { index ->
+        val parsed = (0 until frames.length()).map { index ->
             val frame = frames.getJSONObject(index)
             val time = frame.getLong("timeMs")
             require(time in 0L..duration) { "Camera keyframe is outside its scene." }
@@ -148,7 +148,11 @@ class GeminiVisualDesignImporter(
                 zoom = zoom,
                 rotationDegrees = frame.optDouble("rotationDegrees", 0.0).toFloat()
             )
-        })
+        }
+        require(parsed.zipWithNext().all { (first, second) -> second.timeMs > first.timeMs }) {
+            "Camera keyframes must be in strictly increasing time order."
+        }
+        return CameraTrackPlan(parsed)
     }
 
     private fun narrationCues(array: JSONArray, duration: Long): List<NarrationCuePlan> =
