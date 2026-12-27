@@ -69,7 +69,7 @@ class Prepared2DFrameRenderer {
 
                 val pose = track?.let { sample(it.keyframes, timeMs) }
                 if (pose != null && track != null) {
-                    if (mappedJoint == null && track.joint == JointName.ROOT) {
+                    if (track.joint == JointName.ROOT) {
                         // Root motion is a delta shared by all unbound character layers.
                         // Do not collapse every limb onto the root joint's absolute point.
                         val initial = track.keyframes.minByOrNull { it.timeMs }
@@ -172,9 +172,14 @@ class Prepared2DFrameRenderer {
         val camera = sampleCamera(frames, timeMs)
         val centerX = camera.center.x * scene.canvasWidth
         val centerY = camera.center.y * scene.canvasHeight
-        canvas.translate(centerX, centerY)
+        // The animated camera center is the point that must remain at the
+        // viewport center; zoom and rotation are applied around that target.
+        canvas.translate(scene.canvasWidth / 2f, scene.canvasHeight / 2f)
         canvas.rotate(camera.rotationDegrees)
-        canvas.scale(camera.zoom.coerceIn(0.25f, 4f), camera.zoom.coerceIn(0.25f, 4f))
+        canvas.scale(
+            camera.zoom.coerceIn(0.25f, 4f),
+            camera.zoom.coerceIn(0.25f, 4f)
+        )
         canvas.translate(-centerX, -centerY)
     }
 
