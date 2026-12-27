@@ -1159,7 +1159,12 @@ class SceneIllustrator {
         // Sprite alpha bounds are measured and persisted during preparation.
         // Convert the visible silhouette bounds into the sprite's baseline-local
         // coordinate system, then keep the chosen contact point on that silhouette.
-        val measuredBounds = preparedPropAssets.firstOrNull()?.let { asset ->
+        // Prefer the prepared sprite named in this scene's interaction text.
+        // The first sprite may be an unrelated background prop in multi-prop scenes.
+        val contactProp = preparedPropAssets.firstOrNull { asset ->
+            objectText.contains(asset.assetId.lowercase())
+        } ?: preparedPropAssets.firstOrNull()
+        val measuredBounds = contactProp?.let { asset ->
             val left = asset.boundsLeft * 256f - 51f
             val top = asset.boundsTop * 256f - 199f
             val right = asset.boundsRight * 256f - 51f
