@@ -5,13 +5,7 @@ import java.security.MessageDigest
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
-/**
- * Loads only a fully prepared, locally saved story animation package.
- *
- * This is the boundary between preparation and rendering: it never downloads,
- * discovers, substitutes, or generates assets. Every referenced file must be
- * inside the package directory and match the checksum recorded at preparation.
- */
+/** Loads and verifies only assets already saved in a prepared story package. */
 class PreparedAnimationPlanLoader(
     private val json: Json = Json { ignoreUnknownKeys = false }
 ) {
@@ -19,7 +13,7 @@ class PreparedAnimationPlanLoader(
         val planFile: File,
         val packageDirectory: File,
         val plan: StoryAnimationPlan,
-        val assetsById: Map<String, File>
+        val assetsByScene: Map<String, Map<String, File>>
     )
 
     fun load(planFile: File): LoadedPackage {
@@ -29,52 +23,51 @@ class PreparedAnimationPlanLoader(
         val canonicalPlan = planFile.canonicalFile
         val packageRoot = canonicalPlan.parentFile
             ?: throw IllegalArgumentException("Animation package directory is missing.")
-
         val plan = json.decodeFromString<StoryAnimationPlan>(
             canonicalPlan.readText(Charsets.UTF_8)
         )
-        val validationErrors = plan.validate()
-        require(validationErrors.isEmpty()) {
-            "Saved animation plan is invalid: ${validationErrors.joinToString("; ")}"
+        val errors = plan.validate()
+        require(errors.isEmpty()) {
+            "Saved animation plan is invalid: ${errors.joinToString("; ")}"
         }
 
-        val verifiedAssets = linkedMapOf<String, File>()
+        val verifiedByScene = linkedMapOf<String, Map<String, File>>()
         plan.scenes.forEach { scene ->
-            val manifestById = scene.preparedAssetManifest.associateBy { it.assetId }
-            val layerAssets = scene.character.layers + scene.environment + scene.props
-
-            layerAssets.forEach { layer ->
-                val manifest = manifestById[layer.assetId]
+            val manifest = scene.preparedAssetManifest.associateBy { it.assetId }
+            val layers = scene.character.layers + scene.environment + scene.props
+            layers.forEach { layer ->
+                val ref = manifest[layer.assetId]
                     ?: throw IllegalArgumentException(
-                        "Scene ${scene.sceneId}: asset ${layer.assetId} is not in the manifest."
+                        "Scene ${scene.sceneId}: asset ${layer.assetId} is absent from the manifest."
                     )
-                require(File(layer.localPath).canonicalFile == File(manifest.localPath).canonicalFile) {
-                    "Scene ${scene.sceneId}: asset path does not match its manifest."
+                require(File(layer.localPath).canonicalFile == File(ref.localPath).canonicalFile) {
+                    "Scene ${scene.sceneId}: layer path differs from its manifest path."
                 }
             }
 
+            val sceneAssets = linkedMapOf<String, File>()
             scene.preparedAssetManifest.forEach { asset ->
                 require(asset.mediaType == PreparedMediaType.VECTOR_2D) {
-                    "Scene ${scene.sceneId}: unsupported prepared asset type ${asset.mediaType}."
+                    "Scene ${scene.sceneId}: unsupported asset type ${asset.mediaType}."
                 }
                 val file = File(asset.localPath).canonicalFile
                 require(file.toPath().startsWith(packageRoot.toPath())) {
-                    "Scene ${scene.sceneId}: asset path escapes the story package."
+                    "Scene ${scene.sceneId}: asset path escapes the package directory."
                 }
                 require(file.isFile && file.length() > 0L) {
-                    "Scene ${scene.sceneId}: prepared asset ${asset.assetId} is missing."
+                    "Scene ${scene.sceneId}: asset ${asset.assetId} is missing."
                 }
                 require(sha256(file).equals(asset.contentSha256, ignoreCase = true)) {
-                    "Scene ${scene.sceneId}: prepared asset ${asset.assetId} failed checksum verification."
+                    "Scene ${scene.sceneId}: asset ${asset.assetId} checksum mismatch."
                 }
                 validateSvg(file, scene.sceneId, asset.assetId)
-                require(verifiedAssets.put(asset.assetId, file) == null) {
-                    "Prepared asset id ${asset.assetId} is reused across scenes; asset ids must be globally unique."
+                require(sceneAssets.put(asset.assetId, file) == null) {
+                    "Scene ${scene.sceneId}: duplicate asset id ${asset.assetId}."
                 }
             }
+            verifiedByScene[scene.sceneId] = sceneAssets
         }
-
-        return LoadedPackage(canonicalPlan, packageRoot, plan, verifiedAssets)
+        return LoadedPackage(canonicalPlan, packageRoot, plan, verifiedByScene)
     }
 
     private fun validateSvg(file: File, sceneId: String, assetId: String) {
@@ -88,7 +81,7 @@ class PreparedAnimationPlanLoader(
             "<image", "foreignObject"
         )
         val externalReference = Regex(
-            """(?:href\\s*=\\s*["']https?://|url\\(\\s*["']?https?://)""",
+            """(?:href\s*=\s*["']https?://|url\(\s*["']?https?://)""",
             RegexOption.IGNORE_CASE
         )
         require(forbidden.none { svg.contains(it, ignoreCase = true) } &&
