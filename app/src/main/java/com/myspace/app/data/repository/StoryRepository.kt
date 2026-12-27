@@ -22,6 +22,8 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -68,7 +70,23 @@ class StoryRepository @Inject constructor(
                 imageAttributionUrl = null
             )
         }
-        val visualDesignJson = visualDesigner.design(key, scenes)
+        // Generate one scene per Gemini request. A full 8-10 scene SVG package can
+        // exceed the model response budget and arrive truncated, causing a false
+        // storyboard/package scene-count mismatch.
+        val designedScenes = JSONArray()
+        scenes.forEachIndexed { index, scene ->
+            onStep("Designing 2D scene ${index + 1} of ${scenes.size}")
+            val sceneResponse = JSONObject(visualDesigner.design(key, listOf(scene)))
+            val sceneDesigns = sceneResponse.optJSONArray("scenes")
+                ?: throw IllegalStateException("Gemini returned no visual design for scene ${scene.id}.")
+            if (sceneDesigns.length() != 1 ||
+                sceneDesigns.optJSONObject(0)?.optString("sceneId") != scene.id.toString()
+            ) {
+                throw IllegalStateException("Gemini visual design did not match storyboard scene ${scene.id}. Please retry.")
+            }
+            designedScenes.put(sceneDesigns.getJSONObject(0))
+        }
+        val visualDesignJson = JSONObject().put("scenes", designedScenes).toString()
         val preparedPackage = withContext(Dispatchers.IO) {
             val directory = File(context.filesDir, "story_2d_animation_assets")
             check(directory.mkdirs() || directory.isDirectory) { "Could not create the 2D animation asset cache." }
