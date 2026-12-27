@@ -386,11 +386,13 @@ object AnimationPreparation {
                     // and let the hips absorb a small part of the swing/landing impact.
                     torsoLean = baseMotion.torsoLean + storyMotionPlan.bodyLean +
                         (baseMotion.leftFootOffset - baseMotion.rightFootOffset) *
-                        0.035f * storyMotionPlan.strideScale,
+                        (if (storyMotionPlan.intent == "walk" || storyMotionPlan.intent == "run") 0.05f else 0.035f) *
+                        storyMotionPlan.strideScale,
                     stride = baseMotion.stride * storyMotionPlan.strideScale,
                     bodyBob = baseMotion.bodyBob * storyMotionPlan.paceScale +
                         kotlin.math.abs(baseMotion.leftFootLift - baseMotion.rightFootLift) *
-                        0.10f * storyMotionPlan.paceScale
+                        (if (storyMotionPlan.intent == "walk" || storyMotionPlan.intent == "run") 0.12f else 0.10f) *
+                        storyMotionPlan.paceScale
                 )
                 PreparedCharacterMotionFrame(
                     progress, motion.rootX, motion.rootY, motion.torsoLean, motion.bodyBob,
