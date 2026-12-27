@@ -78,28 +78,28 @@ class Prepared2DFrameRenderer {
                         timeMs
                     )
                 } else sampledPose
-                if (pose != null && track != null) {
-                    if (track.joint == JointName.ROOT) {
-                        // Root motion is a delta shared by all unbound character layers.
-                        // Do not collapse every limb onto the root joint's absolute point.
-                        val initial = track.keyframes.minByOrNull { it.timeMs }
-                        if (initial != null) {
-                            val dx = (pose.position.x - initial.position.x) * scene.canvasWidth
-                            val dy = (pose.position.y - initial.position.y) * scene.canvasHeight
-                            canvas.translate(dx, dy)
-                            canvas.rotate(
-                                pose.rotationDegrees - initial.rotationDegrees,
-                                pivotX,
-                                pivotY
-                            )
-                            canvas.scale(
-                                pose.scaleX / initial.scaleX.coerceAtLeast(0.001f),
-                                pose.scaleY / initial.scaleY.coerceAtLeast(0.001f),
-                                pivotX,
-                                pivotY
-                            )
-                        }
+                if (pose != null && track != null && characterLayer) {
+                    if (track.joint == JointName.ROOT || mappedJoint == null) {
+                        applyTrackDelta(canvas, track, pose, pivotX, pivotY, scene)
                     } else {
+                        // Parent transforms are applied root-to-leaf before this joint's
+                        // own pose, so a shoulder rotation carries its elbow, wrist and hand.
+                        ancestorTracks(scene, track).forEach { parentTrack ->
+                            val parentPose = sample(parentTrack.keyframes, timeMs)
+                            if (parentPose != null) {
+                                val parentInitial = parentTrack.keyframes.minByOrNull { it.timeMs }
+                                if (parentInitial != null) {
+                                    applyTrackDelta(
+                                        canvas,
+                                        parentTrack,
+                                        parentPose,
+                                        parentInitial.position.x * scene.canvasWidth,
+                                        parentInitial.position.y * scene.canvasHeight,
+                                        scene
+                                    )
+                                }
+                            }
+                        }
                         val targetX = pose.position.x * scene.canvasWidth
                         val targetY = pose.position.y * scene.canvasHeight
                         canvas.translate(targetX - pivotX, targetY - pivotY)
@@ -176,6 +176,43 @@ class Prepared2DFrameRenderer {
     }
 
     private fun JointKeyframePlan.toPose() = Pose(position, rotationDegrees, scaleX, scaleY)
+
+    private fun ancestorTracks(scene: SceneAnimationPlan, track: JointTrackPlan): List<JointTrackPlan> {
+        val tracksByJoint = scene.actionTracks.associateBy { it.joint }
+        val ancestors = mutableListOf<JointTrackPlan>()
+        val visited = mutableSetOf(track.joint)
+        var parent = track.parent
+        while (parent != null && visited.add(parent)) {
+            val parentTrack = tracksByJoint[parent] ?: break
+            ancestors += parentTrack
+            parent = parentTrack.parent
+        }
+        // ROOT motion is global even when a designer omitted an explicit ROOT parent.
+        val root = tracksByJoint[JointName.ROOT]
+        if (root != null && root.joint !in visited) ancestors += root
+        return ancestors.asReversed()
+    }
+
+    private fun applyTrackDelta(
+        canvas: Canvas,
+        track: JointTrackPlan,
+        pose: Pose,
+        pivotX: Float,
+        pivotY: Float,
+        scene: SceneAnimationPlan
+    ) {
+        val initial = track.keyframes.minByOrNull { it.timeMs } ?: return
+        val dx = (pose.position.x - initial.position.x) * scene.canvasWidth
+        val dy = (pose.position.y - initial.position.y) * scene.canvasHeight
+        canvas.translate(dx, dy)
+        canvas.rotate(pose.rotationDegrees - initial.rotationDegrees, pivotX, pivotY)
+        canvas.scale(
+            pose.scaleX / initial.scaleX.coerceAtLeast(0.001f),
+            pose.scaleY / initial.scaleY.coerceAtLeast(0.001f),
+            pivotX,
+            pivotY
+        )
+    }
 
     private fun applyJointContact(
         pose: Pose,
