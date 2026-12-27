@@ -3177,4 +3177,154 @@ class SceneIllustrator {
         return frames
     }
 
+
+    private fun interactionHandAnchor(scene: Scene, action: Int, t: Float, centerBetweenHands: Boolean = false, preparedMotionFrames: List<PreparedCharacterMotionFrame> = emptyList()): Pair<Float, Float>? {
+        if (action !in setOf(8, 9, 13, 14, 15, 16, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 70, 71, 72, 73, 74)) return null
+        val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.environmentDescription).lowercase()
+        val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "stage", "concert", "music venue", "studio", "कमरा", "घर", "रसोई", "मंच").any(prompt::contains)
+        val city = listOf("city", "town", "street", "market", "शहर", "सड़क", "बाजार").any(prompt::contains)
+        val compositionSeed = (scene.visualPrompt + scene.actionDescription + scene.environmentDescription).hashCode()
+        val composition = Math.floorMod(compositionSeed, 5)
+        val centerRatio = floatArrayOf(0.44f, 0.50f, 0.56f, 0.41f, 0.59f)[composition]
+        val cx = 720f * centerRatio + if (city) 12f else 0f
+        val ground = if (indoor) 1280f * 0.88f else 1280f * 0.91f
+        val scale = (if (indoor) .88f else 1f) * floatArrayOf(0.94f, 1.00f, 1.07f, 1.03f, 1.03f)[composition]
+        val liveMotion = ProceduralMotionEngine.evaluate(action, t, scale)
+        val motion = samplePreparedMotion(liveMotion, preparedMotionFrames, t, scale)
+        val hip = ground - 92f * scale
+        val bodyTop = hip - 158f * scale
+        val shoulderY = bodyTop + 52f * scale
+        val wave = motion.alternating
+        val handY = when (action) {
+            13 -> shoulderY + 62f * scale
+            14 -> bodyTop + 4f * scale
+            15 -> hip - 30f * scale + motion.armLift * 0.18f
+            16 -> hip - 8f * scale + motion.armLift * 0.12f
+            19 -> bodyTop + 22f * scale + motion.armLift * 0.12f
+            20 -> hip + 18f * scale - wave * 8f * scale
+            22 -> hip - 28f * scale + wave * 6f * scale
+            23 -> bodyTop + 10f * scale
+            24 -> hip - 32f * scale + wave * 5f * scale
+            25 -> bodyTop + 36f * scale
+            26 -> hip - 20f * scale
+            33, 34 -> hip - 20f * scale
+            35, 36, 37 -> shoulderY + 34f * scale
+            70 -> {
+                val raw = ((t - .18f) / .48f).coerceIn(0f, 1f)
+                val eased = raw * raw * (3f - 2f * raw)
+                (ground - 36f * scale) + ((hip - 42f * scale) - (ground - 36f * scale)) * eased
+            }
+            71 -> {
+                val raw = ((t - .62f) / .34f).coerceIn(0f, 1f)
+                val eased = raw * raw * (3f - 2f * raw)
+                (hip - 42f * scale) + ((ground - 36f * scale) - (hip - 42f * scale)) * eased
+            }
+            72 -> hip - 24f * scale
+            73 -> shoulderY + 42f * scale + motion.armLift * 0.08f
+            74 -> hip - 42f * scale + kotlin.math.sin(t * 4f) * 12f * scale
+            else -> shoulderY + 40f * scale
+        }
+        val handX = if (centerBetweenHands) cx else cx + when (action) {
+            14 -> 40f; 15 -> 72f; 16 -> 68f; 19 -> 112f; 20 -> 78f
+            22 -> 66f; 23 -> 34f; 24 -> 82f; 25 -> 26f; 26 -> 48f
+            70 -> 46f; 71 -> 82f; 72 -> 56f; 73 -> 90f; 74 -> 86f
+            33, 34 -> 80f; 35, 36, 37 -> 104f
+            else -> 62f
+        } * scale
+        // Mirror the actor's exact transform order: upper-body lean around
+        // the hips, shot zoom around the ground anchor, then root translation.
+        // This prevents props from floating away from the wrist during a bend.
+        val leanAngle = (motion.torsoLean * 0.16f).coerceIn(-2.5f, 2.5f)
+        val radians = Math.toRadians(leanAngle.toDouble())
+        val cosA = kotlin.math.cos(radians).toFloat()
+        val sinA = kotlin.math.sin(radians).toFloat()
+        val dx = handX - cx
+        val dy = handY - hip
+        val leanedX = cx + dx * cosA - dy * sinA
+        val leanedY = hip + dx * sinA + dy * cosA
+        val subjectZoom = floatArrayOf(1.02f, 1.10f, 1.16f, 1.06f, 1.12f)[composition]
+        val transformedX = cx + (leanedX - cx) * subjectZoom + motion.rootX
+        val transformedY = ground + (leanedY - ground) * subjectZoom + motion.rootY
+        return transformedX to transformedY
+    }
+
+
+    /** Interpolate prepared motion samples while retaining the action family's semantic type. */
+    private fun samplePreparedMotion(
+        live: ProceduralMotionEngine.MotionFrame,
+        frames: List<PreparedCharacterMotionFrame>,
+        progress: Float,
+        scale: Float
+    ): ProceduralMotionEngine.MotionFrame {
+        if (frames.isEmpty()) return live
+        val sorted = frames.sortedBy { it.progress }
+        val t = progress.coerceIn(0f, 1f)
+        val upperIndex = sorted.indexOfFirst { it.progress >= t }.let { if (it < 0) sorted.lastIndex else it }
+        val lower = sorted[(upperIndex - 1).coerceAtLeast(0)]
+        val upper = sorted[upperIndex]
+        val span = (upper.progress - lower.progress).coerceAtLeast(0.0001f)
+        val f = ((t - lower.progress) / span).coerceIn(0f, 1f)
+        fun mix(a: Float, b: Float) = a + (b - a) * f
+        return live.copy(
+            rootX = mix(lower.rootX, upper.rootX),
+            rootY = mix(lower.rootY, upper.rootY),
+            torsoLean = mix(lower.torsoLean, upper.torsoLean),
+            bodyBob = mix(lower.bodyBob, upper.bodyBob),
+            stride = mix(lower.stride, upper.stride),
+            workBend = mix(lower.workBend, upper.workBend),
+            armReach = mix(lower.armReach, upper.armReach),
+            armLift = mix(lower.armLift, upper.armLift),
+            alternating = mix(lower.alternating, upper.alternating),
+            footLift = mix(lower.footLift, upper.footLift),
+            leftFootOffset = mix(lower.leftFootOffset, upper.leftFootOffset),
+            rightFootOffset = mix(lower.rightFootOffset, upper.rightFootOffset),
+            leftFootLift = mix(lower.leftFootLift, upper.leftFootLift),
+            rightFootLift = mix(lower.rightFootLift, upper.rightFootLift)
+        )
+    }
+
+    /** Interpolate every prepared 2D joint/contact channel at the requested scene time. */
+    private fun samplePreparedJoints(
+        frames: List<PreparedCharacterJointFrame>,
+        progress: Float
+    ): PreparedCharacterJointFrame? {
+        if (frames.isEmpty()) return null
+        val sorted = frames.sortedBy { it.progress }
+        val t = progress.coerceIn(0f, 1f)
+        val upperIndex = sorted.indexOfFirst { it.progress >= t }.let { if (it < 0) sorted.lastIndex else it }
+        val a = sorted[(upperIndex - 1).coerceAtLeast(0)]
+        val b = sorted[upperIndex]
+        val span = (b.progress - a.progress).coerceAtLeast(0.0001f)
+        val f = ((t - a.progress) / span).coerceIn(0f, 1f)
+        fun mix(x: Float, y: Float) = x + (y - x) * f
+        return a.copy(
+            progress = t,
+            leftKneeX = mix(a.leftKneeX, b.leftKneeX), leftKneeY = mix(a.leftKneeY, b.leftKneeY),
+            rightKneeX = mix(a.rightKneeX, b.rightKneeX), rightKneeY = mix(a.rightKneeY, b.rightKneeY),
+            leftAnkleX = mix(a.leftAnkleX, b.leftAnkleX), leftAnkleY = mix(a.leftAnkleY, b.leftAnkleY),
+            rightAnkleX = mix(a.rightAnkleX, b.rightAnkleX), rightAnkleY = mix(a.rightAnkleY, b.rightAnkleY),
+            leftElbowX = mix(a.leftElbowX, b.leftElbowX), leftElbowY = mix(a.leftElbowY, b.leftElbowY),
+            rightElbowX = mix(a.rightElbowX, b.rightElbowX), rightElbowY = mix(a.rightElbowY, b.rightElbowY),
+            leftWristX = mix(a.leftWristX, b.leftWristX), leftWristY = mix(a.leftWristY, b.leftWristY),
+            rightWristX = mix(a.rightWristX, b.rightWristX), rightWristY = mix(a.rightWristY, b.rightWristY),
+            leftGrip = mix(a.leftGrip, b.leftGrip), rightGrip = mix(a.rightGrip, b.rightGrip),
+            leftFingerSpread = mix(a.leftFingerSpread, b.leftFingerSpread),
+            rightFingerSpread = mix(a.rightFingerSpread, b.rightFingerSpread),
+            leftThumbReach = mix(a.leftThumbReach, b.leftThumbReach),
+            rightThumbReach = mix(a.rightThumbReach, b.rightThumbReach),
+            leftIndexTipX = mix(a.leftIndexTipX, b.leftIndexTipX),
+            leftIndexTipY = mix(a.leftIndexTipY, b.leftIndexTipY),
+            rightIndexTipX = mix(a.rightIndexTipX, b.rightIndexTipX),
+            rightIndexTipY = mix(a.rightIndexTipY, b.rightIndexTipY),
+            leftThumbTipX = mix(a.leftThumbTipX, b.leftThumbTipX),
+            leftThumbTipY = mix(a.leftThumbTipY, b.leftThumbTipY),
+            rightThumbTipX = mix(a.rightThumbTipX, b.rightThumbTipX),
+            rightThumbTipY = mix(a.rightThumbTipY, b.rightThumbTipY),
+            leftHeelStrike = mix(a.leftHeelStrike, b.leftHeelStrike),
+            rightHeelStrike = mix(a.rightHeelStrike, b.rightHeelStrike),
+            leftFootPlant = mix(a.leftFootPlant, b.leftFootPlant),
+            rightFootPlant = mix(a.rightFootPlant, b.rightFootPlant)
+        )
+    }
+
 }
