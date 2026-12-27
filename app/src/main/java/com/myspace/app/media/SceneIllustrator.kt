@@ -2865,7 +2865,23 @@ class SceneIllustrator {
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 78f * scale, bodyTop - 48f * scale - reach)
                 drawArticulatedArm(rightShoulderX, shoulderY, cx + 70f * scale, shoulderY - 8f * scale + reach)
             }
-            in 27..74 -> {
+            in 27..69 -> {
+                val reach = kotlin.math.sin(phase * 2f) * 25f * scale
+                val joints = preparedArmJoints
+                drawArticulatedArm(
+                    leftShoulderX, shoulderY,
+                    joints?.let { cx + it.leftWristX * scale + lean } ?: (cx - 70f * scale - reach),
+                    joints?.let { ground + it.leftWristY * scale + bob } ?: (shoulderY + 40f * scale + abs(wave) * 10f),
+                    joints?.let { (cx + it.leftElbowX * scale + lean) to (ground + it.leftElbowY * scale + bob) }
+                )
+                drawArticulatedArm(
+                    rightShoulderX, shoulderY,
+                    joints?.let { cx + it.rightWristX * scale + lean } ?: (cx + 70f * scale + reach),
+                    joints?.let { ground + it.rightWristY * scale + bob } ?: (shoulderY + 40f * scale - abs(wave) * 10f),
+                    joints?.let { (cx + it.rightElbowX * scale + lean) to (ground + it.rightElbowY * scale + bob) }
+                )
+            }
+            70, 71, 72, 73, 74 -> {
                 val reach = kotlin.math.sin(phase * 2f) * 25f * scale
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 70f * scale - reach, shoulderY + 40f * scale + abs(wave) * 10f)
                 drawArticulatedArm(rightShoulderX, shoulderY, cx + 70f * scale + reach, shoulderY + 40f * scale - abs(wave) * 10f)
@@ -2936,7 +2952,8 @@ class SceneIllustrator {
             72 -> hip - 24f * scale
             73 -> shoulderY + 42f * scale + motion.armLift * 0.08f
             74 -> hip - 42f * scale + kotlin.math.sin(phase * 4f) * 12f * scale
-            in 27..67 -> shoulderY + 40f * scale + wave * 10f * scale
+            in 27..69 -> preparedArmJoints?.let { ground + it.rightWristY * scale + bob }
+                ?: (shoulderY + 40f * scale + wave * 10f * scale)
             else -> ground - 118f * scale
         }
         val leftHandY = when (action) {
@@ -2955,8 +2972,8 @@ class SceneIllustrator {
             else -> rightHandY
         }
         val handY = rightHandY
-        val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13 -> cx - 12f * scale; 15 -> cx - 74f * scale; 16 -> cx - 78f * scale; 17, 21 -> cx - 104f * scale; 19, 20 -> preparedArmJoints?.let { cx + it.leftWristX * scale + lean } ?: if (action == 19) cx - 70f * scale else cx - 92f * scale; 22 -> cx - 70f * scale; 23 -> cx - 34f * scale; 24 -> cx - 74f * scale; 26, 70, 71, 72 -> cx - 34f * scale; 73 -> cx - 68f * scale; 74 -> cx - 64f * scale; else -> cx - 62f * scale }
-        val rightHandX = when (action) { 19, 20 -> preparedArmJoints?.let { cx + it.rightWristX * scale + lean } ?: if (action == 19) cx + 112f * scale else cx + 78f * scale; 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; 13 -> cx + 12f * scale; 14 -> cx + 40f * scale; 15 -> cx + 72f * scale; 16 -> cx + 68f * scale; 17, 21 -> cx + 104f * scale; 19 -> cx + 112f * scale; 20 -> cx + 78f * scale; 22 -> cx + 66f * scale; 23 -> cx + 34f * scale; 24 -> cx + 82f * scale; 25 -> cx + 26f * scale; 26, 70, 71, 72 -> cx + 34f * scale; 73 -> cx + 90f * scale; 74 -> cx + 86f * scale; else -> cx + 62f * scale }
+        val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13 -> cx - 12f * scale; 15 -> cx - 74f * scale; 16 -> cx - 78f * scale; 17, 21 -> cx - 104f * scale; 19, 20 -> preparedArmJoints?.let { cx + it.leftWristX * scale + lean } ?: if (action == 19) cx - 70f * scale else cx - 92f * scale; in 27..69 -> preparedArmJoints?.let { cx + it.leftWristX * scale + lean } ?: (cx - 62f * scale); 22 -> cx - 70f * scale; 23 -> cx - 34f * scale; 24 -> cx - 74f * scale; 26, 70, 71, 72 -> cx - 34f * scale; 73 -> cx - 68f * scale; 74 -> cx - 64f * scale; else -> cx - 62f * scale }
+        val rightHandX = when (action) { 19, 20 -> preparedArmJoints?.let { cx + it.rightWristX * scale + lean } ?: if (action == 19) cx + 112f * scale else cx + 78f * scale; in 27..69 -> preparedArmJoints?.let { cx + it.rightWristX * scale + lean } ?: (cx + 62f * scale); 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; 13 -> cx + 12f * scale; 14 -> cx + 40f * scale; 15 -> cx + 72f * scale; 16 -> cx + 68f * scale; 17, 21 -> cx + 104f * scale; 19 -> cx + 112f * scale; 20 -> cx + 78f * scale; 22 -> cx + 66f * scale; 23 -> cx + 34f * scale; 24 -> cx + 82f * scale; 25 -> cx + 26f * scale; 26, 70, 71, 72 -> cx + 34f * scale; 73 -> cx + 90f * scale; 74 -> cx + 86f * scale; else -> cx + 62f * scale }
         paint.color = palette[1]
         fun drawArticulatedHand(x: Float, y: Float, side: Float, isLeft: Boolean) {
             val handColor = paint.color
