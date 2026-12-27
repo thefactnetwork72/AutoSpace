@@ -79,11 +79,10 @@ class Prepared2DFrameRenderer {
                     )
                 } else sampledPose
                 if (pose != null && track != null && characterLayer) {
-                    if (track.joint == JointName.ROOT || mappedJoint == null) {
-                        applyTrackDelta(canvas, track, pose, pivotX, pivotY, scene)
-                    } else {
-                        // Parent transforms are applied root-to-leaf before this joint's
-                        // own pose, so a shoulder rotation carries its elbow, wrist and hand.
+                    if (track.joint != JointName.ROOT && mappedJoint != null) {
+                        // Parent transforms are applied root-to-leaf. Every joint then
+                        // applies its own delta from its rest pose, not an absolute
+                        // canvas position; this prevents child offsets being counted twice.
                         ancestorTracks(scene, track).forEach { parentTrack ->
                             val parentPose = sample(parentTrack.keyframes, timeMs)
                             if (parentPose != null) {
@@ -100,12 +99,8 @@ class Prepared2DFrameRenderer {
                                 }
                             }
                         }
-                        val targetX = pose.position.x * scene.canvasWidth
-                        val targetY = pose.position.y * scene.canvasHeight
-                        canvas.translate(targetX - pivotX, targetY - pivotY)
-                        canvas.rotate(pose.rotationDegrees, targetX, targetY)
-                        canvas.scale(pose.scaleX, pose.scaleY, targetX, targetY)
                     }
+                    applyTrackDelta(canvas, track, pose, pivotX, pivotY, scene)
                 } else if (!characterLayer) {
                     val objectContacts = scene.contacts.filter { it.objectAssetId == layer.assetId }
                     val objectPosition = applyPropContact(
