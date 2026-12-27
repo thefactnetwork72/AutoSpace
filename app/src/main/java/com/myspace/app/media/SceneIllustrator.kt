@@ -1091,7 +1091,20 @@ class SceneIllustrator {
     ): List<PreparedInteractionFrame> {
         if (actionId !in setOf(8, 9, 13, 14, 15, 16, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 70, 71, 72, 73, 74)) return emptyList()
         val objectText = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ")).lowercase()
+        // Resolve the actual contact surface before broad object families.
+        // Offsets are local to the illustrated prop origin and are persisted in
+        // every interaction frame so rendering does not invent a new grip point.
         val grip = when {
+            listOf("door knob", "doorknob", "दरवाज़े का हैंडल", "दरवाजे का हैंडल", "कुंडी").any(objectText::contains) -> 25f to -34f
+            listOf("mug handle", "cup handle", "गिलास का हैंडल", "कप का हैंडल").any(objectText::contains) -> 29f to -20f
+            listOf("bottle", "water bottle", "बोतल").any(objectText::contains) -> 12f to -48f
+            listOf("pen", "pencil", "marker", "कलम", "पेंसिल").any(objectText::contains) -> 5f to -54f
+            listOf("wrench", "spanner", "screwdriver", "पेचकस", "पाना").any(objectText::contains) -> 18f to -42f
+            listOf("scissors", "कैंची").any(objectText::contains) -> 13f to -15f
+            listOf("plate", "थाली", "प्लेट").any(objectText::contains) -> 31f to -8f
+            listOf("suitcase handle", "bag handle", "अटैची का हैंडल", "बैग का हैंडल").any(objectText::contains) -> 0f to -48f
+            listOf("bucket handle", "pail handle", "बाल्टी का हैंडल").any(objectText::contains) -> 0f to -34f
+            listOf("rope", "रस्सी").any(objectText::contains) -> 0f to -8f
             listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(objectText::contains) -> 24f to 8f
             listOf("book", "किताब", "पुस्तक", "notebook").any(objectText::contains) -> 34f to -24f
             listOf("phone", "mobile", "मोबाइल", "फोन").any(objectText::contains) -> 12f to -30f
