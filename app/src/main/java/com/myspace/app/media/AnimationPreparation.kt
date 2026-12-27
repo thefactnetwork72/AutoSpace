@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 20,
+    val schemaVersion: Int = 21,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -27,6 +27,7 @@ data class PreparedAnimationScene(
     val actionDescription: String,
     val actionId: Int,
     val actionName: String,
+    val storyMotionPlan: PreparedStoryMotionPlan = PreparedStoryMotionPlan(),
     val characterSeed: Int,
     val subjectDescription: String,
     val objectDescriptions: List<String>,
@@ -40,6 +41,16 @@ data class PreparedAnimationScene(
     val preparedCharacterDesign: PreparedCharacterDesign,
     val contactProgress: Float,
     val motionBeats: List<AnimationMotionBeat>
+)
+
+@Serializable
+data class PreparedStoryMotionPlan(
+    val intent: String = "neutral",
+    val direction: Float = 0f,
+    val paceScale: Float = 1f,
+    val strideScale: Float = 1f,
+    val bodyLean: Float = 0f,
+    val travelDistance: Float = 0f
 )
 
 @Serializable
@@ -180,6 +191,56 @@ object AnimationPreparation {
     }
 
     /**
+     * Derive per-scene motion modifiers from the actual storyboard wording.
+     * These values are persisted with the scene and applied before rendering.
+     */
+    private fun compileStoryMotionPlan(text: String, seed: Int): PreparedStoryMotionPlan {
+        val value = text.lowercase()
+        val direction = when {
+            listOf("left", "leftward", "बाईं ओर", "बाएं", "बायीं").any(value::contains) -> -1f
+            listOf("right", "rightward", "दाईं ओर", "दाएं", "दायीं").any(value::contains) -> 1f
+            listOf("toward", "towards", "की ओर", "की तरफ", "आगे बढ़").any(value::contains) -> 0.65f
+            listOf("backward", "backwards", "पीछे").any(value::contains) -> -0.65f
+            else -> 0f
+        }
+        val pace = when {
+            listOf("slowly", "gently", "धीरे", "आराम से").any(value::contains) -> 0.72f
+            listOf("quickly", "rapidly", "fast", "तेजी से", "जल्दी").any(value::contains) -> 1.28f
+            else -> 1f
+        }
+        val intent = when {
+            listOf("walk", "walking", "stroll", "टहल", "चल रहा", "चलती").any(value::contains) -> "walk"
+            listOf("run", "running", "दौड़").any(value::contains) -> "run"
+            listOf("climb", "climbing", "चढ़").any(value::contains) -> "climb"
+            listOf("jump", "jumping", "कूद").any(value::contains) -> "jump"
+            listOf("push", "pull", "धक्का", "खींच").any(value::contains) -> "push_pull"
+            listOf("lift", " उठ", "उठा").any(value::contains) -> "lift"
+            listOf("reach", "grab", "pick", "पकड़", "उठा").any(value::contains) -> "reach"
+            else -> "general"
+        }
+        val seedVariation = (Math.floorMod(seed, 7) - 3) * 0.025f
+        val lean = when (intent) {
+            "run", "climb" -> 0.12f
+            "push_pull", "lift" -> 0.16f
+            else -> 0.035f
+        } + seedVariation
+        val distance = when (intent) {
+            "walk" -> 82f
+            "run" -> 148f
+            "climb" -> 28f
+            else -> 0f
+        } * pace
+        return PreparedStoryMotionPlan(
+            intent = intent,
+            direction = direction,
+            paceScale = pace,
+            strideScale = pace * (0.94f + Math.floorMod(seed ushr 3, 5) * 0.03f),
+            bodyLean = lean,
+            travelDistance = distance
+        )
+    }
+
+    /**
      * Compile every scene before rendering starts. The result is written atomically
      * so a cancelled preparation cannot leave a partially-written blueprint.
      */
@@ -203,6 +264,7 @@ object AnimationPreparation {
                 scene.visualPrompt
             ).filter(String::isNotBlank).joinToString(" ")
 
+            val storyMotionPlan = compileStoryMotionPlan(actionText, scene.characterSeed xor scene.id)
             val profile = DatasetMotionLibrary.resolve(actionText)
             val actionId = profile?.actionId ?: 0
             val actionName = profile?.name ?: "adaptive"
@@ -317,7 +379,13 @@ object AnimationPreparation {
 
             val characterMotionFrames = (0..20).map { frameIndex ->
                 val progress = frameIndex / 20f
-                val motion = ProceduralMotionEngine.evaluate(actionId, progress, 1f)
+                val baseMotion = ProceduralMotionEngine.evaluate(actionId, progress, 1f)
+                val motion = baseMotion.copy(
+                    rootX = baseMotion.rootX + storyMotionPlan.direction * storyMotionPlan.travelDistance * (progress - 0.5f),
+                    torsoLean = baseMotion.torsoLean + storyMotionPlan.bodyLean,
+                    stride = baseMotion.stride * storyMotionPlan.strideScale,
+                    bodyBob = baseMotion.bodyBob * storyMotionPlan.paceScale
+                )
                 PreparedCharacterMotionFrame(
                     progress, motion.rootX, motion.rootY, motion.torsoLean, motion.bodyBob,
                     motion.stride, motion.workBend, motion.armReach, motion.armLift,
@@ -445,6 +513,7 @@ object AnimationPreparation {
                 actionDescription = scene.actionDescription.ifBlank { scene.visualPrompt },
                 actionId = actionId,
                 actionName = actionName,
+                storyMotionPlan = storyMotionPlan,
                 characterSeed = scene.characterSeed,
                 subjectDescription = scene.subjectDescription,
                 objectDescriptions = scene.objectDescriptions,
@@ -498,7 +567,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..20) {
+            require(blueprint.schemaVersion in 1..21) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
