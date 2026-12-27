@@ -93,14 +93,11 @@ internal object ProceduralMotionEngine {
             Family.CLIMB -> sample(climbKeys, t)
             else -> Key(t, 0f, 0f, 0f, 0f)
         }
-        // Online catalog overrides local CC0-derived profiles when available.
-        // Local profiles remain a deterministic fallback when the device is offline.
-        val remoteProfile = RemoteMotionLibrary.profileFor(action)
-        val datasetProfile = DatasetMotionLibrary.profileFor(action)
-        val contactPhase = remoteProfile?.contactPhase ?: datasetProfile?.contactPhase
-        val profileReach = remoteProfile?.reach ?: datasetProfile?.reach ?: 1f
-        val profileToolAmplitude = remoteProfile?.toolAmplitude ?: datasetProfile?.toolAmplitude ?: 0f
-        val profileRootTravel = remoteProfile?.rootTravel ?: datasetProfile?.rootTravel ?: 0f
+        // Legacy external motion-profile catalogs retired; story motion is prepared locally.
+        val contactPhase: Float? = null
+        val profileReach = 1f
+        val profileToolAmplitude = 0f
+        val profileRootTravel = 0f
         val contactPulse = if (contactPhase == null) 0f else
             (1f - abs(t - contactPhase) / .28f).coerceIn(0f, 1f)
         val travel = when (action) {
