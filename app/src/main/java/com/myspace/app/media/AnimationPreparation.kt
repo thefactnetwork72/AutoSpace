@@ -14,7 +14,7 @@ import java.io.File
  */
 @Serializable
 data class AnimationBlueprint(
-    val schemaVersion: Int = 15,
+    val schemaVersion: Int = 16,
     val createdAtMs: Long,
     val scenes: List<PreparedAnimationScene>
 )
@@ -133,7 +133,15 @@ data class PreparedCharacterJointFrame(
     val leftFingerSpread: Float = 1f,
     val rightFingerSpread: Float = 1f,
     val leftThumbReach: Float = 1f,
-    val rightThumbReach: Float = 1f
+    val rightThumbReach: Float = 1f,
+    val leftIndexTipX: Float = 0f,
+    val leftIndexTipY: Float = 0f,
+    val rightIndexTipX: Float = 0f,
+    val rightIndexTipY: Float = 0f,
+    val leftThumbTipX: Float = 0f,
+    val leftThumbTipY: Float = 0f,
+    val rightThumbTipX: Float = 0f,
+    val rightThumbTipY: Float = 0f
 )
 
 @Serializable
@@ -358,7 +366,45 @@ object AnimationPreparation {
                     leftFingerSpread = fingerSpread,
                     rightFingerSpread = fingerSpread,
                     leftThumbReach = thumbReach,
-                    rightThumbReach = thumbReach
+                    rightThumbReach = thumbReach,
+                    // Tip coordinates are local to the palm and compiled per motion sample.
+                    // Grip closure follows the same pickup/hold/release timing as the saved hand.
+                    leftIndexTipX = (4f + (1f - when (actionId) {
+                        70 -> smoothGrip((frame.progress - 0.26f) / 0.18f) * (1f - smoothGrip((frame.progress - 0.78f) / 0.16f))
+                        71 -> 1f - smoothGrip((frame.progress - 0.72f) / 0.20f)
+                        72 -> 0.88f
+                        15, 16, 19, 20, 23, 26 -> 0.58f
+                        73, 74, 25 -> 0.68f
+                        else -> 0f
+                    }) * 4.8f + when (actionId) { 70, 71, 72, 73, 74, 25, 15, 16, 19, 20, 23, 26 -> 1.5f else -> 0f }),
+                    leftIndexTipY = -(13f - 1.8f * 1.5f) * (1f - when (actionId) {
+                        70 -> smoothGrip((frame.progress - 0.26f) / 0.18f) * (1f - smoothGrip((frame.progress - 0.78f) / 0.16f))
+                        71 -> 1f - smoothGrip((frame.progress - 0.72f) / 0.20f)
+                        72 -> 0.88f
+                        15, 16, 19, 20, 23, 26 -> 0.58f
+                        73, 74, 25 -> 0.68f
+                        else -> 0f
+                    } * 0.42f),
+                    rightIndexTipX = (4f + (1f - when (actionId) {
+                        70 -> smoothGrip((frame.progress - 0.26f) / 0.18f) * (1f - smoothGrip((frame.progress - 0.78f) / 0.16f))
+                        71 -> 1f - smoothGrip((frame.progress - 0.72f) / 0.20f)
+                        72 -> 0.88f
+                        15, 16, 19, 20, 23, 26 -> 0.58f
+                        73, 74, 25 -> 0.68f
+                        else -> 0f
+                    }) * 4.8f + when (actionId) { 70, 71, 72, 73, 74, 25, 15, 16, 19, 20, 23, 26 -> 1.5f else -> 0f }),
+                    rightIndexTipY = -(13f - 1.8f * 1.5f) * (1f - when (actionId) {
+                        70 -> smoothGrip((frame.progress - 0.26f) / 0.18f) * (1f - smoothGrip((frame.progress - 0.78f) / 0.16f))
+                        71 -> 1f - smoothGrip((frame.progress - 0.72f) / 0.20f)
+                        72 -> 0.88f
+                        15, 16, 19, 20, 23, 26 -> 0.58f
+                        73, 74, 25 -> 0.68f
+                        else -> 0f
+                    } * 0.42f),
+                    leftThumbTipX = 17f * thumbReach,
+                    leftThumbTipY = 5f,
+                    rightThumbTipX = 17f * thumbReach,
+                    rightThumbTipY = 5f
                 )
             }
 
@@ -435,7 +481,7 @@ object AnimationPreparation {
             "Prepared animation blueprint is missing or empty."
         }
         return json.decodeFromString<AnimationBlueprint>(source.readText(Charsets.UTF_8)).also { blueprint ->
-            require(blueprint.schemaVersion in 1..15) {
+            require(blueprint.schemaVersion in 1..16) {
                 "Unsupported animation blueprint version: ${blueprint.schemaVersion}."
             }
             require(blueprint.scenes.isNotEmpty()) {
