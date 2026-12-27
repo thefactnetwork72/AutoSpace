@@ -86,12 +86,30 @@ Keep output compact but drawable. Never omit a required layer or invent an actio
                 ?: throw IOException("Gemini returned no visual-design candidates.")
             val parts = candidates.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
                 ?: throw IOException("Gemini returned an empty visual-design response.")
-            val raw = buildString {
-                for (index in 0 until parts.length()) append(parts.optJSONObject(index)?.optString("text").orEmpty())
-            }.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-            if (raw.isBlank()) throw IOException("Gemini returned an empty visual-design package.")
+            val responseTextContent = buildString {
+                for (index in 0 until parts.length()) {
+                    append(parts.optJSONObject(index)?.optString("text").orEmpty())
+                }
+            }.trim()
+            if (responseTextContent.isBlank()) {
+                throw IOException("Gemini returned an empty visual-design package.")
+            }
+            // Gemini may wrap JSON in Markdown fences or add a short preface even
+            // when JSON MIME output was requested. Extract the outer JSON object.
+            val unfenced = responseTextContent
+                .replace(Regex("^\\u0060{3}\\s*(?:json)?\\s*", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("\\s*\\u0060{3}\\s*$"), "")
+                .trim()
+            val jsonStart = unfenced.indexOf('{')
+            val jsonEnd = unfenced.lastIndexOf('}')
+            if (jsonStart < 0 || jsonEnd <= jsonStart) {
+                throw IOException("Gemini visual-design response did not contain a JSON object. Please retry.")
+            }
+            val raw = unfenced.substring(jsonStart, jsonEnd + 1)
             val root = try { JSONObject(raw) } catch (error: Exception) {
-                throw IOException("Gemini visual-design response was not valid JSON.", error)
+                val finishReason = candidates.optJSONObject(0)?.optString("finishReason").orEmpty()
+                val hint = if (finishReason == "MAX_TOKENS") " The response was cut off by the output limit." else ""
+                throw IOException("Gemini visual-design response could not be parsed as JSON.$hint Please retry.", error)
             }
             val designedScenes = root.optJSONArray("scenes") ?: throw IOException("Visual-design package has no scenes array.")
             if (designedScenes.length() != scenes.size) {
