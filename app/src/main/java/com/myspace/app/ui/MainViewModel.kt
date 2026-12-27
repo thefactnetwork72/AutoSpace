@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import androidx.lifecycle.AndroidViewModel
+import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.lifecycle.viewModelScope
 import androidx.work.Data
@@ -152,7 +153,7 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    @OptIn(UnstableApi::class)
+    @OptIn(markerClass = [UnstableApi::class])
     fun renderVideo() {
         if (_state.value.rendering) return
         val project = _state.value.project ?: return
