@@ -269,13 +269,13 @@ object AnimationPreparation {
             ).filter(String::isNotBlank).joinToString(" ")
 
             val storyMotionPlan = compileStoryMotionPlan(actionText, scene.characterSeed xor scene.id)
-            val profile = DatasetMotionLibrary.resolve(actionText)
-            val actionId = profile?.actionId ?: 0
-            val actionName = profile?.name ?: "adaptive"
-            val contact = (profile?.contactPhase ?: 0.5f).coerceIn(0.1f, 0.9f)
+            // Legacy action-library lookup retired. Story semantics are compiled directly.
+            val actionId = 0
+            val actionName = storyMotionPlan.intent
+            val contact = 0.5f
             val environmentText = listOf(scene.narration, scene.visualPrompt, scene.environmentDescription).joinToString(" ").lowercase()
             val designPrompt = listOf(scene.subjectDescription, scene.narration, scene.visualPrompt, scene.actionDescription).joinToString(" ").lowercase()
-            val resolvedDesign = CharacterDesignLibrary.resolve(designPrompt, scene.characterSeed)
+            // Legacy role-based character library retired; use per-story generated palette values.
             // Build a story-specific appearance during preparation and persist it.
             // The renderer must consume these saved values; it must not choose a new look.
             val appearanceSeed = designPrompt.hashCode() xor scene.characterSeed
@@ -321,11 +321,11 @@ object AnimationPreparation {
                 else -> "regular"
             }
             val preparedCharacterDesign = PreparedCharacterDesign(
-                designId = resolvedDesign.id,
-                outfitColor = resolvedDesign.outfit,
-                trousersColor = resolvedDesign.trousers,
-                accentColor = resolvedDesign.accent,
-                accessory = resolvedDesign.accessory.name,
+                designId = "story_${Math.floorMod(appearanceSeed, 100000)}",
+                outfitColor = intArrayOf(0xFF315B78.toInt(), 0xFF6B7650.toInt(), 0xFF8A5548.toInt(), 0xFF66547D.toInt())[Math.floorMod(appearanceSeed ushr 5, 4)],
+                trousersColor = intArrayOf(0xFF343D4C.toInt(), 0xFF4C443B.toInt(), 0xFF3C5148.toInt())[Math.floorMod(appearanceSeed ushr 9, 3)],
+                accentColor = intArrayOf(0xFFFFD16A.toInt(), 0xFFE4A18A.toInt(), 0xFF8FC1B5.toInt())[Math.floorMod(appearanceSeed ushr 13, 3)],
+                accessory = "NONE",
                 skinToneColor = skinTones[Math.floorMod(appearanceSeed, skinTones.size)],
                 hairColor = hairColors[Math.floorMod(appearanceSeed ushr 3, hairColors.size)],
                 hairStyle = Math.floorMod(appearanceSeed ushr 7, 6),
