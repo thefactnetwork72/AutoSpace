@@ -156,7 +156,9 @@ data class PreparedCharacterJointFrame(
     val leftThumbTipX: Float = 0f,
     val leftThumbTipY: Float = 0f,
     val rightThumbTipX: Float = 0f,
-    val rightThumbTipY: Float = 0f
+    val rightThumbTipY: Float = 0f,
+    val leftHeelStrike: Float = 0f,
+    val rightHeelStrike: Float = 0f
 )
 
 @Serializable
@@ -413,7 +415,13 @@ object AnimationPreparation {
                 listOf("box", "carton", "package", "डिब्बा", "बक्सा").any(contactShapeText::contains) -> 1.12f to 0.72f
                 else -> 1f to 1f
             }
-            val characterJointFrames = characterMotionFrames.map { frame ->
+            val characterJointFrames = characterMotionFrames.mapIndexed { frameIndex, frame ->
+                val nextFrame = characterMotionFrames.getOrNull(frameIndex + 1) ?: frame
+                // Save a short toe-up phase while each foot is descending toward contact.
+                val leftHeelStrike = ((frame.leftFootLift - nextFrame.leftFootLift) / 6f)
+                    .coerceIn(0f, 1f) * (1f - (frame.leftFootLift / 10f).coerceIn(0f, 1f))
+                val rightHeelStrike = ((frame.rightFootLift - nextFrame.rightFootLift) / 6f)
+                    .coerceIn(0f, 1f) * (1f - (frame.rightFootLift / 10f).coerceIn(0f, 1f))
                 PreparedCharacterJointFrame(
                     progress = frame.progress,
                     leftKneeX = -28f + frame.leftFootOffset * 0.46f * storyMotionPlan.strideScale,
@@ -492,7 +500,9 @@ object AnimationPreparation {
                     leftThumbTipX = 17f * thumbReach,
                     leftThumbTipY = 5f,
                     rightThumbTipX = 17f * thumbReach,
-                    rightThumbTipY = 5f
+                    rightThumbTipY = 5f,
+                    leftHeelStrike = leftHeelStrike,
+                    rightHeelStrike = rightHeelStrike
                 )
             }
 
