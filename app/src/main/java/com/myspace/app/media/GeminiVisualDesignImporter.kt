@@ -38,6 +38,20 @@ class GeminiVisualDesignImporter(
                 val props = layers(design.optJSONArray("props") ?: JSONArray())
                 val tracks = tracks(design.getJSONArray("actionTracks"), duration)
                 val contacts = contacts(design.optJSONArray("contacts") ?: JSONArray(), duration)
+                val joints = enumList(design.getJSONArray("joints"))
+                val assetIds = (characterLayers + environmentLayers + props).map { it.assetId }.toSet()
+                require(tracks.all { it.joint in joints && (it.parent == null || it.parent in joints) }) {
+                    "Scene ${source.id} has a track referencing a joint absent from its character rig."
+                }
+                require(contacts.all { it.characterJoint in joints && props.any { prop -> prop.assetId == it.objectAssetId } }) {
+                    "Scene ${source.id} has a contact referencing a missing joint or prop asset."
+                }
+                require(tracks.map { it.trackId }.distinct().size == tracks.size) {
+                    "Scene ${source.id} has duplicate action track IDs."
+                }
+                require(assetIds.size == characterLayers.size + environmentLayers.size + props.size) {
+                    "Scene ${source.id} has duplicate vector asset IDs."
+                }
                 val camera = camera(design.getJSONObject("camera"), duration)
                 val cues = narrationCues(design.optJSONArray("narrationCues") ?: JSONArray(), duration)
                 StorySpecific2DAssetGenerator.SceneBrief(
@@ -48,7 +62,7 @@ class GeminiVisualDesignImporter(
                     characterLayers = characterLayers,
                     environmentLayers = environmentLayers,
                     props = props,
-                    joints = enumList(design.getJSONArray("joints")),
+                    joints = joints,
                     actionTracks = tracks,
                     contacts = contacts,
                     camera = camera,
@@ -82,22 +96,26 @@ class GeminiVisualDesignImporter(
             val item = array.getJSONObject(index)
             val frames = item.getJSONArray("keyframes")
             require(frames.length() >= 2) { "Action track ${item.optString("trackId")} needs at least two keyframes." }
+            val parsedFrames = (0 until frames.length()).map { frameIndex ->
+                val frame = frames.getJSONObject(frameIndex)
+                val time = frame.getLong("timeMs")
+                require(time in 0L..duration) { "Action keyframe is outside the scene." }
+                JointKeyframePlan(
+                    timeMs = time,
+                    position = point(frame.getJSONObject("position")),
+                    rotationDegrees = frame.getDouble("rotationDegrees").toFloat(),
+                    scaleX = frame.optDouble("scaleX", 1.0).toFloat(),
+                    scaleY = frame.optDouble("scaleY", 1.0).toFloat()
+                )
+            }
+            require(parsedFrames.zipWithNext().all { (first, second) -> second.timeMs > first.timeMs }) {
+                "Action keyframes must be in strictly increasing time order."
+            }
             JointTrackPlan(
                 trackId = item.getString("trackId"),
                 joint = enumValue<JointName>(item.getString("joint")),
                 parent = item.optString("parent").takeIf { it.isNotBlank() && it != "null" }?.let { enumValue<JointName>(it) },
-                keyframes = (0 until frames.length()).map { frameIndex ->
-                    val frame = frames.getJSONObject(frameIndex)
-                    val time = frame.getLong("timeMs")
-                    require(time in 0L..duration) { "Action keyframe is outside its scene." }
-                    JointKeyframePlan(
-                        timeMs = time,
-                        position = point(frame.getJSONObject("position")),
-                        rotationDegrees = frame.getDouble("rotationDegrees").toFloat(),
-                        scaleX = frame.optDouble("scaleX", 1.0).toFloat(),
-                        scaleY = frame.optDouble("scaleY", 1.0).toFloat()
-                    )
-                }
+                keyframes = parsedFrames
             )
         }
 
