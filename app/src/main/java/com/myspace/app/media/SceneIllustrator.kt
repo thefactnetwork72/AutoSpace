@@ -2280,9 +2280,17 @@ class SceneIllustrator {
 
         // Shift the leg rig under the torso as weight transfers from one foot
         // to the other. Keep seated poses planted and avoid exaggerated sway.
-        val balanceShift = if (isSitting) 0f else
-            (motion.torsoLean * 0.18f + motion.alternating * (if (plantedWork) 5f else 9f) * scale)
+        val balanceShift = when {
+            isSitting -> 0f
+            // During locomotion, translating the complete leg rig also drags
+            // the stance shoe sideways. Keep travel feet in world-space while
+            // retaining the small weight shift for stationary actions.
+            motion.family == ProceduralMotionEngine.Family.TRAVEL ||
+                motion.family == ProceduralMotionEngine.Family.SPORT -> 0f
+            else -> (motion.torsoLean * 0.18f +
+                motion.alternating * (if (plantedWork) 5f else 9f) * scale)
                 .coerceIn(-13f * scale, 13f * scale)
+        }
         canvas.save()
         canvas.translate(balanceShift, 0f)
         // Lower-body width is a prepared character attribute. Scale the complete
