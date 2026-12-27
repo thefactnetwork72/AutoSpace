@@ -157,7 +157,8 @@ data class PreparedInteractionFrame(
     val gripOffsetY: Float = 0f,
     val attachmentWeight: Float = 0f,
     val propTravelX: Float = 0f,
-    val propTravelY: Float = 0f
+    val propTravelY: Float = 0f,
+    val propRotationDegrees: Float = 0f
 )
 
 @Serializable
