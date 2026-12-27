@@ -1525,13 +1525,21 @@ class SceneIllustrator {
             }
         }
         val twoHandedHold = action in setOf(26, 70, 71, 72)
-        val preparedContact = if (preparedInteractionFrames.isEmpty()) null else {
-            val upper = preparedInteractionFrames.indexOfFirst { it.progress >= t }.let { if (it < 0) preparedInteractionFrames.lastIndex else it }
+        val preparedContactSample = if (preparedInteractionFrames.isEmpty()) null else {
+            val upper = preparedInteractionFrames.indexOfFirst { it.progress >= t }
+                .let { if (it < 0) preparedInteractionFrames.lastIndex else it }
             val lower = preparedInteractionFrames[(upper - 1).coerceAtLeast(0)]
             val next = preparedInteractionFrames[upper]
-            val blend = ((t - lower.progress) / (next.progress - lower.progress).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
-            (lower.handX + (next.handX - lower.handX) * blend) to (lower.handY + (next.handY - lower.handY) * blend)
+            val blend = ((t - lower.progress) /
+                (next.progress - lower.progress).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
+            fun mix(a: Float, b: Float): Float = a + (b - a) * blend
+            Triple(
+                mix(lower.handX, next.handX) to mix(lower.handY, next.handY),
+                mix(lower.gripOffsetX, next.gripOffsetX),
+                mix(lower.gripOffsetY, next.gripOffsetY)
+            )
         }
+        val preparedContact = preparedContactSample?.first
         // Interaction contact is compiled during preparation and persisted in the scene blueprint.
         // Do not infer a fresh hand target while rendering; scenes without a prepared
         // contact frame simply omit this contact-driven object interaction.
@@ -1553,8 +1561,8 @@ class SceneIllustrator {
         // Offset the prop origin by its actual grip location so the
         // palm meets a handle or edge instead of an arbitrary +18,+18 point.
         // Grip offsets are stored with the prepared contact frames, not selected here.
-        val preparedGripX = preparedInteractionFrames.firstOrNull()?.gripOffsetX ?: return
-        val preparedGripY = preparedInteractionFrames.firstOrNull()?.gripOffsetY ?: return
+        val preparedGripX = preparedContactSample?.second ?: return
+        val preparedGripY = preparedContactSample.third
         val effectiveGripX = if (twoHandedHold) 0f else preparedGripX
         val handX = contact.first - effectiveGripX
         val handY = contact.second - preparedGripY
