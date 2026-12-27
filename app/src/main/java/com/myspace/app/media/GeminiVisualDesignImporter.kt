@@ -1,0 +1,167 @@
+package com.myspace.app.media
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+
+/**
+ * Converts the validated JSON response from Gemini into the app's typed 2D
+ * animation model. No stock assets or inferred motion are introduced here.
+ */
+class GeminiVisualDesignImporter(
+    private val assetGenerator: StorySpecific2DAssetGenerator = StorySpecific2DAssetGenerator()
+) {
+    fun importAndPrepare(
+        json: String,
+        storyId: String,
+        scenes: List<com.myspace.app.domain.Scene>,
+        outputDirectory: java.io.File
+    ): StorySpecific2DAssetGenerator.PreparedPackage {
+        try {
+            require(storyId.isNotBlank()) { "Story id is required." }
+            require(scenes.isNotEmpty()) { "Storyboard is empty." }
+            val root = JSONObject(json)
+            val designs = root.getJSONArray("scenes")
+            require(designs.length() == scenes.size) { "Visual design scene count mismatch." }
+            val byId = (0 until designs.length()).associate { index ->
+                val item = designs.getJSONObject(index)
+                item.getString("sceneId") to item
+            }
+            require(byId.size == designs.length()) { "Duplicate visual design scene IDs." }
+
+            val briefs = scenes.map { source ->
+                val design = byId[source.id.toString()]
+                    ?: throw IllegalArgumentException("Visual design missing for scene ${source.id}.")
+                val duration = source.durationSec.toLong() * 1000L
+                val characterLayers = layers(design.getJSONArray("characterLayers"))
+                val environmentLayers = layers(design.getJSONArray("environmentLayers"))
+                val props = layers(design.optJSONArray("props") ?: JSONArray())
+                val tracks = tracks(design.getJSONArray("actionTracks"), duration)
+                val contacts = contacts(design.optJSONArray("contacts") ?: JSONArray(), duration)
+                val camera = camera(design.getJSONObject("camera"), duration)
+                val cues = narrationCues(design.optJSONArray("narrationCues") ?: JSONArray(), duration)
+                StorySpecific2DAssetGenerator.SceneBrief(
+                    sceneId = source.id.toString(),
+                    durationMs = duration,
+                    narration = source.narration,
+                    characterId = design.getString("characterId"),
+                    characterLayers = characterLayers,
+                    environmentLayers = environmentLayers,
+                    props = props,
+                    joints = enumList(design.getJSONArray("joints")),
+                    actionTracks = tracks,
+                    contacts = contacts,
+                    camera = camera,
+                    narrationCues = cues
+                )
+            }
+            return assetGenerator.prepare(
+                StorySpecific2DAssetGenerator.StoryBrief(storyId = storyId, scenes = briefs),
+                outputDirectory
+            )
+        } catch (error: Exception) {
+            if (error is IOException) throw error
+            throw IOException("Gemini visual design could not be converted into a complete 2D animation package: ${error.message}", error)
+        }
+    }
+
+    private fun layers(array: JSONArray): List<StorySpecific2DAssetGenerator.VectorLayerSpec> =
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            StorySpecific2DAssetGenerator.VectorLayerSpec(
+                assetId = item.getString("assetId"),
+                layerName = item.getString("layerName"),
+                zIndex = item.getInt("zIndex"),
+                pivot = point(item.getJSONObject("pivot")),
+                svgDocument = item.getString("svg")
+            )
+        }
+
+    private fun tracks(array: JSONArray, duration: Long): List<JointTrackPlan> =
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            val frames = item.getJSONArray("keyframes")
+            require(frames.length() >= 2) { "Action track ${item.optString("trackId")} needs at least two keyframes." }
+            JointTrackPlan(
+                trackId = item.getString("trackId"),
+                joint = enumValue<JointName>(item.getString("joint")),
+                parent = item.optString("parent").takeIf { it.isNotBlank() && it != "null" }?.let { enumValue<JointName>(it) },
+                keyframes = (0 until frames.length()).map { frameIndex ->
+                    val frame = frames.getJSONObject(frameIndex)
+                    val time = frame.getLong("timeMs")
+                    require(time in 0L..duration) { "Action keyframe is outside its scene." }
+                    JointKeyframePlan(
+                        timeMs = time,
+                        position = point(frame.getJSONObject("position")),
+                        rotationDegrees = frame.getDouble("rotationDegrees").toFloat(),
+                        scaleX = frame.optDouble("scaleX", 1.0).toFloat(),
+                        scaleY = frame.optDouble("scaleY", 1.0).toFloat()
+                    )
+                }
+            )
+        }
+
+    private fun contacts(array: JSONArray, duration: Long): List<ObjectContactPlan> =
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            val time = item.getLong("timeMs")
+            require(time in 0L..duration) { "Object contact is outside its scene." }
+            ObjectContactPlan(
+                characterJoint = enumValue(item.getString("characterJoint")),
+                objectAssetId = item.getString("objectAssetId"),
+                timeMs = time,
+                targetPoint = point(item.getJSONObject("targetPoint")),
+                contactType = enumValue(item.getString("contactType"))
+            )
+        }
+
+    private fun camera(item: JSONObject, duration: Long): CameraTrackPlan {
+        val frames = item.getJSONArray("keyframes")
+        require(frames.length() >= 2) { "Camera needs at least two keyframes." }
+        return CameraTrackPlan((0 until frames.length()).map { index ->
+            val frame = frames.getJSONObject(index)
+            val time = frame.getLong("timeMs")
+            require(time in 0L..duration) { "Camera keyframe is outside its scene." }
+            val zoom = frame.getDouble("zoom").toFloat()
+            require(zoom in 0.25f..4f) { "Camera zoom is outside the supported range." }
+            CameraKeyframePlan(
+                timeMs = time,
+                center = point(frame.getJSONObject("center")),
+                zoom = zoom,
+                rotationDegrees = frame.optDouble("rotationDegrees", 0.0).toFloat()
+            )
+        })
+    }
+
+    private fun narrationCues(array: JSONArray, duration: Long): List<NarrationCuePlan> =
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            val start = item.getLong("startMs")
+            val end = item.getLong("endMs")
+            require(start >= 0L && end > start && end <= duration) { "Narration cue timing is invalid." }
+            val ids = item.optJSONArray("relatedActionTrackIds") ?: JSONArray()
+            NarrationCuePlan(
+                startMs = start,
+                endMs = end,
+                text = item.getString("text"),
+                relatedActionTrackIds = (0 until ids.length()).map { ids.getString(it) }
+            )
+        }
+
+    private fun enumList(array: JSONArray): List<JointName> =
+        (0 until array.length()).map { enumValue<JointName>(array.getString(it)) }.distinct()
+
+    private fun point(value: JSONObject): NormalizedPoint {
+        val x = value.getDouble("x").toFloat()
+        val y = value.getDouble("y").toFloat()
+        require(x.isFinite() && y.isFinite() && x in 0f..1f && y in 0f..1f) {
+            "2D coordinates must be normalized between 0 and 1."
+        }
+        return NormalizedPoint(x, y)
+    }
+
+    private inline fun <reified T : Enum<T>> enumValue(value: String): T =
+        try { enumValueOf<T>(value) } catch (error: IllegalArgumentException) {
+            throw IllegalArgumentException("Unsupported ${T::class.simpleName} value: $value", error)
+        }
+}
