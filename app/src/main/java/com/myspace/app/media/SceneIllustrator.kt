@@ -1178,7 +1178,20 @@ class SceneIllustrator {
         return (0..20).map { index ->
             val progress = index / 20f
             val anchor = interactionHandAnchor(scene, actionId, progress, centerBetweenHands = actionId in setOf(26, 70, 71, 72), preparedMotionFrames = motionFrames)
-            PreparedInteractionFrame(progress, anchor?.first ?: 0f, anchor?.second ?: 0f, resolvedGrip.first, resolvedGrip.second)
+            val smooth = { value: Float ->
+                val v = value.coerceIn(0f, 1f)
+                v * v * (3f - 2f * v)
+            }
+            val attachment = when (actionId) {
+                70 -> smooth((progress - 0.30f) / 0.22f)
+                71 -> 1f - smooth((progress - 0.70f) / 0.20f)
+                72, 73, 74, 25 -> smooth((progress - 0.08f) / 0.22f)
+                else -> 1f
+            }
+            PreparedInteractionFrame(
+                progress, anchor?.first ?: 0f, anchor?.second ?: 0f,
+                resolvedGrip.first, resolvedGrip.second, attachment
+            )
         }
     }
 
@@ -1622,6 +1635,15 @@ class SceneIllustrator {
                 mix(lower.gripOffsetY, next.gripOffsetY)
             )
         }
+        val preparedAttachmentWeight = if (preparedInteractionFrames.isEmpty()) null else {
+            val upper = preparedInteractionFrames.indexOfFirst { it.progress >= t }
+                .let { if (it < 0) preparedInteractionFrames.lastIndex else it }
+            val lower = preparedInteractionFrames[(upper - 1).coerceAtLeast(0)]
+            val next = preparedInteractionFrames[upper]
+            val blend = ((t - lower.progress) /
+                (next.progress - lower.progress).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
+            lower.attachmentWeight + (next.attachmentWeight - lower.attachmentWeight) * blend
+        }
         val preparedContact = preparedContactSample?.first
         // Interaction contact is compiled during preparation and persisted in the scene blueprint.
         // Do not infer a fresh hand target while rendering; scenes without a prepared
@@ -1662,7 +1684,7 @@ class SceneIllustrator {
         val reach = smooth((t - 0.08f) / 0.22f)
         val pickup = smooth((t - 0.30f) / 0.22f)
         val placement = smooth((t - 0.70f) / 0.20f)
-        val contactBlend = when (action) {
+        val contactBlend = preparedAttachmentWeight ?: when (action) {
             70 -> pickup
             71 -> 1f - placement
             72, 73, 74, 25 -> reach
