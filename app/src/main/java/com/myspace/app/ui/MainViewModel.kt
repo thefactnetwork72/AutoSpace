@@ -25,7 +25,8 @@ import com.myspace.app.domain.VideoRatio
 import com.myspace.app.domain.VideoFrameRate
 import com.myspace.app.domain.VideoQuality
 import com.myspace.app.media.RenderWorker
-import com.myspace.app.media.AnimationPreparation
+import com.myspace.app.media.VideoRenderer
+import com.myspace.app.media.NarrationGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -154,13 +155,57 @@ class MainViewModel @Inject constructor(
     }
 
     @OptIn(markerClass = [UnstableApi::class])
-    fun renderVideo() {
+    fun renderVideo() = viewModelScope.launch {
+        val project = _state.value.project ?: return@launch
+        val planPath = project.visualDesignPath
+        if (planPath.isNullOrBlank() || !File(planPath).isFile) {
+            _state.value = _state.value.copy(
+                rendering = false,
+                step = GenerationStep.ERROR,
+                error = "Saved story-specific 2D animation plan is missing. Generate the story again.",
+                progressMessage = "Animation package validation failed."
+            )
+            return@launch
+        }
         _state.value = _state.value.copy(
-            rendering = false,
-            step = GenerationStep.ERROR,
-            error = "पुराना 2D animation renderer हटा दिया गया है। नया story-specific animation system तैयार होने तक video rendering अस्थायी रूप से बंद है।",
-            progressMessage = "Legacy animation pipeline retired."
+            rendering = true,
+            step = GenerationStep.RENDERING,
+            error = null,
+            progressMessage = "Rendering saved 2D character, environment and action layers…"
         )
+        val app = getApplication<Application>()
+        val outputDirectory = app.getExternalFilesDir("Movies") ?: File(app.filesDir, "Movies")
+        runCatching {
+            check(outputDirectory.mkdirs() || outputDirectory.isDirectory) {
+                "Could not create the video output folder."
+            }
+            val output = File(outputDirectory, "AutoSpace_${System.currentTimeMillis()}.mp4")
+            VideoRenderer(NarrationGenerator()).render(
+                context = app,
+                scenes = project.scenes,
+                output = output,
+                ratio = _state.value.ratio.label,
+                language = _state.value.audioLanguage,
+                frameRate = _state.value.frameRate.fps,
+                quality = _state.value.videoQuality.shortSide,
+                logoFile = _state.value.customLogoPath?.let(::File)?.takeIf { it.isFile && it.length() > 0L },
+                preparedPlanFile = File(planPath)
+            )
+        }.onSuccess { rendered ->
+            _state.value = _state.value.copy(
+                project = project.copy(videoPath = rendered.absolutePath),
+                rendering = false,
+                step = GenerationStep.COMPLETE,
+                progressMessage = "Story-specific 2D animation video ready."
+            )
+        }.onFailure { error ->
+            _state.value = _state.value.copy(
+                rendering = false,
+                step = GenerationStep.ERROR,
+                error = error.message ?: "2D video rendering failed.",
+                progressMessage = "Prepared 2D render failed."
+            )
+        }
     }
 
     fun saveVideo() = viewModelScope.launch {

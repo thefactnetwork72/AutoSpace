@@ -30,6 +30,7 @@ import java.io.File
 import java.io.FileOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import android.graphics.Color
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.max
@@ -42,7 +43,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         FADE, ZOOM, SLIDE_HORIZONTAL, SLIDE_VERTICAL, WIPE, CIRCLE_REVEAL, DIAGONAL_WIPE, FLASH, ROTATE_REVEAL, VERTICAL_WIPE, SHUTTER, SPLIT_VERTICAL, SPLIT_HORIZONTAL, DIAMOND_REVEAL, IRIS_REVEAL, PUSH_LEFT, PUSH_RIGHT, BOUNCE_ZOOM, GLITCH_SLICE, BLUR_DISSOLVE, MOSAIC_REVEAL, CORNER_WIPE
     }
 
-    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 360, logoFile: File? = null, blueprint: AnimationBlueprint? = null): File {
+    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 360, logoFile: File? = null, blueprint: AnimationBlueprint? = null, preparedPlanFile: File? = null): File {
         require(scenes.size in 8..10) { "A video must contain 8–10 scenes." }
         // Scenes are rendered from narration and structured action prompts; still image files are not inputs.
 
@@ -64,7 +65,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 "Narration timeline does not match the scene count. Generate narration again."
             }
 
-            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, frameRate, logoFile, blueprint)
+            require(preparedPlanFile?.isFile == true) { "Saved story-specific 2D animation plan is missing. Prepare the animation before rendering." }\n            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, frameRate, logoFile, preparedPlanFile)
             val images = visualClips.map { clip ->
                 val item = MediaItem.Builder().setUri(Uri.fromFile(clip.file))
                     .setImageDurationMs(clip.durationMs).build()
@@ -144,104 +145,88 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         height: Int,
         frameRate: Int,
         logoFile: File?,
-        blueprint: AnimationBlueprint?
+        preparedPlanFile: File
     ): List<VisualClip> = withContext(Dispatchers.IO) {
-        val folder = File(context.cacheDir, "scene_transitions_${System.currentTimeMillis()}").apply { mkdirs() }
+        val folder = File(context.cacheDir, "prepared_2d_frames_${System.currentTimeMillis()}").apply { mkdirs() }
         val clips = mutableListOf<VisualClip>()
+        val loaded = PreparedAnimationPlanLoader().load(preparedPlanFile)
+        require(loaded.plan.scenes.size == scenes.size) {
+            "Prepared 2D plan scene count does not match the storyboard."
+        }
+        val plansById = loaded.plan.scenes.associateBy { it.sceneId }
+        require(plansById.size == scenes.size && scenes.all { plansById.containsKey(it.id.toString()) }) {
+            "Prepared 2D plan scene IDs do not match the storyboard."
+        }
+        val frameRenderer = Prepared2DFrameRenderer()
+        val logo = logoFile?.takeIf { it.isFile && it.length() > 0L }?.let {
+            BitmapFactory.decodeFile(it.absolutePath)
+        }
         try {
-            // Prepare every animated scene before transitions so the incoming scene
-            // can keep moving during the transition instead of revealing a frozen still.
-            // Scene clips already cover the complete narration timeline. Separate
-            // transitions would add extra seconds with no matching speech, so keep
-            // cuts duration-neutral and let every scene occupy its measured voice time.
-            val transitionDurations = List(scenes.size) { 0L }
-            val illustrator = SceneIllustrator()
-            val animatedScenes = scenes.mapIndexed { index, scene ->
-                val contentDuration = sceneDurationsMs[index].coerceAtLeast(1L)
-                val animatedDir = File(folder, "animated_scene_${index}").apply { mkdirs() }
-                // Give each scene a stable, content-derived visual treatment instead of
-                // applying one identical style to the entire video.
-                val sceneStyleSeed = (scene.visualPrompt + scene.actionDescription + scene.environmentDescription).hashCode()
-                val sceneStyle = if (Math.floorMod(sceneStyleSeed, 2) == 0) IllustrationStyle.FLAT_VECTOR else IllustrationStyle.STORYBOOK
-                val preparedScene = blueprint?.scenes?.firstOrNull { it.sceneId == scene.id }
-                illustrator.renderAnimatedFrames(
-                    scene, animatedDir, contentDuration, frameRate.coerceIn(25, 30),
-                    sceneStyle, logoFile, width, height,
-                    preparedActionId = preparedScene?.actionId?.takeIf { it > 0 },
-                    preparedMotionBeats = preparedScene?.motionBeats.orEmpty(),
-                    preparedPropIds = preparedScene?.preparedPropIds.orEmpty(),
-                    preparedPropAssets = preparedScene?.preparedPropAssets.orEmpty(),
-                    preparedCharacterMotionFrames = preparedScene?.characterMotionFrames.orEmpty(),
-                    preparedCharacterJointFrames = preparedScene?.characterJointFrames.orEmpty(),
-                    preparedInteractionFrames = preparedScene?.interactionFrames.orEmpty(),
-                    preparedEnvironment = preparedScene?.preparedEnvironment,
-                    preparedCharacterDesign = preparedScene?.preparedCharacterDesign
-                )
-            }
-
-            scenes.forEachIndexed { index, _ ->
-                val animatedFrames = animatedScenes[index]
-                animatedFrames.forEach { (frameFile, frameMs) -> clips += VisualClip(frameFile, frameMs) }
-
-                val transitionDuration = transitionDurations[index]
-                if (transitionDuration > 0L) {
-                    val nextFrames = animatedScenes[index + 1]
-                    require(animatedFrames.isNotEmpty() && nextFrames.isNotEmpty()) {
-                        "Scene animation frames are missing for transition."
-                    }
-                    val firstBitmap = decodeFit(animatedFrames.last().first, width, height)
-                    var incomingBitmap: Bitmap? = null
-                    try {
-                        // Never emit zero-duration transition clips for very short narration scenes.
-                        val desiredFrames = ((transitionDuration * frameRate.coerceIn(25, 30)) / 1000L).toInt().coerceAtLeast(1)
-                        val frameCount = minOf(desiredFrames, transitionDuration.toInt().coerceAtLeast(1))
-                        val frameDuration = transitionDuration / frameCount
-                        val remainder = transitionDuration % frameCount
-                        // Restrained, deterministic transitions keep the film coherent;
-                        // avoid glitch/flash effects that distract from the story action.
-                        val transitionSet = listOf(
-                            TransitionEffect.FADE,
-                            TransitionEffect.ZOOM,
-                            TransitionEffect.PUSH_LEFT,
-                            TransitionEffect.WIPE
+            scenes.forEachIndexed { index, scene ->
+                val scenePlan = requireNotNull(plansById[scene.id.toString()])
+                val assets = requireNotNull(loaded.assetsByScene[scenePlan.sceneId])
+                val durationMs = sceneDurationsMs[index]
+                require(durationMs > 0L) { "Scene ${scene.id} has an empty narration duration." }
+                val fps = frameRate.coerceIn(25, 30)
+                val frameCount = ((durationMs * fps + 999L) / 1000L).toInt().coerceAtLeast(1)
+                val frameBaseDuration = durationMs / frameCount
+                val frameRemainder = durationMs % frameCount
+                val sceneDirectory = File(folder, "scene_${scene.id}").apply { mkdirs() }
+                try {
+                    repeat(frameCount) { frameIndex ->
+                        val frameTimeMs = if (frameCount == 1) 0L
+                            else (frameIndex.toLong() * scenePlan.durationMs) / frameCount
+                        val bitmap = frameRenderer.renderFrame(
+                            scene = scenePlan,
+                            verifiedAssets = assets,
+                            timeMs = frameTimeMs.coerceIn(0L, scenePlan.durationMs),
+                            outputWidth = width,
+                            outputHeight = height,
+                            backgroundColor = Color.BLACK
                         )
-                        // Select a restrained transition from the visual relationship
-                        // between adjacent scenes, rather than cycling by scene number.
-                        val transitionSeed = (scenes[index].visualPrompt + scenes[index + 1].visualPrompt +
-                            scenes[index].environmentDescription + scenes[index + 1].environmentDescription).hashCode()
-                        val effect = transitionSet[Math.floorMod(transitionSeed, transitionSet.size)]
-                        repeat(frameCount) { frame ->
-                            // Advance through the next scene's animation while transitioning.
-                            val nextIndex = ((frame.toLong() * nextFrames.size) / frameCount)
-                                .toInt().coerceIn(0, nextFrames.lastIndex)
-                            incomingBitmap?.recycle()
-                            incomingBitmap = decodeFit(nextFrames[nextIndex].first, width, height)
-                            val progress = (frame + 1f) / (frameCount + 1f)
-                            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                            try {
+                        try {
+                            if (logo != null) {
                                 val canvas = Canvas(bitmap)
-                                drawTransition(canvas, firstBitmap, requireNotNull(incomingBitmap), progress, width, height, effect)
-                                val frameFile = File(folder, "transition_${index}_${frame}.jpg")
-                                FileOutputStream(frameFile).use { stream ->
-                                    check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, stream)) {
-                                        "Could not write scene transition frame."
-                                    }
-                                }
-                                clips += VisualClip(frameFile, frameDuration + if (frame == frameCount - 1) remainder else 0L)
-                            } finally {
-                                bitmap.recycle()
+                                val maxLogoWidth = width * 0.18f
+                                val maxLogoHeight = height * 0.09f
+                                val ratio = minOf(maxLogoWidth / logo.width, maxLogoHeight / logo.height)
+                                val logoWidth = logo.width * ratio
+                                val logoHeight = logo.height * ratio
+                                val left = width * 0.04f
+                                val top = height * 0.035f
+                                canvas.drawBitmap(
+                                    logo,
+                                    null,
+                                    android.graphics.RectF(left, top, left + logoWidth, top + logoHeight),
+                                    Paint(Paint.FILTER_BITMAP_FLAG)
+                                )
                             }
+                            val frameFile = File(sceneDirectory, "frame_${frameIndex.toString().padStart(6, '0')}.jpg")
+                            FileOutputStream(frameFile).use { stream ->
+                                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 88, stream)) {
+                                    "Could not write prepared 2D animation frame for scene ${scene.id}."
+                                }
+                            }
+                            clips += VisualClip(
+                                frameFile,
+                                frameBaseDuration + if (frameIndex == frameCount - 1) frameRemainder else 0L
+                            )
+                        } finally {
+                            bitmap.recycle()
                         }
-                    } finally {
-                        firstBitmap.recycle()
-                        incomingBitmap?.recycle()
                     }
+                } finally {
+                    // Scene assets are verified and rendered one scene at a time to cap memory use.
+                    frameRenderer.clearCache()
                 }
             }
+            require(clips.isNotEmpty()) { "Prepared 2D renderer produced no video frames." }
             clips
         } catch (error: Throwable) {
             folder.deleteRecursively()
             throw error
+        } finally {
+            logo?.recycle()
         }
     }
 
