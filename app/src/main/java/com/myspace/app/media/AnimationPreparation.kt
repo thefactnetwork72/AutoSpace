@@ -382,9 +382,15 @@ object AnimationPreparation {
                 val baseMotion = ProceduralMotionEngine.evaluate(actionId, progress, 1f)
                 val motion = baseMotion.copy(
                     rootX = baseMotion.rootX + storyMotionPlan.direction * storyMotionPlan.travelDistance * (progress - 0.5f),
-                    torsoLean = baseMotion.torsoLean + storyMotionPlan.bodyLean,
+                    // Counter-rotate the torso subtly against alternating foot travel,
+                    // and let the hips absorb a small part of the swing/landing impact.
+                    torsoLean = baseMotion.torsoLean + storyMotionPlan.bodyLean +
+                        (baseMotion.leftFootOffset - baseMotion.rightFootOffset) *
+                        0.035f * storyMotionPlan.strideScale,
                     stride = baseMotion.stride * storyMotionPlan.strideScale,
-                    bodyBob = baseMotion.bodyBob * storyMotionPlan.paceScale
+                    bodyBob = baseMotion.bodyBob * storyMotionPlan.paceScale +
+                        kotlin.math.abs(baseMotion.leftFootLift - baseMotion.rightFootLift) *
+                        0.10f * storyMotionPlan.paceScale
                 )
                 PreparedCharacterMotionFrame(
                     progress, motion.rootX, motion.rootY, motion.torsoLean, motion.bodyBob,
