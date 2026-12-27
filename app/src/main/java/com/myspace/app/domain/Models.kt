@@ -44,7 +44,8 @@ enum class GenerationStep(val label: String) {
     IMAGES("Preparing 2D animation"),
     NARRATION("Creating narration"),
     RENDERING("Rendering video"),
-    COMPLETE("Complete")
+    COMPLETE("Complete"),
+    ERROR("Error")
 }
 
 enum class VideoFrameRate(val fps: Int, val label: String) { FPS_25(25, "25 FPS"), FPS_30(30, "30 FPS") }
