@@ -118,7 +118,8 @@ Keep output compact but drawable. Never omit a required layer or invent an actio
                 for (layerIndex in 0 until allLayers.length()) {
                     val svg = allLayers.getJSONObject(layerIndex).optString("svg").trim()
                     if (!svg.startsWith("<svg", true) || !svg.endsWith("</svg>", true) ||
-                        listOf("<script", "javascript:", "http://", "https://", "file://", "<!doctype", "<!entity", "<image", "foreignObject").any { svg.contains(it, true) }
+                        listOf("<script", "javascript:", "file://", "<!doctype", "<!entity", "<image", "foreignObject").any { svg.contains(it, true) } ||
+                        Regex("""(?:href\\s*=\\s*["']https?://|url\\(\\s*["']?https?://)""", RegexOption.IGNORE_CASE).containsMatchIn(svg)
                     ) throw IOException("Scene ${scene.optString("sceneId")} contains an invalid or unsafe SVG layer.")
                 }
             }
