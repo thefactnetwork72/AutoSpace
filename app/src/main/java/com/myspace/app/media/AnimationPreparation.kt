@@ -87,7 +87,11 @@ data class PreparedPropAsset(
     val scale: Float,
     val phaseOffset: Float,
     val motionType: String,
-    val frameFiles: List<String> = emptyList()
+    val frameFiles: List<String> = emptyList(),
+    val boundsLeft: Float = 0f,
+    val boundsTop: Float = 0f,
+    val boundsRight: Float = 1f,
+    val boundsBottom: Float = 1f
 )
 
 @Serializable
@@ -408,18 +412,25 @@ object AnimationPreparation {
                 )
             }
 
-            val interactionFrames = illustrator.prepareInteractionFrames(
-                scene, actionId, characterMotionFrames
-            )
-
             val preparedProps = illustrator.preparePropAssets(scene).map { asset ->
                 val assetDir = File(
                     destination.parentFile ?: destination.absoluteFile.parentFile,
                     "objects/scene_${scene.id}/${asset.assetId}"
                 )
                 val frameFiles = illustrator.preparePropSpriteFrames(asset, assetDir)
-                asset.copy(frameFiles = frameFiles.map { it.absolutePath })
+                val bounds = illustrator.measurePreparedPropBounds(asset)
+                asset.copy(
+                    frameFiles = frameFiles.map { it.absolutePath },
+                    boundsLeft = bounds[0],
+                    boundsTop = bounds[1],
+                    boundsRight = bounds[2],
+                    boundsBottom = bounds[3]
+                )
             }
+
+            val interactionFrames = illustrator.prepareInteractionFrames(
+                scene, actionId, characterMotionFrames, preparedProps
+            )
 
             PreparedAnimationScene(
                 sceneId = scene.id.takeIf { it > 0 } ?: index + 1,
