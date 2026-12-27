@@ -2701,13 +2701,35 @@ class SceneIllustrator {
                 drawArticulatedArm(leftShoulderX, shoulderY, cx - 58f * scale, hip - 2f * scale)
                 drawArticulatedArm(rightShoulderX, shoulderY, cx + 58f * scale, hip - 2f * scale)
             }
-            19 -> { // painting: one arm reaches toward an imaginary canvas
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 70f * scale, hip - 5f * scale)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 112f * scale + motion.armReach * 0.12f, bodyTop + 22f * scale + motion.armLift * 0.12f)
+            19 -> { // Painting follows the prepared reach and elbow bend along the canvas path.
+                val painting = preparedArmJoints
+                drawArticulatedArm(
+                    leftShoulderX, shoulderY,
+                    painting?.let { cx + it.leftWristX * scale + lean } ?: cx - 70f * scale,
+                    painting?.let { ground + it.leftWristY * scale + bob } ?: hip - 5f * scale,
+                    painting?.let { (cx + it.leftElbowX * scale + lean) to (ground + it.leftElbowY * scale + bob) }
+                )
+                drawArticulatedArm(
+                    rightShoulderX, shoulderY,
+                    painting?.let { cx + it.rightWristX * scale + lean } ?: cx + 112f * scale + motion.armReach * 0.12f,
+                    painting?.let { ground + it.rightWristY * scale + bob } ?: bodyTop + 22f * scale + motion.armLift * 0.12f,
+                    painting?.let { (cx + it.rightElbowX * scale + lean) to (ground + it.rightElbowY * scale + bob) }
+                )
             }
-            20 -> { // cleaning: alternating downward sweeping strokes
-                drawArticulatedArm(leftShoulderX, shoulderY, cx - 92f * scale, hip + 28f * scale + wave * 8f)
-                drawArticulatedArm(rightShoulderX, shoulderY, cx + 78f * scale, hip + 18f * scale - wave * 8f)
+            20 -> { // Cleaning follows the prepared alternating wrist and elbow sweep.
+                val cleaning = preparedArmJoints
+                drawArticulatedArm(
+                    leftShoulderX, shoulderY,
+                    cleaning?.let { cx + it.leftWristX * scale + lean } ?: cx - 92f * scale,
+                    cleaning?.let { ground + it.leftWristY * scale + bob } ?: hip + 28f * scale + wave * 8f,
+                    cleaning?.let { (cx + it.leftElbowX * scale + lean) to (ground + it.leftElbowY * scale + bob) }
+                )
+                drawArticulatedArm(
+                    rightShoulderX, shoulderY,
+                    cleaning?.let { cx + it.rightWristX * scale + lean } ?: cx + 78f * scale,
+                    cleaning?.let { ground + it.rightWristY * scale + bob } ?: hip + 18f * scale - wave * 8f,
+                    cleaning?.let { (cx + it.rightElbowX * scale + lean) to (ground + it.rightElbowY * scale + bob) }
+                )
             }
             21 -> { // exercise: repeated raised-arm movement
                 val lift = abs(wave) * 34f * scale
