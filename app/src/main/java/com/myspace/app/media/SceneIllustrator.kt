@@ -2257,15 +2257,19 @@ class SceneIllustrator {
 
         // Draw a subtle contact shadow and a visible sole edge so planted shoes
         // read as touching the floor instead of floating above it.
-        fun drawFootContact(x: Float, y: Float, width: Float) {
+        fun drawFootContact(x: Float, y: Float, width: Float, contactStrength: Float = 1f) {
+            val strength = contactStrength.coerceIn(0f, 1f)
+            if (strength <= 0.01f) return
             val previousColor = paint.color
             val previousStyle = paint.style
             val previousStroke = paint.strokeWidth
-            paint.color = 0x26000000
+            val shadowAlpha = (0x26 * strength).toInt().coerceIn(0, 0x26)
+            val soleAlpha = (0xFF * strength).toInt().coerceIn(0, 0xFF)
+            paint.color = shadowAlpha shl 24
             paint.style = Paint.Style.FILL
             canvas.drawOval(RectF(x - width * 0.5f, y - 2.5f * scale,
                 x + width * 0.5f, y + 3.5f * scale), paint)
-            paint.color = 0xFF403A35.toInt()
+            paint.color = (soleAlpha shl 24) or 0x00403A35
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 2.2f * scale
             canvas.drawLine(x - width * 0.42f, y, x + width * 0.42f, y, paint)
@@ -2460,8 +2464,12 @@ class SceneIllustrator {
             paint.color = legColor
             paint.strokeWidth = 25f * scale * limbScale
             paint.color = palette[4]
-            if (leftFootLiftForRig <= 0.5f) drawFootContact(leftAnkleX - 2f * scale, ground - 1f * scale, 40f * scale)
-            if (rightFootLiftForRig <= 0.5f) drawFootContact(rightAnkleX + 2f * scale, ground - 1f * scale, 40f * scale)
+            // Fade ground contact continuously during toe-off instead of
+            // popping the shadow and sole on/off at a single lift threshold.
+            val leftContact = 1f - (leftFootLiftForRig / 18f).coerceIn(0f, 1f)
+            val rightContact = 1f - (rightFootLiftForRig / 18f).coerceIn(0f, 1f)
+            drawFootContact(leftAnkleX - 2f * scale, ground - 1f * scale, 40f * scale, leftContact)
+            drawFootContact(rightAnkleX + 2f * scale, ground - 1f * scale, 40f * scale, rightContact)
             // Toe-off rolls the shoe forward as the heel leaves the floor;
             // stance shoes remain level and their sole stays aligned to contact.
             val leftRoll = if (leftFootLiftForRig > 0.5f) {
