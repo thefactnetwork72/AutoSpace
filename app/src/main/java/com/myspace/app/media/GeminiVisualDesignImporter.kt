@@ -49,6 +49,37 @@ class GeminiVisualDesignImporter(
                 require(tracks.map { it.trackId }.distinct().size == tracks.size) {
                     "Scene ${source.id} has duplicate action track IDs."
                 }
+                require(tracks.map { it.joint }.distinct().size == tracks.size) {
+                    "Scene ${source.id} has more than one action track for the same joint."
+                }
+                val tracksByJoint = tracks.associateBy { it.joint }
+                require(tracks.all { track ->
+                    track.parent == null || tracksByJoint.containsKey(track.parent)
+                }) {
+                    "Scene ${source.id} has a parent joint without an animation track."
+                }
+                tracks.forEach { track ->
+                    val visited = mutableSetOf(track.joint)
+                    var parent = track.parent
+                    while (parent != null) {
+                        require(visited.add(parent)) {
+                            "Scene ${source.id} has a cyclic joint hierarchy at ${track.joint}."
+                        }
+                        parent = tracksByJoint[parent]?.parent
+                    }
+                }
+                characterLayers.forEach { layer ->
+                    val joint = runCatching {
+                        enumValue<JointName>(
+                            layer.layerName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_')
+                        )
+                    }.getOrNull()
+                    if (joint != null) {
+                        require(tracksByJoint.containsKey(joint)) {
+                            "Scene ${source.id} character layer ${layer.layerName} has no matching action track."
+                        }
+                    }
+                }
                 require(assetIds.size == characterLayers.size + environmentLayers.size + props.size) {
                     "Scene ${source.id} has duplicate vector asset IDs."
                 }
