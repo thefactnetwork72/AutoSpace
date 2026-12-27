@@ -73,11 +73,13 @@ class GeminiVisualDesignImporter(
                         enumValue<JointName>(
                             layer.layerName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_')
                         )
-                    }.getOrNull()
-                    if (joint != null) {
-                        require(tracksByJoint.containsKey(joint)) {
-                            "Scene ${source.id} character layer ${layer.layerName} has no matching action track."
-                        }
+                    }.getOrElse {
+                        throw IllegalArgumentException(
+                            "Scene ${source.id} character layer '${layer.layerName}' must map to a supported JointName."
+                        )
+                    }
+                    require(joint in joints && tracksByJoint.containsKey(joint)) {
+                        "Scene ${source.id} character layer ${layer.layerName} has no matching rig joint and action track."
                     }
                 }
                 require(assetIds.size == characterLayers.size + environmentLayers.size + props.size) {
