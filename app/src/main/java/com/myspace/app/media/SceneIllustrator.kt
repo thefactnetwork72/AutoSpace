@@ -2430,6 +2430,10 @@ class SceneIllustrator {
             val rightAnkleX = cx + (jointFrame?.rightAnkleX ?: (20f + rightSwing)) * scale
             val leftAnkleY = ground + (jointFrame?.leftAnkleY ?: (-12f * shinLengthScale - leftLift)) * scale
             val rightAnkleY = ground + (jointFrame?.rightAnkleY ?: (-12f * shinLengthScale - rightLift)) * scale
+            // Use the prepared ankle trajectory as the source of truth for foot contact
+            // and toe-off, so shoe rotation cannot disagree with the saved leg keyframes.
+            val leftFootLiftForRig = jointFrame?.let { (-12f - it.leftAnkleY).coerceAtLeast(0f) } ?: leftLift
+            val rightFootLiftForRig = jointFrame?.let { (-12f - it.rightAnkleY).coerceAtLeast(0f) } ?: rightLift
             canvas.drawLine(leftHipX, hip, leftKneeX, leftKneeY, paint)
             canvas.drawLine(leftKneeX, leftKneeY, leftAnkleX, leftAnkleY, paint)
             canvas.drawLine(rightHipX, hip, rightKneeX, rightKneeY, paint)
@@ -2456,15 +2460,15 @@ class SceneIllustrator {
             paint.color = legColor
             paint.strokeWidth = 25f * scale * limbScale
             paint.color = palette[4]
-            if (leftLift <= 0.5f * scale) drawFootContact(leftAnkleX - 2f * scale, ground - 1f * scale, 40f * scale)
-            if (rightLift <= 0.5f * scale) drawFootContact(rightAnkleX + 2f * scale, ground - 1f * scale, 40f * scale)
+            if (leftFootLiftForRig <= 0.5f) drawFootContact(leftAnkleX - 2f * scale, ground - 1f * scale, 40f * scale)
+            if (rightFootLiftForRig <= 0.5f) drawFootContact(rightAnkleX + 2f * scale, ground - 1f * scale, 40f * scale)
             // Toe-off rolls the shoe forward as the heel leaves the floor;
             // stance shoes remain level and their sole stays aligned to contact.
-            val leftRoll = if (leftLift > 0.5f * scale) {
-                (leftLift / (18f * scale)).coerceIn(0f, 1f) * (if (leftSwing >= 0f) 13f else -9f)
+            val leftRoll = if (leftFootLiftForRig > 0.5f) {
+                (leftFootLiftForRig / 18f).coerceIn(0f, 1f) * (if (leftSwing >= 0f) 13f else -9f)
             } else 0f
-            val rightRoll = if (rightLift > 0.5f * scale) {
-                (rightLift / (18f * scale)).coerceIn(0f, 1f) * (if (rightSwing >= 0f) 13f else -9f)
+            val rightRoll = if (rightFootLiftForRig > 0.5f) {
+                (rightFootLiftForRig / 18f).coerceIn(0f, 1f) * (if (rightSwing >= 0f) 13f else -9f)
             } else 0f
             canvas.save()
             canvas.rotate(leftRoll, leftAnkleX, leftAnkleY)
