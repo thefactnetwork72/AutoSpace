@@ -2487,14 +2487,16 @@ class SceneIllustrator {
                 (rightFootLiftForRig / 18f).coerceIn(0f, 1f) * (if (rightSwing >= 0f) 13f else -9f)
             } else 0f
             canvas.save()
-            canvas.rotate(leftRoll, leftAnkleX, leftAnkleY)
+            // Pivot at the toe, not the ankle: the planted forefoot stays near
+            // the floor while the heel lifts during push-off.
+            canvas.rotate(-kotlin.math.abs(leftRoll), leftAnkleX - 22f * scale, ground - 1f * scale)
             canvas.drawRoundRect(RectF(leftAnkleX - 22f * scale, leftAnkleY - 8f * scale, leftAnkleX + 18f * scale, leftAnkleY + 10f * scale), 9f, 9f, paint)
             paint.color = 0x55FFFFFF
             canvas.drawRoundRect(RectF(leftAnkleX + 5f * scale, leftAnkleY - 5f * scale, leftAnkleX + 14f * scale, leftAnkleY + 1f * scale), 3f, 3f, paint)
             canvas.restore()
             paint.color = palette[4]
             canvas.save()
-            canvas.rotate(rightRoll, rightAnkleX, rightAnkleY)
+            canvas.rotate(kotlin.math.abs(rightRoll), rightAnkleX + 22f * scale, ground - 1f * scale)
             canvas.drawRoundRect(RectF(rightAnkleX - 18f * scale, rightAnkleY - 8f * scale, rightAnkleX + 22f * scale, rightAnkleY + 10f * scale), 9f, 9f, paint)
             paint.color = 0x55FFFFFF
             canvas.drawRoundRect(RectF(rightAnkleX - 14f * scale, rightAnkleY - 5f * scale, rightAnkleX - 5f * scale, rightAnkleY + 1f * scale), 3f, 3f, paint)
