@@ -416,11 +416,11 @@ object AnimationPreparation {
             val characterJointFrames = characterMotionFrames.map { frame ->
                 PreparedCharacterJointFrame(
                     progress = frame.progress,
-                    leftKneeX = -28f + frame.leftFootOffset * 0.42f * storyMotionPlan.strideScale,
+                    leftKneeX = -28f + frame.leftFootOffset * 0.46f * storyMotionPlan.strideScale,
                     // Let the knee rise more than the ankle during swing,
                     // producing a clearer hinge instead of a nearly straight leg.
                     leftKneeY = -82f - frame.leftFootLift * 0.48f * storyMotionPlan.paceScale,
-                    rightKneeX = 28f + frame.rightFootOffset * 0.42f * storyMotionPlan.strideScale,
+                    rightKneeX = 28f + frame.rightFootOffset * 0.46f * storyMotionPlan.strideScale,
                     rightKneeY = -82f - frame.rightFootLift * 0.48f * storyMotionPlan.paceScale,
                     leftAnkleX = -20f + frame.leftFootOffset * storyMotionPlan.strideScale,
                     leftAnkleY = -12f - frame.leftFootLift * storyMotionPlan.paceScale,
