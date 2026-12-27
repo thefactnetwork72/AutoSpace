@@ -2297,6 +2297,15 @@ class SceneIllustrator {
         }
         canvas.save()
         canvas.translate(balanceShift, 0f)
+        // During walking/running, roll the pelvis subtly over the planted-foot
+        // line. Pivoting at ground level keeps the stance shoes close to their
+        // contact points while the hip line shifts naturally from side to side.
+        val gaitHipRoll = if (!isSitting &&
+            (motion.family == ProceduralMotionEngine.Family.TRAVEL ||
+                motion.family == ProceduralMotionEngine.Family.SPORT)) {
+            (motion.alternating * 1.15f).coerceIn(-1.6f, 1.6f)
+        } else 0f
+        canvas.rotate(gaitHipRoll, cx, ground)
         // Lower-body width is a prepared character attribute. Scale the complete
         // leg/foot rig around the pelvis-to-ground axis so knee and ankle positions
         // remain connected while the gait is evaluated.
