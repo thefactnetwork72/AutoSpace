@@ -1163,7 +1163,7 @@ class SceneIllustrator {
         // The first sprite may be an unrelated background prop in multi-prop scenes.
         val contactProp = preparedPropAssets.firstOrNull { asset ->
             objectText.contains(asset.assetId.lowercase())
-        } ?: preparedPropAssets.firstOrNull()
+        }
         val measuredBounds = contactProp?.let { asset ->
             val left = asset.boundsLeft * 256f - 51f
             val top = asset.boundsTop * 256f - 199f
