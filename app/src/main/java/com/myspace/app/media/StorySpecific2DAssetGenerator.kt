@@ -154,7 +154,7 @@ class StorySpecific2DAssetGenerator {
             "Asset $assetId in scene $sceneId must be a complete SVG document."
         }
         val forbidden = listOf("<script", "javascript:", "file://", "<!entity", "<!doctype", "<image", "foreignObject")
-        val externalReference = Regex("""(?:href\\s*=\\s*["']https?://|url\\(\\s*["']?https?://)""", RegexOption.IGNORE_CASE)
+                        Regex("""(?:href\s*=\s*["']https?://|url\(\s*["']?https?://)""", RegexOption.IGNORE_CASE).containsMatchIn(svg)
         require(forbidden.none { trimmed.contains(it, ignoreCase = true) } && !externalReference.containsMatchIn(trimmed)) {
             "Asset $assetId in scene $sceneId contains active or external SVG content."
         }
