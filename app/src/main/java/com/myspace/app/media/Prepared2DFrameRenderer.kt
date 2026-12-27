@@ -7,8 +7,6 @@ import android.graphics.RectF
 import com.caverock.androidsvg.SVG
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Rasterizes a prepared 2D scene at a requested timeline position.
@@ -59,19 +57,41 @@ class Prepared2DFrameRenderer {
                 val pivotX = layer.pivot.x * scene.canvasWidth
                 val pivotY = layer.pivot.y * scene.canvasHeight
                 val characterLayer = scene.character.layers.any { it.assetId == layer.assetId }
+                val mappedJoint = if (characterLayer) jointForLayer(layer.layerName) else null
                 val track = if (characterLayer) {
-                    val joint = jointForLayer(layer.layerName)
-                    scene.actionTracks.firstOrNull { it.joint == joint }
+                    mappedJoint?.let { joint -> scene.actionTracks.firstOrNull { it.joint == joint } }
                         ?: scene.actionTracks.firstOrNull { it.joint == JointName.ROOT }
                 } else null
 
                 val pose = track?.let { sample(it.keyframes, timeMs) }
-                if (pose != null) {
-                    val targetX = pose.position.x * scene.canvasWidth
-                    val targetY = pose.position.y * scene.canvasHeight
-                    canvas.translate(targetX - pivotX, targetY - pivotY)
-                    canvas.rotate(pose.rotationDegrees, targetX, targetY)
-                    canvas.scale(pose.scaleX, pose.scaleY, targetX, targetY)
+                if (pose != null && track != null) {
+                    if (mappedJoint == null && track.joint == JointName.ROOT) {
+                        // Root motion is a delta shared by all unbound character layers.
+                        // Do not collapse every limb onto the root joint's absolute point.
+                        val initial = track.keyframes.minByOrNull { it.timeMs }
+                        if (initial != null) {
+                            val dx = (pose.position.x - initial.position.x) * scene.canvasWidth
+                            val dy = (pose.position.y - initial.position.y) * scene.canvasHeight
+                            canvas.translate(dx, dy)
+                            canvas.rotate(
+                                pose.rotationDegrees - initial.rotationDegrees,
+                                pivotX,
+                                pivotY
+                            )
+                            canvas.scale(
+                                pose.scaleX / initial.scaleX.coerceAtLeast(0.001f),
+                                pose.scaleY / initial.scaleY.coerceAtLeast(0.001f),
+                                pivotX,
+                                pivotY
+                            )
+                        }
+                    } else {
+                        val targetX = pose.position.x * scene.canvasWidth
+                        val targetY = pose.position.y * scene.canvasHeight
+                        canvas.translate(targetX - pivotX, targetY - pivotY)
+                        canvas.rotate(pose.rotationDegrees, targetX, targetY)
+                        canvas.scale(pose.scaleX, pose.scaleY, targetX, targetY)
+                    }
                 } else if (!characterLayer) {
                     val contact = scene.contacts
                         .filter { it.objectAssetId == layer.assetId && it.timeMs <= timeMs }
@@ -83,7 +103,7 @@ class Prepared2DFrameRenderer {
                     }
                 }
 
-                val svg = svgCache[file.canonicalPath] ?: SVG.getFromInputStream(file.inputStream()).also {
+                val svg = svgCache[file.canonicalPath] ?: file.inputStream().use { SVG.getFromInputStream(it) }.also {
                     svgCache[file.canonicalPath] = it
                 }
                 svg.renderToCanvas(
