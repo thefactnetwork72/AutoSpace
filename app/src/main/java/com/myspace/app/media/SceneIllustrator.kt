@@ -2900,6 +2900,8 @@ class SceneIllustrator {
         // Hand markers use the same endpoints as the articulated arm rig.
         // Keeping left/right endpoints separate avoids floating hands on asymmetric tasks.
         val rightHandY = when (action) {
+            19, 20 -> preparedArmJoints?.let { ground + it.rightWristY * scale + bob }
+                ?: if (action == 19) bodyTop + 22f * scale + motion.armLift * 0.12f else hip + 18f * scale - wave * 8f * scale
             4 -> bodyTop + 25f * scale
             5 -> bodyTop + 28f * scale
             7 -> bodyTop - 28f * scale + wave * 13f * scale
@@ -2940,8 +2942,8 @@ class SceneIllustrator {
         val leftHandY = when (action) {
             15 -> hip - 12f * scale
             16 -> hip + 12f * scale
-            19 -> hip - 5f * scale
-            20 -> hip + 28f * scale + wave * 8f * scale
+            19 -> preparedArmJoints?.let { ground + it.leftWristY * scale + bob } ?: (hip - 5f * scale)
+            20 -> preparedArmJoints?.let { ground + it.leftWristY * scale + bob } ?: (hip + 28f * scale + wave * 8f * scale)
             22 -> hip - 12f * scale
             24 -> hip - 10f * scale
             26 -> hip - 20f * scale
@@ -2953,8 +2955,8 @@ class SceneIllustrator {
             else -> rightHandY
         }
         val handY = rightHandY
-        val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13 -> cx - 12f * scale; 15 -> cx - 74f * scale; 16 -> cx - 78f * scale; 17, 21 -> cx - 104f * scale; 19 -> cx - 70f * scale; 20 -> cx - 92f * scale; 22 -> cx - 70f * scale; 23 -> cx - 34f * scale; 24 -> cx - 74f * scale; 26, 70, 71, 72 -> cx - 34f * scale; 73 -> cx - 68f * scale; 74 -> cx - 64f * scale; else -> cx - 62f * scale }
-        val rightHandX = when (action) { 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; 13 -> cx + 12f * scale; 14 -> cx + 40f * scale; 15 -> cx + 72f * scale; 16 -> cx + 68f * scale; 17, 21 -> cx + 104f * scale; 19 -> cx + 112f * scale; 20 -> cx + 78f * scale; 22 -> cx + 66f * scale; 23 -> cx + 34f * scale; 24 -> cx + 82f * scale; 25 -> cx + 26f * scale; 26, 70, 71, 72 -> cx + 34f * scale; 73 -> cx + 90f * scale; 74 -> cx + 86f * scale; else -> cx + 62f * scale }
+        val leftHandX = when (action) { 6, 10, 11, 12 -> cx - 90f * scale; 13 -> cx - 12f * scale; 15 -> cx - 74f * scale; 16 -> cx - 78f * scale; 17, 21 -> cx - 104f * scale; 19, 20 -> preparedArmJoints?.let { cx + it.leftWristX * scale + lean } ?: if (action == 19) cx - 70f * scale else cx - 92f * scale; 22 -> cx - 70f * scale; 23 -> cx - 34f * scale; 24 -> cx - 74f * scale; 26, 70, 71, 72 -> cx - 34f * scale; 73 -> cx - 68f * scale; 74 -> cx - 64f * scale; else -> cx - 62f * scale }
+        val rightHandX = when (action) { 19, 20 -> preparedArmJoints?.let { cx + it.rightWristX * scale + lean } ?: if (action == 19) cx + 112f * scale else cx + 78f * scale; 9 -> cx + 142f * scale; 10, 12 -> cx + 100f * scale; 11 -> cx + 106f * scale; 13 -> cx + 12f * scale; 14 -> cx + 40f * scale; 15 -> cx + 72f * scale; 16 -> cx + 68f * scale; 17, 21 -> cx + 104f * scale; 19 -> cx + 112f * scale; 20 -> cx + 78f * scale; 22 -> cx + 66f * scale; 23 -> cx + 34f * scale; 24 -> cx + 82f * scale; 25 -> cx + 26f * scale; 26, 70, 71, 72 -> cx + 34f * scale; 73 -> cx + 90f * scale; 74 -> cx + 86f * scale; else -> cx + 62f * scale }
         paint.color = palette[1]
         fun drawArticulatedHand(x: Float, y: Float, side: Float, isLeft: Boolean) {
             val handColor = paint.color
