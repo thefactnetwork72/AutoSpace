@@ -68,18 +68,15 @@ class Prepared2DFrameRenderer {
                 } else null
 
                 val sampledPose = track?.let { sample(it.keyframes, timeMs) }
-                // A prepared contact is a hard alignment constraint at the contact
-                // moment: the named hand/foot must reach the prop's declared point.
-                // RELEASE ends that constraint and leaves subsequent motion to its track.
-                val contactConstraint = if (characterLayer && mappedJoint != null) {
-                    scene.contacts
-                        .asSequence()
-                        .filter { it.characterJoint == mappedJoint && it.timeMs <= timeMs }
-                        .maxByOrNull { it.timeMs }
-                        ?.takeUnless { it.contactType == ContactType.RELEASE }
-                } else null
-                val pose = if (sampledPose != null && contactConstraint != null) {
-                    sampledPose.copy(position = contactConstraint.targetPoint)
+                // Blend into contact over a short approach window instead of snapping.
+                // Keep the joint attached while contact is active, then blend back on RELEASE.
+                val pose = if (sampledPose != null && characterLayer && mappedJoint != null) {
+                    applyJointContact(
+                        sampledPose,
+                        scene.actionTracks.firstOrNull { it.joint == mappedJoint },
+                        scene.contacts.filter { it.characterJoint == mappedJoint },
+                        timeMs
+                    )
                 } else sampledPose
                 if (pose != null && track != null) {
                     if (track.joint == JointName.ROOT) {
@@ -180,6 +177,57 @@ class Prepared2DFrameRenderer {
     }
 
     private fun JointKeyframePlan.toPose() = Pose(position, rotationDegrees, scaleX, scaleY)
+
+    private fun applyJointContact(
+        pose: Pose,
+        track: JointTrackPlan?,
+        events: List<ObjectContactPlan>,
+        timeMs: Long
+    ): Pose {
+        if (events.isEmpty()) return pose
+        val ordered = events.sortedBy { it.timeMs }
+        val latest = ordered.lastOrNull { it.timeMs <= timeMs }
+        val next = ordered.firstOrNull { it.timeMs > timeMs }
+        val approachMs = 350L
+        fun blend(from: NormalizedPoint, to: NormalizedPoint, amount: Float): NormalizedPoint {
+            val t = amount.coerceIn(0f, 1f)
+            val smooth = t * t * (3f - 2f * t)
+            return NormalizedPoint(
+                from.x + (to.x - from.x) * smooth,
+                from.y + (to.y - from.y) * smooth
+            )
+        }
+
+        if (latest?.contactType == ContactType.RELEASE) {
+            val releaseProgress = ((timeMs - latest.timeMs).toFloat() / approachMs).coerceIn(0f, 1f)
+            return pose.copy(position = blend(latest.targetPoint, pose.position, releaseProgress))
+        }
+
+        if (latest != null) {
+            // If a later release exists, interpolate back to the animated joint pose
+            // during the release window; otherwise preserve the active contact.
+            val release = ordered.firstOrNull {
+                it.timeMs > latest.timeMs && it.contactType == ContactType.RELEASE
+            }
+            if (release != null && timeMs >= release.timeMs - approachMs) {
+                val startPose = track?.let { sample(it.keyframes, release.timeMs) } ?: pose
+                val progress = ((timeMs - (release.timeMs - approachMs)).toFloat() / approachMs)
+                    .coerceIn(0f, 1f)
+                return pose.copy(position = blend(latest.targetPoint, startPose.position, progress))
+            }
+            return pose.copy(position = latest.targetPoint)
+        }
+
+        // Begin approaching the next contact before the contact timestamp.
+        if (next != null && next.contactType != ContactType.RELEASE &&
+            timeMs >= next.timeMs - approachMs
+        ) {
+            val progress = ((timeMs - (next.timeMs - approachMs)).toFloat() / approachMs)
+                .coerceIn(0f, 1f)
+            return pose.copy(position = blend(pose.position, next.targetPoint, progress))
+        }
+        return pose
+    }
 
     private fun applyCamera(canvas: Canvas, scene: SceneAnimationPlan, timeMs: Long) {
         val frames = scene.camera.keyframes.sortedBy { it.timeMs }
