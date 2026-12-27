@@ -2265,14 +2265,18 @@ class SceneIllustrator {
             val previousStroke = paint.strokeWidth
             val shadowAlpha = (0x26 * strength).toInt().coerceIn(0, 0x26)
             val soleAlpha = (0xFF * strength).toInt().coerceIn(0, 0xFF)
+            // A lifted foot has a smaller, tighter contact shadow before it
+            // fades away; scaling only alpha made the shadow look detached.
+            val contactWidth = width * (0.68f + 0.32f * strength)
+            val shadowDepth = scale * (1.5f + 2f * strength)
             paint.color = shadowAlpha shl 24
             paint.style = Paint.Style.FILL
-            canvas.drawOval(RectF(x - width * 0.5f, y - 2.5f * scale,
-                x + width * 0.5f, y + 3.5f * scale), paint)
+            canvas.drawOval(RectF(x - contactWidth * 0.5f, y - shadowDepth * 0.5f,
+                x + contactWidth * 0.5f, y + shadowDepth), paint)
             paint.color = (soleAlpha shl 24) or 0x00403A35
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 2.2f * scale
-            canvas.drawLine(x - width * 0.42f, y, x + width * 0.42f, y, paint)
+            canvas.drawLine(x - contactWidth * 0.42f, y, x + contactWidth * 0.42f, y, paint)
             paint.color = previousColor
             paint.style = previousStyle
             paint.strokeWidth = previousStroke
