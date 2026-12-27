@@ -26,47 +26,6 @@ enum class IllustrationStyle {
 
 class SceneIllustrator {
 
-    private data class ActivityEntry(val phrase: String, val actionId: Int)
-
-    // 540 distinct action + context combinations, mapped to reusable animation grammars.
-    // This keeps the catalog lightweight while selecting an appropriate body-motion family.
-    private val activityCatalog: List<ActivityEntry> = listOf(
-        Triple("walking", 1, listOf("to school", "through a market", "across a bridge", "along a beach", "through a forest", "up a hill", "down a street", "around a park", "to the bus stop", "across a village", "through a corridor", "into a classroom", "toward a friend", "beside a river", "across a field", "through a station", "around a garden", "on a mountain trail")),
-        Triple("running", 2, listOf("through a park", "across a field", "down a street", "up a hill", "to catch a bus", "toward the finish line", "around a track", "through a forest", "across a bridge", "along a beach", "away from danger", "toward a friend", "up the stairs", "through a market", "across a playground", "on a running track", "to the station", "down a country lane")),
-        Triple("jumping", 27, listOf("over a puddle", "over a fence", "onto a platform", "across a stream", "for joy", "over a hurdle", "from a low wall", "on a trampoline", "across a gap", "over a log", "into a pool", "onto a step", "over a rope", "across a ditch", "for a basketball shot", "to reach a branch", "over a small obstacle", "during a game")),
-        Triple("climbing", 28, listOf("up a ladder", "up a tree", "up a hill", "over a rocky ledge", "up a rope", "onto a stage", "up a staircase", "over a wall", "up a mountain path", "onto a platform", "up a scaffold", "out of a ditch", "up a steep slope", "onto a rooftop", "up a climbing frame", "over a boulder", "up a tower", "to reach a shelf")),
-        Triple("crawling", 29, listOf("under a table", "through a tunnel", "across the floor", "under a fence", "through tall grass", "under a barrier", "across a mat", "through a narrow passage", "under a bed", "toward a toy", "through a play tunnel", "across sand", "under a rope", "through a cave", "across a room", "under branches", "through a low opening", "toward a hiding place")),
-        Triple("cycling", 30, listOf("to school", "through a park", "along a country road", "up a hill", "down a slope", "around a track", "across a bridge", "through a village", "along a riverside path", "to the market", "through a forest trail", "on a cycling lane", "around a neighborhood", "to the station", "across a field path", "along the coast", "through city streets", "on a mountain trail")),
-        Triple("swimming", 31, listOf("across a pool", "underwater", "in a lake", "through calm water", "toward the shore", "across a river", "in a swimming lane", "through ocean waves", "to a floating ring", "across a pond", "in a water race", "toward a boat", "through a lagoon", "in a training pool", "to the pool edge", "across a water channel", "in a diving pool", "through a gentle current")),
-        Triple("driving", 32, listOf("a car through town", "a bus on a route", "a tractor across a field", "a truck up a hill", "a scooter through traffic", "a van to work", "an ambulance to hospital", "a taxi to the station", "a jeep on a trail", "a delivery vehicle", "a car into a garage", "a bus around a corner", "a tractor along a farm road", "a truck through a village", "a vehicle across a bridge", "a car along the coast", "a minibus to school", "a vehicle through a tunnel")),
-        Triple("pushing", 33, listOf("a heavy cart", "a shopping trolley", "a stalled car", "a wheelbarrow", "a large box", "a stuck door", "a loaded wagon", "a furniture cabinet", "a bicycle uphill", "a hospital wheelchair", "a handcart", "a heavy table", "a garden mower", "a delivery trolley", "a toy car", "a crate across the floor", "a swing", "a broken-down vehicle")),
-        Triple("pulling", 34, listOf("a rope", "a heavy cart", "a suitcase", "a wagon", "a stuck drawer", "a bucket from a well", "a hand trolley", "a boat to shore", "a loaded sled", "a garden hose", "a heavy door", "a luggage case", "a wooden cart", "a cable", "a fabric curtain", "a farm plough", "a box on a strap", "a chair across the room")),
-        Triple("throwing", 35, listOf("a ball to a friend", "a frisbee across a field", "a basketball toward a hoop", "a paper plane", "a beanbag at a target", "a ball over a net", "a rope to a partner", "a ring toward a peg", "a snowball", "a soft toy", "a cricket ball", "a football across the pitch", "a tennis ball", "a shuttlecock by hand", "a life ring toward water", "a cushion onto a sofa", "a rolled towel", "a ball into a basket")),
-        Triple("catching", 36, listOf("a flying ball", "a frisbee", "a falling object", "a cricket ball", "a football pass", "a basketball rebound", "a tossed beanbag", "a soft toy", "a falling hat", "a water balloon", "a tennis ball", "a shuttlecock", "a ring thrown by a friend", "a bouncing ball", "a flying cushion", "a ball near the boundary", "a tossed scarf", "a falling book")),
-        Triple("kicking", 37, listOf("a football toward goal", "a ball across a field", "a penalty shot", "a rolling ball", "a football pass", "a ball into a net", "a practice ball", "a ball along the ground", "a target ball", "a ball during warmup", "a ball toward a teammate", "a ball over a line", "a beach ball", "a ball around a cone", "a ball into a corner", "a ball during training", "a moving ball", "a goal-bound shot")),
-        Triple("dancing", 12, listOf("to folk music", "with a partner", "in a circle", "on a stage", "at a celebration", "to classical music", "to a lively beat", "with graceful turns", "at a wedding", "in a group", "with rhythmic steps", "under festival lights", "to a drum beat", "with spinning movements", "in a street performance", "at a school event", "with expressive hand gestures", "during a cultural show")),
-        Triple("marching", 59, listOf("in a parade", "with a school band", "across a field", "in formation", "along a street", "toward a stage", "during a drill", "with synchronized steps", "through a campus", "at a ceremony", "around a ground", "in a group", "along a route", "toward a flag", "during practice", "through a courtyard", "in a procession", "at a sports event")),
-        Triple("skating", 53, listOf("around an ice rink", "along a smooth path", "through a skate park", "across a plaza", "around cones", "on a skating track", "along a promenade", "through a rink", "over a gentle ramp", "across a smooth floor", "in a skating race", "around a curve", "past other skaters", "on a roller track", "through a practice course", "along a waterfront", "in a park", "on an indoor rink")),
-        Triple("rowing", 54, listOf("across a lake", "along a river", "toward the shore", "in a racing boat", "with a team", "through calm water", "against a current", "across a pond", "in a training shell", "toward a dock", "along a canal", "in a boat race", "through a waterway", "around a buoy", "near a riverbank", "across a reservoir", "in synchronized strokes", "toward a finish line")),
-        Triple("horse riding", 55, listOf("along a country trail", "across a meadow", "through a forest", "on a riding track", "along a beach", "over a low jump", "through a village", "up a gentle hill", "around an arena", "across open land", "on a mountain path", "toward a stable", "during a lesson", "in a horse show", "along a riverside", "through a ranch", "across a field", "on a countryside road")),
-        Triple("sneaking", 58, listOf("past a sleeping guard", "through a quiet hallway", "behind a wall", "across a dark room", "through a garden", "past a doorway", "toward a hidden box", "behind a tree", "through a silent corridor", "around a corner", "past a sleeping pet", "into a quiet room", "behind a curtain", "across a courtyard", "toward a hiding place", "through a narrow passage", "past a window", "along a shadowy path")),
-        Triple("skipping rope", 56, listOf("during warmup", "in a school yard", "to a steady rhythm", "during a workout", "in a fitness class", "at a playground", "with quick footwork", "in a training session", "during a sports drill", "on a garden path", "at a competition", "with a partner", "in a park", "to music", "during exercise", "on a court", "at a gym", "for endurance training")),
-        Triple("kneeling", 60, listOf("beside a flower bed", "to tie a shoe", "beside a child", "to inspect a plant", "on a prayer mat", "to pick up an object", "beside a toolbox", "to help a friend", "near a garden row", "to examine the floor", "beside a pet", "to arrange books", "to speak to a child", "near a low shelf", "to fasten a wheel", "to plant a seed", "beside a chair", "to offer assistance")),
-        Triple("digging", 52, listOf("a hole in the garden", "a trench in soil", "a planting bed", "a small pit", "through soft earth", "around a tree", "a channel for water", "a hole for a post", "a garden row", "a foundation trench", "a vegetable patch", "a place for a sapling", "a drainage channel", "a shallow well", "a hole in sand", "a compost pit", "a flower bed", "a small ditch")),
-        Triple("gardening", 16, listOf("by watering flowers", "while planting seeds", "while trimming hedges", "while pruning a rose", "while potting plants", "while raking leaves", "while digging soil", "while harvesting vegetables", "while planting a tree", "while arranging pots", "while removing weeds", "while spreading compost", "while mowing grass", "while transplanting seedlings", "while tending a lawn", "while picking flowers", "while cleaning a garden", "while tying climbing vines")),
-        Triple("cooking", 15, listOf("while stirring soup", "while chopping vegetables", "while kneading dough", "while rolling flatbread", "while frying vegetables", "while baking bread", "while preparing tea", "while washing rice", "while mixing batter", "while serving a meal", "while flipping pancakes", "while seasoning a dish", "while making salad", "while stirring a pot", "while preparing lunch", "while decorating a cake", "while making noodles", "while plating food")),
-        Triple("cleaning", 20, listOf("while sweeping a room", "while mopping the floor", "while dusting shelves", "while washing windows", "while wiping a table", "while vacuuming a carpet", "while cleaning a kitchen", "while scrubbing tiles", "while polishing shoes", "while washing dishes", "while folding laundry", "while arranging books", "while cleaning a mirror", "while wiping a counter", "while brushing a rug", "while tidying a bedroom", "while collecting litter", "while washing a vehicle")),
-        Triple("painting", 19, listOf("while painting a wall", "while coloring a picture", "while sketching a portrait", "while painting a fence", "while decorating a pot", "while drawing a landscape", "while painting a sign", "while filling a canvas", "while making a mural", "while painting a door", "while coloring a poster", "while drawing a cartoon", "while painting a flower", "while sketching a building", "while decorating a card", "while painting a toy", "while making a watercolor", "while adding details to art")),
-        Triple("typing", 48, listOf("on a laptop", "at an office desk", "while writing a report", "while entering data", "while chatting online", "while coding a program", "while preparing a document", "while updating a spreadsheet", "while sending an email", "while writing notes", "at a reception desk", "while editing a story", "while filling a form", "while preparing slides", "while entering records", "while writing a message", "while searching a database", "while working remotely")),
-        Triple("reading", 13, listOf("a storybook", "a newspaper", "a textbook", "a map", "a letter", "a magazine", "a recipe", "a notice board", "a research paper", "a comic book", "a travel guide", "a diary", "a menu", "a report", "a poem", "a manual", "a brochure", "a library book")),
-        Triple("writing", 8, listOf("a diary entry", "a school essay", "a letter to a friend", "a shopping list", "a story", "a report", "a postcard", "a poem", "a homework answer", "a journal note", "a business plan", "a greeting card", "a recipe", "a message", "a classroom note", "a travel journal", "a form", "a research summary")),
-        Triple("exercising", 21, listOf("with dumbbells", "with a barbell", "doing push-ups", "doing squats", "doing sit-ups", "on a treadmill", "with resistance bands", "doing lunges", "on a yoga mat", "doing jumping jacks", "with a medicine ball", "doing stretches", "on an exercise bike", "doing planks", "with kettlebells", "during aerobics", "doing step-ups", "with a fitness trainer")),
-        Triple("praying", 39, listOf("on a prayer mat", "with folded hands", "in a quiet room", "at a place of worship", "with family", "before a meal", "during a ceremony", "in a peaceful garden", "with head bowed", "in silent reflection", "at sunrise", "in a group gathering", "with eyes closed", "beside a window", "during a moment of gratitude", "in a meditation hall", "at a community event", "in a quiet corner")),
-        Triple("hugging", 40, listOf("a family member", "a close friend", "a child", "a parent", "a grandparent", "a teammate", "a returning traveler", "a sibling", "a loved one", "a classmate", "a colleague", "a partner", "a crying child", "a friend at reunion", "a relative", "a pet", "a neighbor", "a person in celebration"))
-    ).flatMap { (verb, actionId, contexts) ->
-        contexts.map { context -> ActivityEntry("$verb $context", actionId) }
-    }
-
     // 250+ additional offline props. Each entry is: id|prompt keywords|visual family.
     private val expandedObjectCatalog = listOf(
         "shirt|shirt,कपड़े,clothes,clothing|clothing",
@@ -1383,8 +1342,7 @@ class SceneIllustrator {
         bodyTop: Float, shoulderY: Float, hip: Float, scale: Float, palette: IntArray
     ) {
         if (action !in setOf(13, 14, 15, 16, 17, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74)) return
-        val datasetObjects = DatasetMotionLibrary.profileFor(action)?.objectHints?.joinToString(" ").orEmpty()
-        val text = (prompt + " " + datasetObjects).lowercase()
+        val text = prompt.lowercase()
         val kind = when {
             listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(text::contains) -> 1
             listOf("book", "किताब", "पुस्तक", "notebook").any(text::contains) -> 2
@@ -1574,8 +1532,7 @@ class SceneIllustrator {
 
     /** Draw a concrete object named by the current story beat beside the actor. */
     private fun drawNarratedInteractionObject(c: Canvas, p: Paint, scene: Scene, action: Int, t: Float, preparedInteractionFrames: List<PreparedInteractionFrame> = emptyList()) {
-        val datasetObjects = DatasetMotionLibrary.profileFor(action)?.objectHints?.joinToString(" ").orEmpty()
-        val text = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ") + " " + datasetObjects).lowercase()
+        val text = (scene.narration + " " + scene.visualPrompt + " " + scene.actionDescription + " " + scene.objectDescriptions.joinToString(" ")).lowercase()
         val kind = when {
             listOf("ball", "football", "cricket ball", "गेंद", "बॉल").any(text::contains) -> 1
             listOf("book", "किताब", "पुस्तक", "notebook").any(text::contains) -> 2
@@ -2055,94 +2012,6 @@ class SceneIllustrator {
      * Narration-driven character acting. Each action has a distinct readable pose
      * and a small looped movement; all drawing remains procedural and offline.
      */
-    /**
-     * Draws the actual 17-joint FineGym pose sequence for explicitly gymnastic
-     * narration. Other story actions continue using the general 2D motion rig.
-     */
-    private fun drawFineGymPose(
-        canvas: Canvas, scene: Scene, t: Float, paint: Paint, prompt: String
-    ): Boolean {
-        val pose = FineGymPoseLibrary.frameFor(scene.id, t) ?: return false
-        val width = 720f
-        val height = 1280f
-        val indoor = listOf("gym", "hall", "indoor", "arena", "कक्ष").any(prompt::contains)
-        val cx = width * 0.5f
-        val ground = if (indoor) height * 0.88f else height * 0.91f
-        val actorWidth = 270f
-        val actorHeight = 420f
-        val palette = characterPalette(scene.characterSeed)
-        val points = pose.points
-        fun point(index: Int): Pair<Float, Float> {
-            val joint = points[index]
-            return (cx + (joint.x - 0.5f) * actorWidth) to (ground - joint.y * actorHeight)
-        }
-        val bones = arrayOf(
-            5 to 6, 5 to 7, 7 to 9, 6 to 8, 8 to 10,
-            5 to 11, 6 to 12, 11 to 12,
-            11 to 13, 13 to 15, 12 to 14, 14 to 16,
-            0 to 1, 0 to 2, 1 to 3, 2 to 4
-        )
-
-        paint.style = Paint.Style.FILL
-        paint.color = 0x44000000
-        canvas.drawOval(RectF(cx - 92f, ground - 12f, cx + 92f, ground + 10f), paint)
-
-        // A filled torso keeps the source skeleton readable as a story character.
-        if (points[5].confidence > 0.2f && points[6].confidence > 0.2f &&
-            points[11].confidence > 0.2f && points[12].confidence > 0.2f) {
-            val leftShoulder = point(5)
-            val rightShoulder = point(6)
-            val leftHip = point(11)
-            val rightHip = point(12)
-            val torso = Path().apply {
-                moveTo(leftShoulder.first, leftShoulder.second)
-                lineTo(rightShoulder.first, rightShoulder.second)
-                lineTo(rightHip.first, rightHip.second)
-                lineTo(leftHip.first, leftHip.second)
-                close()
-            }
-            paint.color = palette[0]
-            canvas.drawPath(torso, paint)
-        }
-
-        paint.color = palette[1]
-        paint.strokeWidth = 20f
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeJoin = Paint.Join.ROUND
-        for ((from, to) in bones) {
-            if (points[from].confidence < 0.18f || points[to].confidence < 0.18f) continue
-            val a = point(from)
-            val b = point(to)
-            paint.strokeWidth = if (from in 5..12 && to in 5..12) 24f else 17f
-            canvas.drawLine(a.first, a.second, b.first, b.second, paint)
-        }
-
-        // Draw the head from the face landmarks when present, otherwise shoulder midpoint.
-        val headCenter = when {
-            points[0].confidence > 0.18f -> point(0)
-            points[1].confidence > 0.18f && points[2].confidence > 0.18f -> {
-                val left = point(1); val right = point(2)
-                ((left.first + right.first) / 2f) to ((left.second + right.second) / 2f)
-            }
-            else -> {
-                val left = point(5); val right = point(6)
-                ((left.first + right.first) / 2f) to ((left.second + right.second) / 2f - 42f)
-            }
-        }
-        paint.style = Paint.Style.FILL
-        paint.color = palette[1]
-        canvas.drawCircle(headCenter.first, headCenter.second, 25f, paint)
-
-        paint.color = palette[4]
-        for (joint in points) {
-            if (joint.confidence < 0.35f) continue
-            val x = cx + (joint.x - 0.5f) * actorWidth
-            val y = ground - joint.y * actorHeight
-            canvas.drawCircle(x, y, 5.5f, paint)
-        }
-        return true
-    }
-
     private fun drawAnimatedSubject(
         canvas: Canvas, scene: Scene, t: Float, action: Int, paint: Paint, style: IllustrationStyle,
         preparedMotionFrames: List<PreparedCharacterMotionFrame> = emptyList(),
@@ -2165,10 +2034,6 @@ class SceneIllustrator {
             return
         }
         if (animal) drawAnimalSubject(canvas, scene, t, action, paint, prompt)
-
-        if (FineGymPoseLibrary.shouldUse(prompt) && drawFineGymPose(canvas, scene, t, paint, prompt)) {
-            return
-        }
 
         val width = 720f
         val height = 1280f
@@ -2208,16 +2073,11 @@ class SceneIllustrator {
             return
         }
         val palette = characterPalette(scene.characterSeed)
-        val characterDesign = CharacterDesignLibrary.Design(
-            savedAppearance.designId, savedAppearance.outfitColor, savedAppearance.trousersColor,
-            savedAppearance.accentColor,
-            runCatching { CharacterDesignLibrary.Accessory.valueOf(savedAppearance.accessory) }
-                .getOrDefault(CharacterDesignLibrary.Accessory.NONE)
-        ).also {
-            palette[1] = savedAppearance.skinToneColor
-            palette[2] = savedAppearance.hairColor
-        }
-        CharacterDesignLibrary.applyPalette(palette, characterDesign)
+        palette[1] = savedAppearance.skinToneColor
+        palette[2] = savedAppearance.hairColor
+        palette[0] = savedAppearance.outfitColor
+        palette[3] = savedAppearance.trousersColor
+        palette[4] = savedAppearance.accentColor
         val phase = t * (Math.PI * 2.0).toFloat()
         val turningCue = listOf("turn", "turning", "turns", "turn around", "turns around", "मुड़", "मोड़", "घूम", "घूमता", "घूमती").any(prompt::contains)
         val turnEnvelope = kotlin.math.sin(Math.PI.toFloat() * t)
@@ -3324,7 +3184,6 @@ class SceneIllustrator {
         paint.color = palette[4]
         if (archetypeIndex % 4 == 1) canvas.drawLine(cx - 24f * scale, bodyTop + 65f * scale, cx + 24f * scale, bodyTop + 65f * scale, paint)
         else if (archetypeIndex % 4 == 3) canvas.drawCircle(cx, bodyTop + 86f * scale, 7f * scale, paint)
-        CharacterDesignLibrary.drawDetails(canvas, paint, characterDesign, faceX, headY, shoulderY, hip, scale)
 
         // Periodic natural blink; emotion changes the brows and mouth.
         val blinkPhase = (t * 2.35f + (scene.id % 7) * 0.13f) % 1f
