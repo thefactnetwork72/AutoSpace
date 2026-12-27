@@ -4458,17 +4458,12 @@ class SceneIllustrator {
                 "पकड़ा", "थामा", "दबाया", "लगाया", "सजाया"
             ).any(narration::contains)) 8 else 0
         }
-        val datasetProfile = DatasetMotionLibrary.resolve(narration + " " + scene.actionDescription)
-        // Prefer a dataset-backed verb, then the most specific catalog phrase;
-        // only fall back to the broad detector when neither finds a clear action.
-        val catalogAction = activityCatalog
-            .filter { narration.contains(it.phrase) }
-            .maxByOrNull { it.phrase.length }
-            ?.actionId
-        val action = preparedActionId?.takeIf { it > 0 }
-            ?: datasetProfile?.actionId
-            ?: catalogAction
-            ?: detectedAction
+        // A prepared blueprint is authoritative, including actionId 0 (an
+        // explicitly prepared neutral/unknown action). Never re-classify a scene
+        // during rendering: doing so silently reintroduced the legacy action
+        // catalogs and could make the rendered action differ from "Animation Ready".
+        // The detector remains only for legacy callers that have no saved plan.
+        val action = preparedActionId ?: detectedAction
         val frames = ArrayList<Pair<File, Long>>(frameCount)
         // Load the prebuilt transparent object frames once per scene, not once per
         // video frame. Legacy blueprints without sprite paths retain procedural fallback.
