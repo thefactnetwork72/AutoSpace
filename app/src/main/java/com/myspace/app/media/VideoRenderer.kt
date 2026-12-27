@@ -65,7 +65,8 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 "Narration timeline does not match the scene count. Generate narration again."
             }
 
-            require(preparedPlanFile?.isFile == true) { "Saved story-specific 2D animation plan is missing. Prepare the animation before rendering." }\n            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, frameRate, logoFile, preparedPlanFile)
+            require(preparedPlanFile?.isFile == true) { "Saved story-specific 2D animation plan is missing. Prepare the animation before rendering." }
+            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, frameRate, logoFile, preparedPlanFile)
             val images = visualClips.map { clip ->
                 val item = MediaItem.Builder().setUri(Uri.fromFile(clip.file))
                     .setImageDurationMs(clip.durationMs).build()
