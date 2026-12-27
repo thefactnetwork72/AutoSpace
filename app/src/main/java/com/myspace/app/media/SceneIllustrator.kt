@@ -648,6 +648,44 @@ class SceneIllustrator {
     }
 
     /**
+     * Measure the non-transparent silhouette of a prepared prop sprite.
+     * Bounds are normalized to the sprite canvas and stored in the scene manifest.
+     */
+    fun measurePreparedPropBounds(asset: PreparedPropAsset): FloatArray {
+        val bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        try {
+            val spriteAsset = asset.copy(anchorX = 0.20f, groundY = 0.78f, scale = 1f)
+            drawSceneProps(
+                Canvas(bitmap), Paint(Paint.ANTI_ALIAS_FLAG), asset.assetId,
+                256, 256, false, 0, 0f, listOf(asset.assetId), listOf(spriteAsset)
+            )
+            var minX = 256
+            var minY = 256
+            var maxX = -1
+            var maxY = -1
+            val row = IntArray(256)
+            for (y in 0 until 256) {
+                bitmap.getPixels(row, 0, 256, 0, y, 256, 1)
+                for (x in 0 until 256) {
+                    if ((row[x] ushr 24) > 12) {
+                        if (x < minX) minX = x
+                        if (x > maxX) maxX = x
+                        if (y < minY) minY = y
+                        if (y > maxY) maxY = y
+                    }
+                }
+            }
+            if (maxX < minX || maxY < minY) return floatArrayOf(0f, 0f, 1f, 1f)
+            return floatArrayOf(
+                minX / 256f, minY / 256f,
+                (maxX + 1) / 256f, (maxY + 1) / 256f
+            )
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    /**
      * Rasterize each prepared prop into transparent, reusable animation frames.
      * These files are created during the preparation stage, before video rendering.
      */
