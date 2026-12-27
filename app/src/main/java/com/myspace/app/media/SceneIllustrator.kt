@@ -2827,7 +2827,9 @@ class SceneIllustrator {
             // Four separate finger strokes articulate from the palm; their spread
             // and curl change with the task instead of ending in a round mitten.
             for (finger in 0..3) {
-                val spread = (finger - 1.5f) * 5.2f * scale
+                val savedSpread = if (isLeft) preparedArmJoints?.leftFingerSpread ?: 1f
+                    else preparedArmJoints?.rightFingerSpread ?: 1f
+                val spread = (finger - 1.5f) * 5.2f * scale * savedSpread
                 val length = (13f - abs(finger - 1.5f) * 1.8f) * scale
                 val fan = (finger - 1.5f) * (1f - curl) * 3.2f * scale
                 val startX = x + spread * 0.52f
@@ -2839,9 +2841,12 @@ class SceneIllustrator {
             }
             // Opposing thumb gives the hand a readable pinch/grip silhouette.
             val thumbDirection = if (isLeft) -1f else 1f
+            val savedThumbReach = if (isLeft) preparedArmJoints?.leftThumbReach ?: 1f
+                else preparedArmJoints?.rightThumbReach ?: 1f
             canvas.drawLine(
                 x + thumbDirection * 8f * scale, y - 1f * scale,
-                x + thumbDirection * (17f - curl * 5f) * scale, y + 5f * scale, paint
+                x + thumbDirection * (17f - curl * 5f) * scale * savedThumbReach,
+                y + 5f * scale, paint
             )
             paint.color = handColor
         }
