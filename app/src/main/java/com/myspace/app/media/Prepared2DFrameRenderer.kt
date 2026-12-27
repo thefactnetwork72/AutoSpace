@@ -107,16 +107,15 @@ class Prepared2DFrameRenderer {
                         canvas.scale(pose.scaleX, pose.scaleY, targetX, targetY)
                     }
                 } else if (!characterLayer) {
-                    val contact = scene.contacts
-                        .asSequence()
-                        .filter { it.objectAssetId == layer.assetId && it.timeMs <= timeMs }
-                        .maxByOrNull { it.timeMs }
-                        ?.takeUnless { it.contactType == ContactType.RELEASE }
-                    if (contact != null) {
-                        val targetX = contact.targetPoint.x * scene.canvasWidth
-                        val targetY = contact.targetPoint.y * scene.canvasHeight
-                        canvas.translate(targetX - pivotX, targetY - pivotY)
-                    }
+                    val objectContacts = scene.contacts.filter { it.objectAssetId == layer.assetId }
+                    val objectPosition = applyPropContact(
+                        NormalizedPoint(layer.pivot.x, layer.pivot.y),
+                        objectContacts,
+                        timeMs
+                    )
+                    val targetX = objectPosition.x * scene.canvasWidth
+                    val targetY = objectPosition.y * scene.canvasHeight
+                    canvas.translate(targetX - pivotX, targetY - pivotY)
                 }
 
                 val svg = svgCache[file.canonicalPath] ?: file.inputStream().use { SVG.getFromInputStream(it) }.also {
@@ -227,6 +226,53 @@ class Prepared2DFrameRenderer {
             return pose.copy(position = blend(pose.position, next.targetPoint, progress))
         }
         return pose
+    }
+
+    private fun applyPropContact(
+        originalPosition: NormalizedPoint,
+        events: List<ObjectContactPlan>,
+        timeMs: Long
+    ): NormalizedPoint {
+        if (events.isEmpty()) return originalPosition
+        val ordered = events.sortedBy { it.timeMs }
+        val latest = ordered.lastOrNull { it.timeMs <= timeMs }
+        val next = ordered.firstOrNull { it.timeMs > timeMs }
+        val transitionMs = 350L
+
+        fun blend(from: NormalizedPoint, to: NormalizedPoint, amount: Float): NormalizedPoint {
+            val t = amount.coerceIn(0f, 1f)
+            val smooth = t * t * (3f - 2f * t)
+            return NormalizedPoint(
+                from.x + (to.x - from.x) * smooth,
+                from.y + (to.y - from.y) * smooth
+            )
+        }
+
+        if (latest?.contactType == ContactType.RELEASE) {
+            val progress = ((timeMs - latest.timeMs).toFloat() / transitionMs).coerceIn(0f, 1f)
+            return blend(latest.targetPoint, originalPosition, progress)
+        }
+
+        if (latest != null) {
+            val release = ordered.firstOrNull {
+                it.timeMs > latest.timeMs && it.contactType == ContactType.RELEASE
+            }
+            if (release != null && timeMs >= release.timeMs - transitionMs) {
+                val progress = ((timeMs - (release.timeMs - transitionMs)).toFloat() / transitionMs)
+                    .coerceIn(0f, 1f)
+                return blend(latest.targetPoint, originalPosition, progress)
+            }
+            return latest.targetPoint
+        }
+
+        if (next != null && next.contactType != ContactType.RELEASE &&
+            timeMs >= next.timeMs - transitionMs
+        ) {
+            val progress = ((timeMs - (next.timeMs - transitionMs)).toFloat() / transitionMs)
+                .coerceIn(0f, 1f)
+            return blend(originalPosition, next.targetPoint, progress)
+        }
+        return originalPosition
     }
 
     private fun applyCamera(canvas: Canvas, scene: SceneAnimationPlan, timeMs: Long) {
