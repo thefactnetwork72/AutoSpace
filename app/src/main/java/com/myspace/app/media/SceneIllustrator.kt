@@ -1188,9 +1188,16 @@ class SceneIllustrator {
                 72, 73, 74, 25 -> smooth((progress - 0.08f) / 0.22f)
                 else -> 1f
             }
+            // Compile push/pull travel into the saved timeline; rendering only interpolates it.
+            val propTravelX = when (actionId) {
+                33 -> progress * 88f
+                34 -> -progress * 88f
+                else -> 0f
+            }
             PreparedInteractionFrame(
                 progress, anchor?.first ?: 0f, anchor?.second ?: 0f,
-                resolvedGrip.first, resolvedGrip.second, attachment
+                resolvedGrip.first, resolvedGrip.second, attachment,
+                propTravelX, 0f
             )
         }
     }
@@ -1644,6 +1651,16 @@ class SceneIllustrator {
                 (next.progress - lower.progress).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
             lower.attachmentWeight + (next.attachmentWeight - lower.attachmentWeight) * blend
         }
+        val preparedPropTravel = if (preparedInteractionFrames.isEmpty()) null else {
+            val upper = preparedInteractionFrames.indexOfFirst { it.progress >= t }
+                .let { if (it < 0) preparedInteractionFrames.lastIndex else it }
+            val lower = preparedInteractionFrames[(upper - 1).coerceAtLeast(0)]
+            val next = preparedInteractionFrames[upper]
+            val blend = ((t - lower.progress) /
+                (next.progress - lower.progress).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
+            (lower.propTravelX + (next.propTravelX - lower.propTravelX) * blend) to
+                (lower.propTravelY + (next.propTravelY - lower.propTravelY) * blend)
+        }
         val preparedContact = preparedContactSample?.first
         // Interaction contact is compiled during preparation and persisted in the scene blueprint.
         // Do not infer a fresh hand target while rendering; scenes without a prepared
@@ -1697,8 +1714,8 @@ class SceneIllustrator {
             contact == null -> legacyX to legacyY
             action == 70 -> attachedX to attachedY
             action == 71 -> attachedX to attachedY
-            action == 33 -> (restX + (handX - restX) * 0.45f + t * 88f) to (restY + (handY - restY) * 0.45f)
-            action == 34 -> (restX - t * 88f + (handX - restX) * smooth(t * 2f)) to (restY + (handY - restY) * 0.45f)
+            action == 33 -> (restX + (handX - restX) * 0.45f + (preparedPropTravel?.first ?: 0f)) to (restY + (handY - restY) * 0.45f + (preparedPropTravel?.second ?: 0f))
+            action == 34 -> (restX + (preparedPropTravel?.first ?: 0f) + (handX - restX) * smooth(t * 2f)) to (restY + (handY - restY) * 0.45f + (preparedPropTravel?.second ?: 0f))
             else -> attachedX to attachedY
         }
         c.save(); c.translate(x, y)
