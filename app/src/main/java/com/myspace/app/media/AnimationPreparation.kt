@@ -158,7 +158,9 @@ data class PreparedCharacterJointFrame(
     val rightThumbTipX: Float = 0f,
     val rightThumbTipY: Float = 0f,
     val leftHeelStrike: Float = 0f,
-    val rightHeelStrike: Float = 0f
+    val rightHeelStrike: Float = 0f,
+    val leftFootPlant: Float = 0f,
+    val rightFootPlant: Float = 0f
 )
 
 @Serializable
@@ -422,6 +424,12 @@ object AnimationPreparation {
                     .coerceIn(0f, 1f) * (1f - (frame.leftFootLift / 10f).coerceIn(0f, 1f))
                 val rightHeelStrike = ((frame.rightFootLift - nextFrame.rightFootLift) / 6f)
                     .coerceIn(0f, 1f) * (1f - (frame.rightFootLift / 10f).coerceIn(0f, 1f))
+                // A foot is considered planted only when it is close to the floor
+                // and its vertical motion has settled between prepared samples.
+                val leftFootPlant = (1f - (frame.leftFootLift / 6f).coerceIn(0f, 1f)) *
+                    (1f - (kotlin.math.abs(nextFrame.leftFootLift - frame.leftFootLift) / 3f).coerceIn(0f, 1f))
+                val rightFootPlant = (1f - (frame.rightFootLift / 6f).coerceIn(0f, 1f)) *
+                    (1f - (kotlin.math.abs(nextFrame.rightFootLift - frame.rightFootLift) / 3f).coerceIn(0f, 1f))
                 PreparedCharacterJointFrame(
                     progress = frame.progress,
                     leftKneeX = -28f + frame.leftFootOffset * 0.46f * storyMotionPlan.strideScale,
@@ -502,7 +510,9 @@ object AnimationPreparation {
                     rightThumbTipX = 17f * thumbReach,
                     rightThumbTipY = 5f,
                     leftHeelStrike = leftHeelStrike,
-                    rightHeelStrike = rightHeelStrike
+                    rightHeelStrike = rightHeelStrike,
+                    leftFootPlant = leftFootPlant,
+                    rightFootPlant = rightFootPlant
                 )
             }
 
