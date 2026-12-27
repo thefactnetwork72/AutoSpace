@@ -1,0 +1,175 @@
+package com.myspace.app.media
+
+import kotlinx.serialization.Serializable
+
+/**
+ * Immutable, story-specific 2D animation package.
+ *
+ * Preparation must produce this complete plan and its referenced local assets before
+ * rendering. The renderer is deliberately not allowed to infer actions, select catalog
+ * assets, download resources, or synthesize missing layers at render time.
+ */
+@Serializable
+data class StoryAnimationPlan(
+    val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
+    val storyId: String,
+    val scenes: List<SceneAnimationPlan>,
+    val createdAtEpochMs: Long,
+    val generatorVersion: String
+) {
+    fun validate(): List<String> = buildList {
+        if (schemaVersion != CURRENT_SCHEMA_VERSION) add("Unsupported animation schema version: $schemaVersion")
+        if (storyId.isBlank()) add("Story id is missing.")
+        if (generatorVersion.isBlank()) add("Generator version is missing.")
+        if (scenes.isEmpty()) add("No prepared scenes are available.")
+        if (scenes.map { it.sceneId }.distinct().size != scenes.size) add("Scene ids must be unique.")
+        scenes.forEachIndexed { index, scene ->
+            addAll(scene.validate().map { "Scene ${index + 1}: $it" })
+        }
+    }
+
+    companion object {
+        const val CURRENT_SCHEMA_VERSION = 1
+    }
+}
+
+@Serializable
+data class SceneAnimationPlan(
+    val sceneId: String,
+    val durationMs: Long,
+    val canvasWidth: Int,
+    val canvasHeight: Int,
+    val character: CharacterRigPlan,
+    val environment: List<LayerAssetPlan>,
+    val props: List<LayerAssetPlan>,
+    val actionTracks: List<JointTrackPlan>,
+    val contacts: List<ObjectContactPlan>,
+    val camera: CameraTrackPlan,
+    val narrationCues: List<NarrationCuePlan>,
+    val preparedAssetManifest: List<PreparedAssetRef>
+) {
+    fun validate(): List<String> = buildList {
+        if (sceneId.isBlank()) add("Scene id is missing.")
+        if (durationMs <= 0L) add("Scene duration must be positive.")
+        if (canvasWidth <= 0 || canvasHeight <= 0) add("Canvas dimensions must be positive.")
+        if (character.characterId.isBlank()) add("Character rig is missing.")
+        if (character.layers.isEmpty()) add("Character must contain prepared visual layers.")
+        if (environment.isEmpty()) add("Prepared environment layers are missing.")
+        if (actionTracks.isEmpty()) add("Explicit 2D action tracks are missing.")
+        if (camera.keyframes.isEmpty()) add("Camera timeline is missing.")
+        if (preparedAssetManifest.isEmpty()) add("Prepared asset manifest is missing.")
+        val ids = (character.layers + environment + props).map { it.assetId }
+        if (ids.any { it.isBlank() }) add("Every layer must have an asset id.")
+        if (ids.distinct().size != ids.size) add("Layer asset ids must be unique within a scene.")
+        if (preparedAssetManifest.map { it.assetId }.distinct().size != preparedAssetManifest.size) {
+            add("Prepared asset manifest contains duplicate ids.")
+        }
+        val manifestIds = preparedAssetManifest.map { it.assetId }.toSet()
+        (character.layers + environment + props).forEach {
+            if (it.assetId !in manifestIds) add("Layer asset '${it.assetId}' is not in the prepared manifest.")
+        }
+        actionTracks.forEach { track ->
+            if (track.keyframes.isEmpty()) add("Action track '${track.trackId}' has no keyframes.")
+            if (track.keyframes.any { it.timeMs !in 0L..durationMs }) {
+                add("Action track '${track.trackId}' has a keyframe outside the scene.")
+            }
+        }
+        contacts.forEach {
+            if (it.timeMs !in 0L..durationMs) add("Object contact is outside the scene timeline.")
+            if (it.characterJoint !in JointName.entries) add("Object contact has an invalid joint.")
+        }
+        if (camera.keyframes.any { it.timeMs !in 0L..durationMs }) add("Camera keyframe is outside the scene.")
+        if (narrationCues.any { it.startMs < 0L || it.endMs > durationMs || it.endMs <= it.startMs }) {
+            add("Narration cue timing is invalid.")
+        }
+    }
+}
+
+@Serializable
+data class CharacterRigPlan(
+    val characterId: String,
+    val layers: List<LayerAssetPlan>,
+    val joints: List<JointName>,
+    val rootJoint: JointName = JointName.ROOT
+)
+
+@Serializable
+data class LayerAssetPlan(
+    val assetId: String,
+    val localPath: String,
+    val layerName: String,
+    val zIndex: Int,
+    val pivot: NormalizedPoint,
+    val visible: Boolean = true
+)
+
+@Serializable
+data class NormalizedPoint(val x: Float, val y: Float)
+
+@Serializable
+enum class JointName {
+    ROOT, PELVIS, SPINE, CHEST, NECK, HEAD,
+    LEFT_SHOULDER, LEFT_ELBOW, LEFT_WRIST, LEFT_HAND,
+    RIGHT_SHOULDER, RIGHT_ELBOW, RIGHT_WRIST, RIGHT_HAND,
+    LEFT_HIP, LEFT_KNEE, LEFT_ANKLE, LEFT_FOOT,
+    RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE, RIGHT_FOOT
+}
+
+@Serializable
+data class JointTrackPlan(
+    val trackId: String,
+    val joint: JointName,
+    val parent: JointName? = null,
+    val keyframes: List<JointKeyframePlan>
+)
+
+@Serializable
+data class JointKeyframePlan(
+    val timeMs: Long,
+    val position: NormalizedPoint,
+    val rotationDegrees: Float,
+    val scaleX: Float = 1f,
+    val scaleY: Float = 1f
+)
+
+@Serializable
+data class ObjectContactPlan(
+    val characterJoint: JointName,
+    val objectAssetId: String,
+    val timeMs: Long,
+    val targetPoint: NormalizedPoint,
+    val contactType: ContactType
+)
+
+@Serializable
+enum class ContactType { TOUCH, HOLD, PUSH, PULL, RELEASE, STEP_ON }
+
+@Serializable
+data class CameraTrackPlan(val keyframes: List<CameraKeyframePlan>)
+
+@Serializable
+data class CameraKeyframePlan(
+    val timeMs: Long,
+    val center: NormalizedPoint,
+    val zoom: Float,
+    val rotationDegrees: Float = 0f
+)
+
+@Serializable
+data class NarrationCuePlan(
+    val startMs: Long,
+    val endMs: Long,
+    val text: String,
+    val relatedActionTrackIds: List<String>
+)
+
+@Serializable
+data class PreparedAssetRef(
+    val assetId: String,
+    val localPath: String,
+    val contentSha256: String,
+    val mediaType: PreparedMediaType
+)
+
+@Serializable
+enum class PreparedMediaType { VECTOR_2D, RASTER_LAYER, AUDIO_CUE }
