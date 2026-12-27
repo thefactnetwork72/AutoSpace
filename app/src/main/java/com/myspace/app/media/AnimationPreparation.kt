@@ -415,9 +415,11 @@ object AnimationPreparation {
                 PreparedCharacterJointFrame(
                     progress = frame.progress,
                     leftKneeX = -28f + frame.leftFootOffset * 0.42f * storyMotionPlan.strideScale,
-                    leftKneeY = -82f - frame.leftFootLift * 0.35f * storyMotionPlan.paceScale,
+                    // Let the knee rise more than the ankle during swing,
+                    // producing a clearer hinge instead of a nearly straight leg.
+                    leftKneeY = -82f - frame.leftFootLift * 0.48f * storyMotionPlan.paceScale,
                     rightKneeX = 28f + frame.rightFootOffset * 0.42f * storyMotionPlan.strideScale,
-                    rightKneeY = -82f - frame.rightFootLift * 0.35f * storyMotionPlan.paceScale,
+                    rightKneeY = -82f - frame.rightFootLift * 0.48f * storyMotionPlan.paceScale,
                     leftAnkleX = -20f + frame.leftFootOffset * storyMotionPlan.strideScale,
                     leftAnkleY = -12f - frame.leftFootLift * storyMotionPlan.paceScale,
                     rightAnkleX = 20f + frame.rightFootOffset * storyMotionPlan.strideScale,
