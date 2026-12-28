@@ -391,9 +391,20 @@ class GeminiVisualDesignImporter(
         trackId: String,
         joint: JointName,
         frameIndex: Int = -1
+    ): NormalizedPoint = localOffset(
+        value.getDouble("x"), value.getDouble("y"), trackId, joint, frameIndex
+    )
+
+    /** Numeric overload keeps coordinate conversion independently testable on the JVM. */
+    internal fun localOffset(
+        rawXValue: Double,
+        rawYValue: Double,
+        trackId: String,
+        joint: JointName,
+        frameIndex: Int = -1
     ): NormalizedPoint {
-        val rawX = value.getDouble("x").toFloat()
-        val rawY = value.getDouble("y").toFloat()
+        val rawX = rawXValue.toFloat()
+        val rawY = rawYValue.toFloat()
         require(rawX.isFinite() && rawY.isFinite()) {
             "Joint track $trackId ($joint) has non-finite local coordinates at keyframe $frameIndex."
         }
