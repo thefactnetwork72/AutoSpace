@@ -75,6 +75,9 @@ class StorySpecific2DAssetGenerator {
             require(allSpecs.map { it.assetId }.distinct().size == allSpecs.size) {
                 "Scene ${scene.sceneId} contains duplicate asset ids."
             }
+            require(allSpecs.map { safeSegment(it.assetId) }.distinct().size == allSpecs.size) {
+                "Scene ${scene.sceneId} contains asset ids that collide after safe filename normalization."
+            }
 
             val sceneDirectory = File(root, safeSegment(scene.sceneId))
             check(sceneDirectory.mkdirs() || sceneDirectory.isDirectory) {
