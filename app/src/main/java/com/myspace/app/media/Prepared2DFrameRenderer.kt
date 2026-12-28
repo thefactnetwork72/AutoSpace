@@ -30,6 +30,7 @@ class Prepared2DFrameRenderer {
     ): Bitmap {
         require(outputWidth > 0 && outputHeight > 0) { "Output frame dimensions must be positive." }
         require(timeMs in 0L..scene.durationMs) { "Frame time is outside the prepared scene." }
+        validateAssetBindings(scene, verifiedAssets)
 
         val bitmap = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888)
         try {
@@ -178,6 +179,34 @@ class Prepared2DFrameRenderer {
 
     fun clearCache() {
         svgCache.clear()
+    }
+
+    /**
+     * The renderer is deliberately scene-scoped. Refuse partial, extra, or
+     * cross-scene asset maps before allocating a frame or opening any SVG.
+     */
+    internal fun validateAssetBindings(
+        scene: SceneAnimationPlan,
+        verifiedAssets: Map<String, File>
+    ) {
+        val expectedIds = scene.preparedAssetManifest.map { it.assetId }.toSet()
+        require(verifiedAssets.keys == expectedIds) {
+            "Scene ${scene.sceneId}: supplied asset set does not exactly match its prepared manifest."
+        }
+        val layers = scene.environment + scene.props + scene.character.layers
+        layers.forEach { layer ->
+            val file = verifiedAssets[layer.assetId]
+                ?: throw IllegalArgumentException(
+                    "Scene ${scene.sceneId}: verified asset ${layer.assetId} was not supplied."
+                )
+            require(file.isFile && file.length() > 0L) {
+                "Scene ${scene.sceneId}: verified asset ${layer.assetId} is missing or empty."
+            }
+            val expectedPath = File(layer.localPath).canonicalFile
+            require(file.canonicalFile == expectedPath) {
+                "Scene ${scene.sceneId}: asset ${layer.assetId} is bound to a file from another layer or scene."
+            }
+        }
     }
 
     private fun jointForLayer(layerName: String): JointName? {
