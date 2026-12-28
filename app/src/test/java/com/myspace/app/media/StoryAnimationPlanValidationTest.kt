@@ -43,12 +43,15 @@ class StoryAnimationPlanValidationTest {
         assertTrue(SafeInlineSvgValidator.isSafe(
             """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><g><circle cx="10" cy="10" r="5" fill="#222222"/><path d="M 0 0 L 10 10" stroke="#000000" stroke-width="2"/></g></svg>"""
         ))
+        assertTrue(SafeInlineSvgValidator.isSafe(
+            """<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="2"/></svg>"""
+        ))
     }
 
     @Test
     fun rejectsEllipsisPlaceholderInsideSvg() {
         assertFalse(SafeInlineSvgValidator.isSafe(
-            """<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\">...</svg>"""
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">...</svg>"""
         ))
     }
 
