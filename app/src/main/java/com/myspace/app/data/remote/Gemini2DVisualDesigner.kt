@@ -5,6 +5,7 @@ import com.myspace.app.media.SafeInlineSvgValidator
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
@@ -14,6 +15,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 
 /**
  * Requests a story-specific, editable 2D vector scene package from Gemini.
@@ -75,13 +77,7 @@ CAMERA AND COMPOSITION LOCK: Compose each scene around the complete narrated act
             .addHeader("x-goog-api-key", apiKey.trim())
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        val response = try {
-            client.newCall(request).execute()
-        } catch (error: java.net.UnknownHostException) {
-            throw IOException("Internet connection is required to prepare 2D animation assets.", error)
-        } catch (error: java.net.SocketTimeoutException) {
-            throw IOException("2D visual design generation timed out. Please retry.", error)
-        }
+        val response = executeWithRetry(request)
         response.use {
             val responseText = it.body?.string().orEmpty()
             if (!it.isSuccessful) {
@@ -164,6 +160,47 @@ CAMERA AND COMPOSITION LOCK: Compose each scene around the complete narrated act
             // Returning the original fenced/prefaced model text breaks that parse.
             root.toString()
         }
+    }
+
+    /**
+     * Gemini may temporarily reject requests while capacity is saturated.
+     * Retry transient server overloads with bounded exponential backoff.
+     */
+    private suspend fun executeWithRetry(request: Request): Response {
+        for (attempt in 0..3) {
+            val response = try {
+                client.newCall(request).execute()
+            } catch (error: java.net.UnknownHostException) {
+                throw IOException("Internet connection is required to prepare 2D animation assets.", error)
+            } catch (error: java.net.SocketTimeoutException) {
+                if (attempt == 3) throw IOException("2D visual design generation timed out after 4 attempts. Please retry.", error)
+                delay(1_500L * (1L shl attempt))
+                continue
+            }
+
+            val message = if (response.isSuccessful) "" else runCatching {
+                JSONObject(response.peekBody(64 * 1024L).string())
+                    .getJSONObject("error").optString("message")
+            }.getOrDefault("")
+            val rateLimited = response.code == 429 &&
+                (message.contains("rate", true) || message.contains("too many", true) ||
+                 message.contains("high demand", true) || message.contains("overloaded", true))
+            val retryable = response.code in setOf(500, 502, 503, 504) || rateLimited
+
+            if (retryable && attempt < 3) {
+                val retryAfterMs = response.header("Retry-After")?.toLongOrNull()?.times(1_000L)
+                val waitMs = (retryAfterMs ?: (1_500L * (1L shl attempt))).coerceIn(1_000L, 20_000L)
+                response.close()
+                delay(waitMs)
+                continue
+            }
+            if (response.code == 503) {
+                response.close()
+                throw IOException("Gemini is under high demand. Automatic retries were attempted; please wait briefly and try again. $message")
+            }
+            return response
+        }
+        throw IOException("Gemini visual-design service is temporarily busy. Please try again in a moment.")
     }
 
     /**
