@@ -56,6 +56,9 @@ data class SceneAnimationPlan(
         if (character.characterId.isBlank()) add("Character rig is missing.")
         if (character.layers.isEmpty()) add("Character must contain prepared visual layers.")
         if (environment.isEmpty()) add("Prepared environment layers are missing.")
+        if (character.layers.map { it.zIndex }.distinct().size != character.layers.size) {
+            add("Character body-part layers must use unique zIndex values so front/back limb overlap is deterministic.")
+        }
         if (actionTracks.isEmpty()) add("Explicit 2D action tracks are missing.")
         if (camera.keyframes.isEmpty()) add("Camera timeline is missing.")
         if (preparedAssetManifest.isEmpty()) add("Prepared asset manifest is missing.")
