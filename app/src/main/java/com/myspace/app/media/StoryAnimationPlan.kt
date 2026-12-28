@@ -74,12 +74,36 @@ data class SceneAnimationPlan(
             }
         }
         if (ids.distinct().size != ids.size) add("Layer asset ids must be unique within a scene.")
+        if (preparedAssetManifest.any { it.assetId.isBlank() || it.localPath.isBlank() }) {
+            add("Prepared asset manifest contains a blank asset id or local path.")
+        }
+        if (preparedAssetManifest.any {
+                !it.contentSha256.matches(Regex("[a-fA-F0-9]{64}")) ||
+                    it.mediaType != PreparedMediaType.VECTOR_2D
+            }
+        ) {
+            add("Prepared asset manifest contains an invalid SHA-256 checksum or unsupported media type.")
+        }
         if (preparedAssetManifest.map { it.assetId }.distinct().size != preparedAssetManifest.size) {
             add("Prepared asset manifest contains duplicate ids.")
         }
-        val manifestIds = preparedAssetManifest.map { it.assetId }.toSet()
-        (character.layers + environment + props).forEach {
-            if (it.assetId !in manifestIds) add("Layer asset '${it.assetId}' is not in the prepared manifest.")
+        val manifestById = preparedAssetManifest.associateBy { it.assetId }
+        val manifestIds = manifestById.keys
+        allLayers.forEach { layer ->
+            val ref = manifestById[layer.assetId]
+            if (ref == null) {
+                add("Layer asset '${layer.assetId}' is not in the prepared manifest.")
+            } else if (layer.localPath.isBlank() || ref.localPath.isBlank() ||
+                layer.localPath != ref.localPath
+            ) {
+                add("Layer asset '${layer.assetId}' path does not match its prepared manifest reference.")
+            }
+        }
+        if (manifestIds != ids.toSet()) {
+            val orphaned = manifestIds - ids.toSet()
+            if (orphaned.isNotEmpty()) {
+                add("Prepared asset manifest contains unreferenced assets: ${orphaned.sorted().joinToString()}.")
+            }
         }
         val animatableAssetIds = (environment + props).map { it.assetId }.toSet()
         if (layerTracks.any { it.assetId.isBlank() }) add("A layer motion track has a blank asset id.")
@@ -240,26 +264,6 @@ data class SceneAnimationPlan(
             }
         ) {
             add("Camera contains invalid center, zoom, or rotation values.")
-        }
-        val nonCharacterAssetIds = (environment + props).map { it.assetId }.toSet()
-        if (layerTracks.map { it.assetId }.distinct().size != layerTracks.size) {
-            add("A visual layer must have at most one independent motion track.")
-        }
-        layerTracks.forEach { track ->
-            if (track.assetId !in nonCharacterAssetIds) {
-                add("Layer motion track references an unknown environment or prop asset.")
-            }
-            if (track.keyframes.size < 3) add("Layer motion track for '${track.assetId}' needs at least three keyframes.")
-            if (track.keyframes.any { it.timeMs !in 0L..durationMs }) {
-                add("Layer motion track for '${track.assetId}' has a keyframe outside the scene.")
-            }
-            if (track.keyframes.zipWithNext().any { (a, b) -> b.timeMs <= a.timeMs }) {
-                add("Layer motion track for '${track.assetId}' keyframes are not strictly ordered.")
-            }
-            if (track.keyframes.any { frame ->
-                !frame.rotationDegrees.isFinite() || !frame.scaleX.isFinite() || !frame.scaleY.isFinite() ||
-                    frame.scaleX !in 0.05f..10f || frame.scaleY !in 0.05f..10f
-            }) add("Layer motion track for '${track.assetId}' contains invalid rotation or scale values.")
         }
         val trackIds = actionTracks.map { it.trackId }.toSet()
         if (narrationCues.any { cue ->
