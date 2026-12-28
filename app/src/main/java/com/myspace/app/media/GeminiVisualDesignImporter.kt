@@ -39,16 +39,33 @@ class GeminiVisualDesignImporter(
                 val parsedTracks = tracks(design.getJSONArray("actionTracks"), duration)
                 val contacts = contacts(design.optJSONArray("contacts") ?: JSONArray(), duration)
                 val jointsArray = design.getJSONArray("joints")
-                val joints = enumList(jointsArray)
-                require(joints.size == jointsArray.length()) {
+                val declaredJoints = enumList(jointsArray)
+                require(declaredJoints.size == jointsArray.length()) {
                     "Scene ${source.id} contains duplicate rig joints."
                 }
-                require(joints.toSet() == JointName.entries.toSet()) {
-                    "Scene ${source.id} must declare the complete supported 2D joint skeleton."
+                // Keep Gemini's explicit motion, then fill only missing, non-moving
+                // skeleton joints with neutral tracks. This preserves hierarchy without
+                // forcing the model to invent 22 separate animations per scene.
+                val tracksByJointInput = parsedTracks.associateBy { it.joint }
+                require(tracksByJointInput.size == parsedTracks.size) {
+                    "Scene ${source.id} has more than one action track for the same joint."
                 }
-                // Never detach a missing parent: doing so makes limbs move independently
-                // from the torso and breaks anatomical continuity during rendering.
-                val tracks = parsedTracks
+                val neutralTimes = listOf(0L, duration / 2L, duration).distinct()
+                val tracks = JointName.entries.map { joint ->
+                    tracksByJointInput[joint] ?: JointTrackPlan(
+                        trackId = "auto-neutral-${joint.name.lowercase()}",
+                        joint = joint,
+                        parent = joint.expectedParent,
+                        keyframes = neutralTimes.map { time ->
+                            JointKeyframePlan(
+                                timeMs = time,
+                                position = NormalizedPoint(0.5f, 0.5f),
+                                rotationDegrees = 0f
+                            )
+                        }
+                    )
+                }
+                val joints = JointName.entries
                 val assetIds = (characterLayers + environmentLayers + props).map { it.assetId }.toSet()
                 require(tracks.all { it.joint in joints && (it.parent == null || it.parent in joints) }) {
                     "Scene ${source.id} has a track referencing a joint absent from its character rig."
@@ -84,9 +101,6 @@ class GeminiVisualDesignImporter(
                 }
                 require(tracks.all { it.trackId.isNotBlank() }) {
                     "Scene ${source.id} contains an action track with an empty ID."
-                }
-                require(tracks.map { it.joint }.toSet() == JointName.entries.toSet()) {
-                    "Scene ${source.id} must provide an animation track for every supported joint."
                 }
                 require(tracks.all { track ->
                     track.parent == track.joint.expectedParent &&
