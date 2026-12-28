@@ -171,14 +171,18 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 val durationMs = sceneDurationsMs[index]
                 require(durationMs > 0L) { "Scene ${scene.id} has an empty narration duration." }
                 val fps = frameRate.coerceIn(25, 30)
-                val frameCount = ((durationMs * fps + 999L) / 1000L).toInt().coerceAtLeast(1)
-                val frameBaseDuration = durationMs / frameCount
-                val frameRemainder = durationMs % frameCount
+                val frameCount = SceneFrameTimeline.frameCount(durationMs, fps)
                 val sceneDirectory = File(folder, "scene_${scene.id}").apply { mkdirs() }
                 try {
                     repeat(frameCount) { frameIndex ->
-                        val frameTimeMs = if (frameCount == 1) 0L
-                            else (frameIndex.toLong() * scenePlan.durationMs) / frameCount
+                        // Map the narration clip's normalized progress onto the complete
+                        // authored animation timeline, so shorter/longer TTS clips do not
+                        // truncate the action or leave it frozen at the end.
+                        val frameTimeMs = SceneFrameTimeline.animationTimeMs(
+                            animationDurationMs = scenePlan.durationMs,
+                            frameCount = frameCount,
+                            frameIndex = frameIndex
+                        )
                         val bitmap = frameRenderer.renderFrame(
                             scene = scenePlan,
                             verifiedAssets = assets,
@@ -212,7 +216,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                             }
                             clips += VisualClip(
                                 frameFile,
-                                frameBaseDuration + if (frameIndex == frameCount - 1) frameRemainder else 0L
+                                SceneFrameTimeline.frameDurationMs(durationMs, frameCount, frameIndex)
                             )
                         } finally {
                             bitmap.recycle()
@@ -416,5 +420,39 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             (width + scaledWidth) / 2f,
             (height + scaledHeight) / 2f
         )
+    }
+}
+
+/**
+ * Converts a narration duration into evenly distributed still-frame durations
+ * and maps those frames over the full prepared animation timeline.
+ */
+internal object SceneFrameTimeline {
+    fun frameCount(durationMs: Long, framesPerSecond: Int): Int {
+        require(durationMs > 0L) { "Narration duration must be positive." }
+        require(framesPerSecond in 1..120) { "Frame rate is outside the supported range." }
+        val wholeSeconds = durationMs / 1_000L
+        val remainingMs = durationMs % 1_000L
+        val count = wholeSeconds * framesPerSecond +
+            (remainingMs * framesPerSecond + 999L) / 1_000L
+        require(count in 1L..Int.MAX_VALUE.toLong()) { "Narration duration produces too many video frames." }
+        return count.toInt()
+    }
+
+    fun frameDurationMs(durationMs: Long, frameCount: Int, frameIndex: Int): Long {
+        require(durationMs > 0L && frameCount > 0 && frameIndex in 0 until frameCount) {
+            "Invalid narration frame timing."
+        }
+        val base = durationMs / frameCount
+        val remainder = durationMs % frameCount
+        return base + if (frameIndex.toLong() < remainder) 1L else 0L
+    }
+
+    fun animationTimeMs(animationDurationMs: Long, frameCount: Int, frameIndex: Int): Long {
+        require(animationDurationMs > 0L && frameCount > 0 && frameIndex in 0 until frameCount) {
+            "Invalid prepared animation frame timing."
+        }
+        return if (frameCount == 1) 0L
+        else (frameIndex.toLong() * animationDurationMs) / frameCount
     }
 }
