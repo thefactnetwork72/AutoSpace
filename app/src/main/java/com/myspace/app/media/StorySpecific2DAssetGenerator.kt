@@ -148,16 +148,28 @@ class StorySpecific2DAssetGenerator {
     }
 
     private fun validateSvg(svg: String, sceneId: String, assetId: String) {
-        val trimmed = svg.trim()
-        require(trimmed.startsWith("<svg", ignoreCase = true) &&
-            trimmed.endsWith("</svg>", ignoreCase = true)) {
-            "Asset $assetId in scene $sceneId must be a complete SVG document."
+        require(isSafeSvg(svg)) {
+            "Asset $assetId in scene $sceneId is not a complete safe SVG document."
         }
-        val forbidden = listOf("<script", "javascript:", "file://", "<!entity", "<!doctype", "<image", "foreignObject")
-        val externalReference = Regex("""(?:href\s*=\s*["']https?://|url\(\s*["']?https?://)""", RegexOption.IGNORE_CASE)
-        require(forbidden.none { trimmed.contains(it, ignoreCase = true) } && !externalReference.containsMatchIn(trimmed)) {
-            "Asset $assetId in scene $sceneId contains active or external SVG content."
-        }
+    }
+
+    private fun isSafeSvg(source: String): Boolean {
+        val normalized = source.removePrefix("\uFEFF").trim()
+        // Ignore comments while checking tags so harmless descriptions cannot trigger
+        // a false positive (for example, a comment mentioning <image>).
+        val markup = normalized.replace(Regex("""(?s)<!--.*?-->"""), "").trim()
+        val startsWithSvg = Regex("""(?is)^(?:<\?xml\b[^?]*\?>\s*)*<svg\b""").containsMatchIn(markup)
+        val endsWithSvg = Regex("""(?is)</svg\s*>\s*$""").containsMatchIn(markup)
+        if (!startsWithSvg || !endsWithSvg) return false
+
+        val unsafeMarkup = listOf(
+            Regex("""(?is)<\s*!\s*(?:DOCTYPE|ENTITY)\b"""),
+            Regex("""(?is)</?\s*(?:script|image|foreignObject|style)\b"""),
+            Regex("""(?is)\b(?:href|xlink:href)\s*=\s*(['"])\s*(?:https?:|file:|data:|//)"""),
+            Regex("""(?is)url\(\s*(['"]?)\s*(?:https?:|file:|data:|//)"""),
+            Regex("""(?i)\bon[a-z][a-z0-9_-]*\s*=""")
+        )
+        return unsafeMarkup.none { it.containsMatchIn(markup) }
     }
 
     private fun safeSegment(value: String): String {
