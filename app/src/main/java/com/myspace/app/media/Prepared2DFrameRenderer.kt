@@ -415,7 +415,7 @@ class Prepared2DFrameRenderer {
     private fun applyCamera(canvas: Canvas, scene: SceneAnimationPlan, timeMs: Long) {
         val frames = scene.camera.keyframes.sortedBy { it.timeMs }
         if (frames.isEmpty()) return
-        val camera = sampleCamera(frames, timeMs)
+        val camera = constrainCamera(sampleCamera(frames, timeMs), scene)
         val centerX = camera.center.x * scene.canvasWidth
         val centerY = camera.center.y * scene.canvasHeight
         // The animated camera center is the point that must remain at the
@@ -434,6 +434,39 @@ class Prepared2DFrameRenderer {
         val zoom: Float,
         val rotationDegrees: Float
     )
+
+    /**
+     * Keep the transformed camera viewport inside the authored scene canvas.
+     * Prevents camera zoom-out or panning from exposing the renderer's backing canvas.
+     */
+    private fun constrainCamera(camera: CameraPose, scene: SceneAnimationPlan): CameraPose {
+        val width = scene.canvasWidth.toFloat().coerceAtLeast(1f)
+        val height = scene.canvasHeight.toFloat().coerceAtLeast(1f)
+        val rotation = camera.rotationDegrees.coerceIn(-8f, 8f)
+        val radians = Math.toRadians(rotation.toDouble())
+        val cos = kotlin.math.abs(kotlin.math.cos(radians)).toFloat()
+        val sin = kotlin.math.abs(kotlin.math.sin(radians)).toFloat()
+
+        // Cover the viewport's rotated bounding box with the authored scene.
+        val coverZoom = maxOf(
+            cos + sin * (height / width),
+            cos + sin * (width / height)
+        )
+        val zoom = camera.zoom.coerceIn(coverZoom, 4f)
+        val halfVisibleWidth = (cos * width / 2f + sin * height / 2f) / zoom
+        val halfVisibleHeight = (sin * width / 2f + cos * height / 2f) / zoom
+        val minCenterX = (halfVisibleWidth / width).coerceIn(0f, 0.5f)
+        val minCenterY = (halfVisibleHeight / height).coerceIn(0f, 0.5f)
+
+        return CameraPose(
+            center = NormalizedPoint(
+                camera.center.x.coerceIn(minCenterX, 1f - minCenterX),
+                camera.center.y.coerceIn(minCenterY, 1f - minCenterY)
+            ),
+            zoom = zoom,
+            rotationDegrees = rotation
+        )
+    }
 
     private fun sampleCamera(frames: List<CameraKeyframePlan>, timeMs: Long): CameraPose {
         if (timeMs <= frames.first().timeMs) return frames.first().toCameraPose()
