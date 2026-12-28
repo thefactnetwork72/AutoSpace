@@ -176,7 +176,7 @@ Keep output compact but drawable. Never omit a required layer or invent an actio
                         output.append(char)
                         escaped = false
                     }
-                    char == '\\\\' -> {
+                    char == '\\' -> {
                         output.append(char)
                         escaped = true
                     }
@@ -184,9 +184,9 @@ Keep output compact but drawable. Never omit a required layer or invent an actio
                         output.append(char)
                         inString = false
                     }
-                    char == '\\n' -> output.append("\\\\n")
-                    char == '\\r' -> output.append("\\\\r")
-                    char == '\\t' -> output.append("\\\\t")
+                    char == '\n' -> output.append("\\n")
+                    char == '\r' -> output.append("\\r")
+                    char == '\t' -> output.append("\\t")
                     char.code < 0x20 -> output.append(' ')
                     else -> output.append(char)
                 }
