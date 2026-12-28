@@ -77,7 +77,7 @@ class StoryRepository @Inject constructor(
         scenes.forEachIndexed { index, scene ->
             onStep("Designing 2D scene ${index + 1} of ${scenes.size}")
             val firstAttempt = try {
-                visualDesigner.design(key, listOf(scene))
+                visualDesigner.design(key, listOf(scene), compactOutput = true)
             } catch (error: Exception) {
                 val reason = error.message.orEmpty()
                 val recoverableJsonFailure = reason.contains("could not be parsed as JSON", ignoreCase = true) ||
