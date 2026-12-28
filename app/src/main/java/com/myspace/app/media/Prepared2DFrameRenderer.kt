@@ -68,15 +68,10 @@ class Prepared2DFrameRenderer {
                 } else null
 
                 val sampledPose = track?.let { sample(it.keyframes, timeMs) }
-                // Blend into contact over a short approach window instead of snapping.
-                // Keep the joint attached while contact is active, then blend back on RELEASE.
-                val pose = if (sampledPose != null && characterLayer && mappedJoint != null) {
-                    applyJointContact(
-                        sampledPose,
-                        scene.actionTracks.firstOrNull { it.joint == mappedJoint },
-                        scene.contacts.filter { it.characterJoint == mappedJoint },
-                        timeMs
-                    )
+                // Contact correction is distributed across shoulder, elbow, wrist and
+                // hand so the hand does not detach from the forearm when reaching a prop.
+                val pose = if (sampledPose != null && characterLayer && mappedJoint != null && track != null) {
+                    synchronizeArmContact(scene, track, sampledPose, timeMs)
                 } else sampledPose
                 if (pose != null && track != null && characterLayer) {
                     if (track.joint != JointName.ROOT && mappedJoint != null) {
@@ -84,7 +79,10 @@ class Prepared2DFrameRenderer {
                         // applies its own delta from its rest pose, not an absolute
                         // canvas position; this prevents child offsets being counted twice.
                         ancestorTracks(scene, track).forEach { parentTrack ->
-                            val parentPose = sample(parentTrack.keyframes, timeMs)
+                            val sampledParentPose = sample(parentTrack.keyframes, timeMs)
+                            val parentPose = sampledParentPose?.let {
+                                synchronizeArmContact(scene, parentTrack, it, timeMs)
+                            }
                             if (parentPose != null) {
                                 val parentInitial = parentTrack.keyframes.minByOrNull { it.timeMs }
                                 if (parentInitial != null) {
@@ -247,6 +245,44 @@ class Prepared2DFrameRenderer {
             pose.scaleY / initial.scaleY.coerceAtLeast(0.001f),
             pivotX,
             pivotY
+        )
+    }
+
+    /**
+     * Converts the hand's contact correction into incremental local offsets along
+     * its arm chain. The weights add to 1.0 from shoulder to hand, so the final
+     * hand reaches the target while adjoining SVG parts move together.
+     */
+    private fun synchronizeArmContact(
+        scene: SceneAnimationPlan,
+        track: JointTrackPlan,
+        pose: Pose,
+        timeMs: Long
+    ): Pose {
+        val handAndWeight = when (track.joint) {
+            JointName.LEFT_SHOULDER -> JointName.LEFT_HAND to 0.12f
+            JointName.LEFT_ELBOW -> JointName.LEFT_HAND to 0.30f
+            JointName.LEFT_WRIST -> JointName.LEFT_HAND to 0.36f
+            JointName.LEFT_HAND -> JointName.LEFT_HAND to 0.22f
+            JointName.RIGHT_SHOULDER -> JointName.RIGHT_HAND to 0.12f
+            JointName.RIGHT_ELBOW -> JointName.RIGHT_HAND to 0.30f
+            JointName.RIGHT_WRIST -> JointName.RIGHT_HAND to 0.36f
+            JointName.RIGHT_HAND -> JointName.RIGHT_HAND to 0.22f
+            else -> return pose
+        }
+        val (handJoint, weight) = handAndWeight
+        val handTrack = scene.actionTracks.firstOrNull { it.joint == handJoint } ?: return pose
+        val handBasePose = sample(handTrack.keyframes, timeMs) ?: return pose
+        val contactEvents = scene.contacts.filter { it.characterJoint == handJoint }
+        if (contactEvents.isEmpty()) return pose
+        val handContactPose = applyJointContact(handBasePose, handTrack, contactEvents, timeMs)
+        val correctionX = (handContactPose.position.x - handBasePose.position.x) * weight
+        val correctionY = (handContactPose.position.y - handBasePose.position.y) * weight
+        return pose.copy(
+            position = NormalizedPoint(
+                pose.position.x + correctionX,
+                pose.position.y + correctionY
+            )
         )
     }
 
