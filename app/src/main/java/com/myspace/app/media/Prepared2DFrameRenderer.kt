@@ -195,7 +195,10 @@ class Prepared2DFrameRenderer {
         val left = ordered[rightIndex - 1]
         val right = ordered[rightIndex]
         val span = (right.timeMs - left.timeMs).coerceAtLeast(1L)
-        val t = ((timeMs - left.timeMs).toFloat() / span).coerceIn(0f, 1f)
+        val linearT = ((timeMs - left.timeMs).toFloat() / span).coerceIn(0f, 1f)
+        // Smoothstep removes abrupt velocity changes at joint keyframes. This is
+        // especially important for ankle/foot transitions between lift and plant.
+        val t = linearT * linearT * (3f - 2f * linearT)
         fun lerp(a: Float, b: Float) = a + (b - a) * t
         return Pose(
             position = NormalizedPoint(
