@@ -82,7 +82,8 @@ class Prepared2DFrameRenderer {
                         ancestorTracks(scene, track).forEach { parentTrack ->
                             val sampledParentPose = sample(parentTrack.keyframes, timeMs)
                             val parentPose = sampledParentPose?.let {
-                                synchronizeArmContact(scene, parentTrack, it, timeMs)
+                                val armSynchronized = synchronizeArmContact(scene, parentTrack, it, timeMs)
+                                synchronizeLegContact(scene, parentTrack, armSynchronized, timeMs)
                             }
                             if (parentPose != null) {
                                 val parentInitial = parentTrack.keyframes.minByOrNull { it.timeMs }
@@ -323,15 +324,91 @@ class Prepared2DFrameRenderer {
         }
         val (footJoint, weight) = footAndWeight
         val footTrack = scene.actionTracks.firstOrNull { it.joint == footJoint } ?: return pose
-        val basePose = sample(footTrack.keyframes, timeMs) ?: return pose
-        val events = scene.contacts.filter {
+        val stepContacts = scene.contacts.filter {
             it.characterJoint == footJoint && it.contactType == ContactType.STEP_ON
         }
-        if (events.isEmpty()) return pose
-        val contactPose = applyJointContact(scene, basePose, footTrack, footJoint, events, timeMs)
-        val dx = (contactPose.position.x - basePose.position.x) * weight
-        val dy = (contactPose.position.y - basePose.position.y) * weight
-        return pose.copy(position = NormalizedPoint(pose.position.x + dx, pose.position.y + dy))
+
+        // Explicit platform contacts remain authoritative. For ordinary walking,
+        // infer the planted interval from the foot's low-ground keyframes and lock
+        // its scene-space anchor against all animated ancestor translations.
+        val correction = if (stepContacts.isNotEmpty()) {
+            val footPose = sample(footTrack.keyframes, timeMs) ?: return pose
+            val contactPose = applyJointContact(
+                scene, footPose, footTrack, footJoint, stepContacts, timeMs
+            )
+            NormalizedPoint(
+                contactPose.position.x - footPose.position.x,
+                contactPose.position.y - footPose.position.y
+            )
+        } else {
+            walkingFootLockCorrection(scene, footTrack, timeMs) ?: return pose
+        }
+
+        return pose.copy(
+            position = NormalizedPoint(
+                pose.position.x + correction.x * weight,
+                pose.position.y + correction.y * weight
+            )
+        )
+    }
+
+    /**
+     * Returns the local correction needed to keep a foot at its touchdown anchor
+     * during stance. The correction is distributed over hip/knee/ankle/foot by
+     * synchronizeLegContact, preserving the connected stick-figure chain.
+     */
+    private fun walkingFootLockCorrection(
+        scene: SceneAnimationPlan,
+        footTrack: JointTrackPlan,
+        timeMs: Long
+    ): NormalizedPoint? {
+        val frames = footTrack.keyframes.sortedBy { it.timeMs }
+        if (frames.size < 3) return null
+        val minY = frames.minOf { it.position.y }
+        val maxY = frames.maxOf { it.position.y }
+        val verticalRange = maxY - minY
+        // A discernible vertical swing is required; otherwise a static pose or
+        // an unrelated foot adjustment must not be mistaken for a walking cycle.
+        if (verticalRange < 0.004f) return null
+
+        val currentFootPose = sample(frames, timeMs) ?: return null
+        val stanceThreshold = maxY - maxOf(0.0025f, verticalRange * 0.16f)
+        if (currentFootPose.position.y < stanceThreshold) return null
+
+        val lastStanceIndex = frames.indexOfLast {
+            it.timeMs <= timeMs && it.position.y >= stanceThreshold
+        }
+        if (lastStanceIndex < 0) return null
+        var stanceStartIndex = lastStanceIndex
+        while (stanceStartIndex > 0 &&
+            frames[stanceStartIndex - 1].position.y >= stanceThreshold
+        ) {
+            stanceStartIndex--
+        }
+        val touchdown = frames[stanceStartIndex]
+        val rootTrack = scene.actionTracks.firstOrNull { it.joint == JointName.ROOT }
+            ?: return null
+        val rootStart = rootTrack.keyframes.minByOrNull { it.timeMs } ?: return null
+        val rootNow = sample(rootTrack.keyframes, timeMs) ?: return null
+        val rootTravel = kotlin.math.abs(rootNow.position.x - rootStart.position.x) +
+            kotlin.math.abs(rootNow.position.y - rootStart.position.y)
+        if (rootTravel < 0.0015f) return null
+
+        // Include ROOT, PELVIS and the articulated leg ancestors. Their translation
+        // deltas are cancelled while their rotations continue to provide the pose.
+        var ancestorDx = 0f
+        var ancestorDy = 0f
+        ancestorTracks(scene, footTrack).forEach { ancestor ->
+            val atTouchdown = sample(ancestor.keyframes, touchdown.timeMs) ?: return@forEach
+            val now = sample(ancestor.keyframes, timeMs) ?: return@forEach
+            ancestorDx += now.position.x - atTouchdown.position.x
+            ancestorDy += now.position.y - atTouchdown.position.y
+        }
+
+        return NormalizedPoint(
+            touchdown.position.x - currentFootPose.position.x - ancestorDx,
+            touchdown.position.y - currentFootPose.position.y - ancestorDy
+        )
     }
 
     private fun applyJointContact(
