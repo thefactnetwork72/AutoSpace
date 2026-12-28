@@ -13,6 +13,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -124,31 +125,50 @@ Do not include markdown fences or text outside the JSON object.
         }.trim().also { if (it.isBlank()) throw IOException("Gemini returned empty text.") }
     }
 
-    private fun execute(apiKey: String, model: String, body: JSONObject): JSONObject {
+    private suspend fun execute(apiKey: String, model: String, body: JSONObject): JSONObject {
         require(apiKey.isNotBlank()) { "Gemini API key is missing. Open Settings to add it." }
         val request = Request.Builder()
             .url("$ENDPOINT/$model:generateContent")
             .addHeader("x-goog-api-key", apiKey)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
-        val httpResponse = try {
-            client.newCall(request).execute()
-        } catch (error: java.net.UnknownHostException) {
-            throw IOException("No internet connection. Connect to the internet and try again.", error)
-        } catch (error: java.net.SocketTimeoutException) {
-            throw IOException("Gemini took too long to respond. Please try again.", error)
-        }
-        httpResponse.use { response ->
-            val text = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val message = runCatching { JSONObject(text).getJSONObject("error").optString("message") }.getOrDefault(text)
-                when (response.code) {
+
+        for (attempt in 0..3) {
+            val response = try {
+                client.newCall(request).execute()
+            } catch (error: java.net.UnknownHostException) {
+                throw IOException("No internet connection. Connect to the internet and try again.", error)
+            } catch (error: java.net.SocketTimeoutException) {
+                if (attempt == 3) throw IOException("Gemini took too long to respond after 4 attempts. Please try again.", error)
+                delay(1_500L * (1L shl attempt))
+                continue
+            }
+            response.use { result ->
+                val text = result.body?.string().orEmpty()
+                if (result.isSuccessful) return JSONObject(text)
+
+                val message = runCatching {
+                    JSONObject(text).getJSONObject("error").optString("message")
+                }.getOrDefault(text)
+                val rateLimited = result.code == 429 &&
+                    (message.contains("rate", true) || message.contains("too many", true) ||
+                     message.contains("high demand", true) || message.contains("overloaded", true))
+                val retryable = result.code in setOf(500, 502, 503, 504) || rateLimited
+
+                if (retryable && attempt < 3) {
+                    val retryAfterMs = result.header("Retry-After")?.toLongOrNull()?.times(1_000L)
+                    delay((retryAfterMs ?: (1_500L * (1L shl attempt))).coerceIn(1_000L, 20_000L))
+                    return@use
+                }
+                when (result.code) {
                     400, 401, 403 -> throw IOException("API key invalid or request rejected: $message")
-                    429 -> throw IOException("Gemini quota exceeded or rate limited. Try again later.")
-                    else -> throw IOException("Gemini error (${response.code}): $message")
+                    429 -> throw IOException("Gemini quota/rate limit reached: $message")
+                    503 -> throw IOException("Gemini is under high demand. Automatic retries were attempted; please wait briefly and try again. $message")
+                    else -> throw IOException("Gemini error (${result.code}): $message")
                 }
             }
-            return JSONObject(text)
+            if (attempt == 3) break
         }
+        throw IOException("Gemini is temporarily busy. Please try again in a moment.")
     }
 }
