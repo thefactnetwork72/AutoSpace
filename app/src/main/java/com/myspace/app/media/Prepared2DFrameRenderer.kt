@@ -282,7 +282,9 @@ class Prepared2DFrameRenderer {
         val handBasePose = sample(handTrack.keyframes, timeMs) ?: return pose
         val contactEvents = scene.contacts.filter { it.characterJoint == handJoint }
         if (contactEvents.isEmpty()) return pose
-        val handContactPose = applyJointContact(handBasePose, handTrack, contactEvents, timeMs)
+        val handContactPose = applyJointContact(
+            scene, handBasePose, handTrack, handJoint, contactEvents, timeMs
+        )
         val correctionX = (handContactPose.position.x - handBasePose.position.x) * weight
         val correctionY = (handContactPose.position.y - handBasePose.position.y) * weight
         return pose.copy(
@@ -294,8 +296,10 @@ class Prepared2DFrameRenderer {
     }
 
     private fun applyJointContact(
+        scene: SceneAnimationPlan,
         pose: Pose,
-        track: JointTrackPlan?,
+        track: JointTrackPlan,
+        joint: JointName,
         events: List<ObjectContactPlan>,
         timeMs: Long
     ): Pose {
@@ -304,6 +308,28 @@ class Prepared2DFrameRenderer {
         val latest = ordered.lastOrNull { it.timeMs <= timeMs }
         val next = ordered.firstOrNull { it.timeMs > timeMs }
         val approachMs = 350L
+
+        // Contact targets are scene-space anchors. Joint keyframe positions are
+        // local deltas from each track's rest keyframe, so convert before applying.
+        fun localContactPosition(target: NormalizedPoint, atMs: Long): NormalizedPoint {
+            val targetPose = sample(track.keyframes, atMs) ?: pose
+            val handLayer = scene.character.layers.firstOrNull {
+                jointForLayer(it.layerName) == joint
+            } ?: return targetPose.position
+            var worldX = handLayer.pivot.x
+            var worldY = handLayer.pivot.y
+            (ancestorTracks(scene, track) + track).forEach { chainTrack ->
+                val sampled = sample(chainTrack.keyframes, atMs) ?: return@forEach
+                val initial = chainTrack.keyframes.minByOrNull { it.timeMs } ?: return@forEach
+                worldX += sampled.position.x - initial.position.x
+                worldY += sampled.position.y - initial.position.y
+            }
+            return NormalizedPoint(
+                targetPose.position.x + target.x - worldX,
+                targetPose.position.y + target.y - worldY
+            )
+        }
+
         fun blend(from: NormalizedPoint, to: NormalizedPoint, amount: Float): NormalizedPoint {
             val t = amount.coerceIn(0f, 1f)
             val smooth = t * t * (3f - 2f * t)
@@ -314,43 +340,43 @@ class Prepared2DFrameRenderer {
         }
 
         if (latest?.contactType == ContactType.RELEASE) {
-            val releaseProgress = ((timeMs - latest.timeMs).toFloat() / approachMs).coerceIn(0f, 1f)
-            return pose.copy(position = blend(latest.targetPoint, pose.position, releaseProgress))
+            val releaseTarget = localContactPosition(latest.targetPoint, latest.timeMs)
+            val progress = ((timeMs - latest.timeMs).toFloat() / approachMs).coerceIn(0f, 1f)
+            return pose.copy(position = blend(releaseTarget, pose.position, progress))
         }
 
         if (latest != null) {
-            // If a later release exists, interpolate back to the animated joint pose
-            // during the release window; otherwise preserve the active contact.
             val release = ordered.firstOrNull {
                 it.timeMs > latest.timeMs && it.contactType == ContactType.RELEASE
             }
             if (release != null && timeMs >= release.timeMs - approachMs) {
-                val startPose = track?.let { sample(it.keyframes, release.timeMs) } ?: pose
+                val held = localContactPosition(latest.targetPoint, timeMs)
+                val released = sample(track.keyframes, release.timeMs) ?: pose
                 val transitionStart = (release.timeMs - approachMs).coerceAtLeast(latest.timeMs)
                 val progress = ((timeMs - transitionStart).toFloat() /
                     (release.timeMs - transitionStart).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                return pose.copy(position = blend(latest.targetPoint, startPose.position, progress))
+                return pose.copy(position = blend(held, released.position, progress))
             }
-            // PUSH/PULL events after the first contact move the hand continuously
-            // between successive contact points instead of snapping at event time.
             if (next != null && next.contactType != ContactType.RELEASE) {
                 val transitionStart = (next.timeMs - approachMs).coerceAtLeast(latest.timeMs)
                 if (timeMs >= transitionStart) {
                     val progress = ((timeMs - transitionStart).toFloat() /
                         (next.timeMs - transitionStart).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                    return pose.copy(position = blend(latest.targetPoint, next.targetPoint, progress))
+                    val from = localContactPosition(latest.targetPoint, timeMs)
+                    val to = localContactPosition(next.targetPoint, next.timeMs)
+                    return pose.copy(position = blend(from, to, progress))
                 }
             }
-            return pose.copy(position = latest.targetPoint)
+            return pose.copy(position = localContactPosition(latest.targetPoint, timeMs))
         }
 
-        // Begin approaching the next contact before the contact timestamp.
         if (next != null && next.contactType != ContactType.RELEASE &&
             timeMs >= next.timeMs - approachMs
         ) {
             val progress = ((timeMs - (next.timeMs - approachMs)).toFloat() / approachMs)
                 .coerceIn(0f, 1f)
-            return pose.copy(position = blend(pose.position, next.targetPoint, progress))
+            val target = localContactPosition(next.targetPoint, next.timeMs)
+            return pose.copy(position = blend(pose.position, target, progress))
         }
         return pose
     }
