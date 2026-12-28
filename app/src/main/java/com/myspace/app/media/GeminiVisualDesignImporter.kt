@@ -43,21 +43,12 @@ class GeminiVisualDesignImporter(
                 require(joints.size == jointsArray.length()) {
                     "Scene ${source.id} contains duplicate rig joints."
                 }
-                require(JointName.ROOT in joints) {
-                    "Scene ${source.id} rig is missing the ROOT joint."
+                require(joints.toSet() == JointName.entries.toSet()) {
+                    "Scene ${source.id} must declare the complete supported 2D joint skeleton."
                 }
-                // Gemini sometimes names a parent joint but omits that parent's
-                // own track. Since keyframe positions are scene-normalized, keep
-                // the child's explicit animation and detach only that missing
-                // hierarchy edge rather than rejecting the entire scene package.
-                val parsedTrackJoints = parsedTracks.map { it.joint }.toSet()
-                val tracks = parsedTracks.map { track ->
-                    if (track.parent != null && track.parent !in parsedTrackJoints) {
-                        track.copy(parent = null)
-                    } else {
-                        track
-                    }
-                }
+                // Never detach a missing parent: doing so makes limbs move independently
+                // from the torso and breaks anatomical continuity during rendering.
+                val tracks = parsedTracks
                 val assetIds = (characterLayers + environmentLayers + props).map { it.assetId }.toSet()
                 require(tracks.all { it.joint in joints && (it.parent == null || it.parent in joints) }) {
                     "Scene ${source.id} has a track referencing a joint absent from its character rig."
@@ -94,10 +85,14 @@ class GeminiVisualDesignImporter(
                 require(tracks.all { it.trackId.isNotBlank() }) {
                     "Scene ${source.id} contains an action track with an empty ID."
                 }
+                require(tracks.map { it.joint }.toSet() == JointName.entries.toSet()) {
+                    "Scene ${source.id} must provide an animation track for every supported joint."
+                }
                 require(tracks.all { track ->
-                    track.parent == null || tracksByJoint.containsKey(track.parent)
+                    track.parent == track.joint.expectedParent &&
+                        (track.parent == null || tracksByJoint.containsKey(track.parent))
                 }) {
-                    "Scene ${source.id} has a parent joint without an animation track."
+                    "Scene ${source.id} has an incomplete or incorrect parent-child joint hierarchy."
                 }
                 tracks.forEach { track ->
                     val visited = mutableSetOf(track.joint)
