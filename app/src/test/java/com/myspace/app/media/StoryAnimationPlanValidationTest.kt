@@ -75,6 +75,21 @@ class StoryAnimationPlanValidationTest {
         ))
     }
 
+    @Test
+    fun reportsExactReasonForRejectedSvgLayer() {
+        val reason = SafeInlineSvgValidator.failureReason(
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect style="fill:red" width="2" height="2"/></svg>"""
+        )
+        assertTrue(reason.orEmpty().contains("style"))
+    }
+
+    @Test
+    fun acceptsCommonSafeStrokeAttributes() {
+        assertTrue(SafeInlineSvgValidator.isSafe(
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0 L10 10" stroke="#222" stroke-width="2" stroke-miterlimit="4"/></svg>"""
+        ))
+    }
+
     private fun validScene(): SceneAnimationPlan {
         val frames = listOf(0L, 500L, 1000L).map { time ->
             JointKeyframePlan(time, NormalizedPoint(0.5f, 0.5f), 0f)
