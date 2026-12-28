@@ -106,10 +106,20 @@ Keep output compact but drawable. Never omit a required layer or invent an actio
                 throw IOException("Gemini visual-design response did not contain a JSON object. Please retry.")
             }
             val raw = unfenced.substring(jsonStart, jsonEnd + 1)
-            val root = try { JSONObject(raw) } catch (error: Exception) {
+            val root = try {
+                JSONObject(normalizeGeminiJson(raw))
+            } catch (error: Exception) {
                 val finishReason = candidates.optJSONObject(0)?.optString("finishReason").orEmpty()
-                val hint = if (finishReason == "MAX_TOKENS") " The response was cut off by the output limit." else ""
-                throw IOException("Gemini visual-design response could not be parsed as JSON.$hint Please retry.", error)
+                val hint = when (finishReason) {
+                    "MAX_TOKENS" -> " Gemini stopped before completing the JSON response."
+                    "SAFETY" -> " Gemini blocked part of the visual-design response."
+                    else -> " The response may contain malformed JSON or an incomplete SVG string."
+                }
+                val preview = raw.take(180).replace(Regex("\\s+"), " ")
+                throw IOException(
+                    "Gemini visual-design response could not be parsed as JSON.$hint Response starts with: $preview",
+                    error
+                )
             }
             val designedScenes = root.optJSONArray("scenes") ?: throw IOException("Visual-design package has no scenes array.")
             if (designedScenes.length() != scenes.size) {
@@ -145,6 +155,58 @@ Keep output compact but drawable. Never omit a required layer or invent an actio
             // Returning the original fenced/prefaced model text breaks that parse.
             root.toString()
         }
+    }
+
+    /**
+     * Repairs only JSON formatting defects commonly introduced around SVG text:
+     * literal control characters inside quoted strings and trailing commas.
+     * It does not guess missing quotes/braces or rewrite SVG markup.
+     */
+    private fun normalizeGeminiJson(source: String): String {
+        val input = source.removePrefix("\uFEFF")
+        val output = StringBuilder(input.length)
+        var inString = false
+        var escaped = false
+        var index = 0
+        while (index < input.length) {
+            val char = input[index]
+            if (inString) {
+                when {
+                    escaped -> {
+                        output.append(char)
+                        escaped = false
+                    }
+                    char == '\\\\' -> {
+                        output.append(char)
+                        escaped = true
+                    }
+                    char == '"' -> {
+                        output.append(char)
+                        inString = false
+                    }
+                    char == '\\n' -> output.append("\\\\n")
+                    char == '\\r' -> output.append("\\\\r")
+                    char == '\\t' -> output.append("\\\\t")
+                    char.code < 0x20 -> output.append(' ')
+                    else -> output.append(char)
+                }
+            } else {
+                if (char == '"') {
+                    inString = true
+                    output.append(char)
+                } else if (char == ',') {
+                    var lookAhead = index + 1
+                    while (lookAhead < input.length && input[lookAhead].isWhitespace()) lookAhead++
+                    if (lookAhead >= input.length || (input[lookAhead] != '}' && input[lookAhead] != ']')) {
+                        output.append(char)
+                    }
+                } else {
+                    output.append(char)
+                }
+            }
+            index++
+        }
+        return output.toString().trim()
     }
 
     private fun JSONArray?.isNullOrEmpty(): Boolean = this == null || length() == 0
