@@ -37,6 +37,37 @@ class StoryAnimationPlanValidationTest {
         assertFalse(validScene().validate().isNotEmpty())
     }
 
+
+    @Test
+    fun acceptsCompleteSafeInlineSvgGeometry() {
+        assertTrue(SafeInlineSvgValidator.isSafe(
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><g><circle cx="10" cy="10" r="5" fill="#222222"/><path d="M 0 0 L 10 10" stroke="#000000" stroke-width="2"/></g></svg>"""
+        ))
+    }
+
+    @Test
+    fun rejectsMalformedOrIncompleteSvgInAnyScene() {
+        assertFalse(SafeInlineSvgValidator.isSafe(
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><g><path d="M0 0"></svg>"""
+        ))
+        assertFalse(SafeInlineSvgValidator.isSafe(
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="1" cy="1" r="1"/>"""
+        ))
+    }
+
+    @Test
+    fun rejectsUnsafeAndUnsupportedSvgContent() {
+        assertFalse(SafeInlineSvgValidator.isSafe(
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><script/></svg>"""
+        ))
+        assertFalse(SafeInlineSvgValidator.isSafe(
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><image href="https://example.com/a.png"/></svg>"""
+        ))
+        assertFalse(SafeInlineSvgValidator.isSafe(
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect style="fill:red" width="2" height="2"/></svg>"""
+        ))
+    }
+
     private fun validScene(): SceneAnimationPlan {
         val frames = listOf(0L, 500L, 1000L).map { time ->
             JointKeyframePlan(time, NormalizedPoint(0.5f, 0.5f), 0f)
