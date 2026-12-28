@@ -107,18 +107,34 @@ data class SceneAnimationPlan(
                 parent = tracksByJoint[parent]?.parent
             }
         }
-        character.layers.forEach { layer ->
+        val characterLayerJoints = character.layers.mapNotNull { layer ->
             val joint = runCatching {
                 JointName.valueOf(layer.layerName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_'))
             }.getOrNull()
-            if (joint != null && joint !in tracksByJoint) {
+            if (joint == null) {
+                add("Character layer '${layer.layerName}' does not map to a supported animation joint.")
+            } else if (joint !in tracksByJoint) {
                 add("Character layer '${layer.layerName}' has no matching action track.")
             }
+            joint
+        }.toSet()
+        val requiredHands = setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
+        requiredHands.forEach { hand ->
+            if (hand !in character.joints) add("Character rig is missing $hand.")
+            if (hand !in characterLayerJoints) add("Character rig has no visual layer for $hand.")
+            if (hand !in tracksByJoint) add("Character rig has no animation track for $hand.")
         }
-        contacts.forEach {
-            if (it.timeMs !in 0L..durationMs) add("Object contact is outside the scene timeline.")
-            if (it.characterJoint !in JointName.entries) add("Object contact has an invalid joint.")
-            if (props.none { prop -> prop.assetId == it.objectAssetId }) add("Object contact references a missing prop asset.")
+        contacts.forEach { contact ->
+            if (contact.timeMs !in 0L..durationMs) add("Object contact is outside the scene timeline.")
+            if (contact.characterJoint !in characterLayerJoints) {
+                add("Object contact joint '${contact.characterJoint}' has no matching character layer.")
+            }
+            if (contact.characterJoint !in tracksByJoint) {
+                add("Object contact joint '${contact.characterJoint}' has no matching animation track.")
+            }
+            if (props.none { prop -> prop.assetId == contact.objectAssetId }) {
+                add("Object contact references a missing prop asset.")
+            }
         }
         if (camera.keyframes.size < 2) add("Camera needs at least two keyframes.")
         if (camera.keyframes.any { it.timeMs !in 0L..durationMs }) add("Camera keyframe is outside the scene.")
