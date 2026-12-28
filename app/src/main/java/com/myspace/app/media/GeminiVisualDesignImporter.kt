@@ -192,22 +192,23 @@ class GeminiVisualDesignImporter(
     private fun validateRecurringCharacterConsistency(
         scenes: List<StorySpecific2DAssetGenerator.SceneBrief>
     ) {
-        val recurring = scenes.groupBy { it.characterId }
-        recurring.forEach { (characterId, characterScenes) ->
+        scenes.groupBy { it.characterId }.forEach { (characterId, characterScenes) ->
             if (characterScenes.size < 2) return@forEach
-            val palettes = characterScenes.associate { scene ->
-                scene.sceneId to scene.characterLayers
-                    .flatMap { layer -> svgFillColors(layer.svgDocument) }
-                    .toSet()
+            val referenceScene = characterScenes.first()
+            val referenceByLayer = referenceScene.characterLayers.associate { layer ->
+                layer.layerName to svgFillColors(layer.svgDocument)
             }
-            val canonicalPalette = palettes.values.firstOrNull().orEmpty()
-            require(canonicalPalette.isNotEmpty()) {
+            require(referenceByLayer.values.any { it.isNotEmpty() }) {
                 "Recurring character $characterId has no explicit SVG fill colors."
             }
-            palettes.forEach { (sceneId, palette) ->
-                val unexpected = palette - canonicalPalette
-                require(unexpected.isEmpty()) {
-                    "Recurring character $characterId changes its SVG color palette in scene $sceneId."
+            characterScenes.drop(1).forEach { scene ->
+                scene.characterLayers.forEach layerLoop@{ layer ->
+                    val referenceColors = referenceByLayer[layer.layerName] ?: return@layerLoop
+                    val currentColors = svgFillColors(layer.svgDocument)
+                    val unexpected = currentColors - referenceColors
+                    require(unexpected.isEmpty()) {
+                        "Recurring character $characterId changes the ${layer.layerName} color palette in scene ${scene.sceneId}."
+                    }
                 }
             }
         }
