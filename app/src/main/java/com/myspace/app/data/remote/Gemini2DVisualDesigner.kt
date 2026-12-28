@@ -152,9 +152,11 @@ CAMERA AND COMPOSITION LOCK: Compose each scene around the complete narrated act
                     }
                 }
                 for (layerIndex in 0 until allLayers.length()) {
-                    val svg = allLayers.getJSONObject(layerIndex).optString("svg")
-                    if (!isSafeSvg(svg)) {
-                        throw IOException("Scene ${scene.optString("sceneId")} contains an invalid or unsafe SVG layer. Use a complete SVG root and safe inline vector geometry only.")
+                    val layer = allLayers.getJSONObject(layerIndex)
+                    val svg = layer.optString("svg")
+                    SafeInlineSvgValidator.failureReason(svg)?.let { reason ->
+                        val layerName = layer.optString("layerName", layer.optString("assetId", "layer-$layerIndex"))
+                        throw IOException("Scene ${scene.optString("sceneId")}, layer $layerName: $reason")
                     }
                 }
             }
