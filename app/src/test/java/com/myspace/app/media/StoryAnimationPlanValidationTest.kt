@@ -1,5 +1,6 @@
 package com.myspace.app.media
 
+import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.kxml2.io.KXmlParser
@@ -57,6 +58,36 @@ class StoryAnimationPlanValidationTest {
         assertFalse(scene.copy(actionTracks = tracks).validate().any {
             it.contains("local offset")
         })
+    }
+
+    @Test
+    fun importerNormalizesSignedLocalJointOffsetsAcrossSupportedFormats() {
+        val importer = GeminiVisualDesignImporter()
+        val normalized = importer.localOffset(
+            JSONObject("""{"x":-0.25,"y":0.4}"""), "left-foot", JointName.LEFT_FOOT
+        )
+        val percent = importer.localOffset(
+            JSONObject("""{"x":-25,"y":40}"""), "left-foot", JointName.LEFT_FOOT
+        )
+        val canvas = importer.localOffset(
+            JSONObject("""{"x":-180,"y":-320}"""), "left-foot", JointName.LEFT_FOOT
+        )
+        assertTrue(kotlin.math.abs(normalized.x - (-0.25f)) < 0.0001f)
+        assertTrue(kotlin.math.abs(percent.x - (-0.25f)) < 0.0001f)
+        assertTrue(kotlin.math.abs(percent.y - 0.4f) < 0.0001f)
+        assertTrue(kotlin.math.abs(canvas.x - (-0.25f)) < 0.0001f)
+        assertTrue(kotlin.math.abs(canvas.y - (-0.25f)) < 0.0001f)
+    }
+
+    @Test
+    fun rejectsLocalJointOffsetsOutsideSupportedCanvasRange() {
+        val importer = GeminiVisualDesignImporter()
+        val error = runCatching {
+            importer.localOffset(
+                JSONObject("""{"x":900,"y":0}"""), "left-foot", JointName.LEFT_FOOT, 2
+            )
+        }.exceptionOrNull()
+        assertTrue(error?.message.orEmpty().contains("keyframe 2"))
     }
 
     @Test
