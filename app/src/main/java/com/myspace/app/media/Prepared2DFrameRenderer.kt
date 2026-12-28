@@ -105,6 +105,8 @@ class Prepared2DFrameRenderer {
                     // Environment planes and props can animate independently of the
                     // character rig (parallax, wind, flowing water, moving vehicles, etc.).
                     val layerTrack = scene.layerTracks.firstOrNull { it.assetId == layer.assetId }
+                    var layerOffsetX = 0f
+                    var layerOffsetY = 0f
                     if (layerTrack != null) {
                         val layerPose = sample(layerTrack.keyframes, timeMs)
                         if (layerPose != null) {
@@ -114,20 +116,28 @@ class Prepared2DFrameRenderer {
                                 parent = null,
                                 keyframes = layerTrack.keyframes
                             )
+                            val initial = layerTrack.keyframes.minByOrNull { it.timeMs }
+                            if (initial != null) {
+                                layerOffsetX = (layerPose.position.x - initial.position.x) * scene.canvasWidth
+                                layerOffsetY = (layerPose.position.y - initial.position.y) * scene.canvasHeight
+                            }
                             applyTrackDelta(canvas, motionTrack, layerPose, pivotX, pivotY, scene)
                         }
                     }
-                    // Object contact is layered over its own motion so a hand can
-                    // carry, push, pull, or release an independently animated prop.
-                    val objectContacts = scene.contacts.filter { it.objectAssetId == layer.assetId }
-                    val objectPosition = applyPropContact(
-                        NormalizedPoint(layer.pivot.x, layer.pivot.y),
-                        objectContacts,
-                        timeMs
+                    // Contact is solved against the prop's already-animated position.
+                    // While held, the prop lands exactly on the hand target; on release
+                    // it blends back to its independently animated trajectory.
+                    val animatedPivot = NormalizedPoint(
+                        layer.pivot.x + layerOffsetX / scene.canvasWidth,
+                        layer.pivot.y + layerOffsetY / scene.canvasHeight
                     )
+                    val objectContacts = scene.contacts.filter { it.objectAssetId == layer.assetId }
+                    val objectPosition = applyPropContact(animatedPivot, objectContacts, timeMs)
                     val targetX = objectPosition.x * scene.canvasWidth
                     val targetY = objectPosition.y * scene.canvasHeight
-                    canvas.translate(targetX - pivotX, targetY - pivotY)
+                    val animatedPivotX = animatedPivot.x * scene.canvasWidth
+                    val animatedPivotY = animatedPivot.y * scene.canvasHeight
+                    canvas.translate(targetX - animatedPivotX, targetY - animatedPivotY)
                 }
 
                 val svg = svgCache[file.canonicalPath] ?: file.inputStream().use { SVG.getFromInputStream(it) }.also {
