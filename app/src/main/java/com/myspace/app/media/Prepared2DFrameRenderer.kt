@@ -423,13 +423,21 @@ class Prepared2DFrameRenderer {
     private fun synchronizeGaitRotation(
         scene: SceneAnimationPlan,
         track: JointTrackPlan,
-        pose: Pose,
+        sampledPose: Pose,
         timeMs: Long
     ): Pose {
+        // Leg SVG segments are rigid shapes: animate them by joint rotation and
+        // translation, never by per-frame scaling that changes their bone length.
+        val restPose = track.keyframes.minByOrNull { it.timeMs }?.toPose()
+            ?: return sampledPose
+        val pose = sampledPose.copy(
+            scaleX = restPose.scaleX,
+            scaleY = restPose.scaleY
+        )
         val footJoint = when (track.joint) {
-            JointName.LEFT_KNEE, JointName.LEFT_ANKLE, JointName.LEFT_FOOT ->
+            JointName.LEFT_HIP, JointName.LEFT_KNEE, JointName.LEFT_ANKLE, JointName.LEFT_FOOT ->
                 JointName.LEFT_FOOT
-            JointName.RIGHT_KNEE, JointName.RIGHT_ANKLE, JointName.RIGHT_FOOT ->
+            JointName.RIGHT_HIP, JointName.RIGHT_KNEE, JointName.RIGHT_ANKLE, JointName.RIGHT_FOOT ->
                 JointName.RIGHT_FOOT
             else -> return pose
         }
