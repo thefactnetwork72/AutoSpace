@@ -1,6 +1,6 @@
 package com.myspace.app.media
 
-import android.util.Xml
+import org.kxml2.io.KXmlParser
 import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
 
@@ -29,7 +29,7 @@ object SafeInlineSvgValidator {
         }
 
         return try {
-            val parser = Xml.newPullParser().apply {
+            val parser = KXmlParser().apply {
                 setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
                 setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
                 setInput(StringReader(normalized))
