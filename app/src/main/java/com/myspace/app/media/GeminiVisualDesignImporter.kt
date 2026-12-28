@@ -200,7 +200,7 @@ class GeminiVisualDesignImporter(
                     .flatMap { layer -> svgFillColors(layer.svgDocument) }
                     .toSet()
             }
-            val canonicalPalette = palettes.values.flatten().toSet()
+            val canonicalPalette = palettes.values.firstOrNull().orEmpty()
             require(canonicalPalette.isNotEmpty()) {
                 "Recurring character $characterId has no explicit SVG fill colors."
             }
@@ -214,7 +214,7 @@ class GeminiVisualDesignImporter(
     }
 
     private fun svgFillColors(svg: String): Set<String> {
-        val fillPattern = Regex("""(?i)\\bfill\\s*=\\s*["']([^"']+)["']""")
+        val fillPattern = Regex("""(?i)\bfill\s*=\s*[\"']([^\"']+)[\"']""")
         return fillPattern.findAll(svg).mapNotNull { match ->
             match.groupValues[1].trim().lowercase()
                 .takeIf { it.isNotBlank() && it != "none" && it != "currentcolor" && !it.startsWith("url(") }
