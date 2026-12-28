@@ -1,6 +1,8 @@
 package com.myspace.app.media
 
 import org.json.JSONObject
+import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.kxml2.io.KXmlParser
@@ -38,6 +40,38 @@ class StoryAnimationPlanValidationTest {
         assertTrue(scene.copy(camera = camera).validate().any {
             it.contains("invalid center, zoom, or rotation")
         })
+    }
+
+    @Test
+    fun rendererAcceptsOnlyExactSceneAssetBindings() {
+        val (scene, assets) = rendererFixture(validScene())
+        Prepared2DFrameRenderer().validateAssetBindings(scene, assets)
+    }
+
+    @Test
+    fun rendererRejectsAssetFilesSwappedBetweenLayerIds() {
+        val (scene, assets) = rendererFixture(validScene())
+        val ids = assets.keys.toList()
+        val swapped = assets.toMutableMap().apply {
+            val first = getValue(ids[0])
+            val second = getValue(ids[1])
+            put(ids[0], second)
+            put(ids[1], first)
+        }
+        val error = runCatching {
+            Prepared2DFrameRenderer().validateAssetBindings(scene, swapped)
+        }.exceptionOrNull()
+        assertTrue(error?.message.orEmpty().contains("another layer or scene"))
+    }
+
+    @Test
+    fun rendererRejectsPartialSceneAssetMaps() {
+        val (scene, assets) = rendererFixture(validScene())
+        val partial = assets.toMutableMap().apply { remove(keys.first()) }
+        val error = runCatching {
+            Prepared2DFrameRenderer().validateAssetBindings(scene, partial)
+        }.exceptionOrNull()
+        assertTrue(error?.message.orEmpty().contains("does not exactly match"))
     }
 
     @Test
@@ -206,6 +240,27 @@ class StoryAnimationPlanValidationTest {
         assertTrue(SafeInlineSvgValidator.isSafe(
             """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0 L10 10" stroke="#222" stroke-width="2" stroke-miterlimit="4"/></svg>"""
         ))
+    }
+
+    private fun rendererFixture(source: SceneAnimationPlan): Pair<SceneAnimationPlan, Map<String, File>> {
+        val root = Files.createTempDirectory("prepared-scene-assets").toFile()
+        val allLayers = source.character.layers + source.environment + source.props
+        val files = allLayers.associate { layer ->
+            val file = File(root, "${layer.assetId}.svg").apply { writeText("<svg/>") }
+            layer.assetId to file
+        }
+        fun updateLayers(layers: List<LayerAssetPlan>) = layers.map { layer ->
+            layer.copy(localPath = files.getValue(layer.assetId).canonicalPath)
+        }
+        val scene = source.copy(
+            character = source.character.copy(layers = updateLayers(source.character.layers)),
+            environment = updateLayers(source.environment),
+            props = updateLayers(source.props),
+            preparedAssetManifest = source.preparedAssetManifest.map { ref ->
+                ref.copy(localPath = files.getValue(ref.assetId).canonicalPath)
+            }
+        )
+        return scene to files
     }
 
     private fun validScene(): SceneAnimationPlan {
