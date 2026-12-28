@@ -27,19 +27,21 @@ object SafeInlineSvgValidator {
 
     fun isSafe(source: String): Boolean = runCatching {
         val normalized = source.removePrefix("\uFEFF").trim()
-        if (normalized.isEmpty()) return false
+        if (normalized.isEmpty() ||
+            Regex("(?is)<!\\s*(DOCTYPE|ENTITY)\\b").containsMatchIn(normalized)
+        ) return false
 
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             isXIncludeAware = false
             isExpandEntityReferences = false
             setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-            setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-            setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
-            setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+            // DTD/ENTITY input is rejected above. Enable extra parser hardening
+            // where the platform XML implementation supports these features.
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+            runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
         }
         val builder = factory.newDocumentBuilder().apply {
             setEntityResolver { _, _ -> throw IllegalArgumentException("External XML entities are not allowed.") }
