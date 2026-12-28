@@ -36,9 +36,21 @@ class GeminiVisualDesignImporter(
                 val characterLayers = layers(design.getJSONArray("characterLayers"))
                 val environmentLayers = layers(design.getJSONArray("environmentLayers"))
                 val props = layers(design.optJSONArray("props") ?: JSONArray())
-                val tracks = tracks(design.getJSONArray("actionTracks"), duration)
+                val parsedTracks = tracks(design.getJSONArray("actionTracks"), duration)
                 val contacts = contacts(design.optJSONArray("contacts") ?: JSONArray(), duration)
                 val joints = enumList(design.getJSONArray("joints"))
+                // Gemini sometimes names a parent joint but omits that parent's
+                // own track. Since keyframe positions are scene-normalized, keep
+                // the child's explicit animation and detach only that missing
+                // hierarchy edge rather than rejecting the entire scene package.
+                val parsedTrackJoints = parsedTracks.map { it.joint }.toSet()
+                val tracks = parsedTracks.map { track ->
+                    if (track.parent != null && track.parent !in parsedTrackJoints) {
+                        track.copy(parent = null)
+                    } else {
+                        track
+                    }
+                }
                 val assetIds = (characterLayers + environmentLayers + props).map { it.assetId }.toSet()
                 require(tracks.all { it.joint in joints && (it.parent == null || it.parent in joints) }) {
                     "Scene ${source.id} has a track referencing a joint absent from its character rig."
