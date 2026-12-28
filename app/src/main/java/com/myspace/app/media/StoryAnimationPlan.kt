@@ -128,11 +128,18 @@ data class SceneAnimationPlan(
                 add("Action track '${track.trackId}' keyframes are not strictly ordered.")
             }
             if (track.keyframes.any { frame ->
+                val coordinateRange = if (track.joint == JointName.ROOT) -0f..1f else -1f..1f
                 !frame.position.x.isFinite() || !frame.position.y.isFinite() ||
-                    frame.position.x !in 0f..1f || frame.position.y !in 0f..1f ||
+                    frame.position.x !in coordinateRange || frame.position.y !in coordinateRange ||
                     !frame.rotationDegrees.isFinite() || !frame.scaleX.isFinite() || !frame.scaleY.isFinite() ||
                     frame.scaleX !in 0.05f..10f || frame.scaleY !in 0.05f..10f
-            }) add("Action track '${track.trackId}' contains invalid position, rotation, or scale values.")
+            }) add(
+                if (track.joint == JointName.ROOT) {
+                    "ROOT track '${track.trackId}' must use finite normalized absolute coordinates in 0..1."
+                } else {
+                    "Joint track '${track.trackId}' contains an invalid local offset; child-joint offsets must be finite and within -1..1."
+                } + " Rotation and scale must also be within supported ranges."
+            )
         }
         if (actionTracks.map { it.joint }.distinct().size != actionTracks.size) {
             add("Each character joint must have exactly one action track.")
