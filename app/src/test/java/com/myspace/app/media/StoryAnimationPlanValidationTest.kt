@@ -3,6 +3,7 @@ package com.myspace.app.media
 import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.kxml2.io.KXmlParser
@@ -40,6 +41,34 @@ class StoryAnimationPlanValidationTest {
         assertTrue(scene.copy(camera = camera).validate().any {
             it.contains("invalid center, zoom, or rotation")
         })
+    }
+
+    @Test
+    fun narrationFrameDurationsAreEvenlyDistributedWithoutLongFinalFrame() {
+        val durationMs = 5_012L
+        val frameCount = SceneFrameTimeline.frameCount(durationMs, 30)
+        val durations = (0 until frameCount).map {
+            SceneFrameTimeline.frameDurationMs(durationMs, frameCount, it)
+        }
+        assertEquals(durationMs, durations.sum())
+        assertTrue(durations.maxOrNull()!! - durations.minOrNull()!! <= 1L)
+    }
+
+    @Test
+    fun animationTimelineUsesFullPreparedDurationForNarrationLength() {
+        val frameCount = SceneFrameTimeline.frameCount(8_250L, 25)
+        val first = SceneFrameTimeline.animationTimeMs(6_000L, frameCount, 0)
+        val middle = SceneFrameTimeline.animationTimeMs(6_000L, frameCount, frameCount / 2)
+        val last = SceneFrameTimeline.animationTimeMs(6_000L, frameCount, frameCount - 1)
+        assertEquals(0L, first)
+        assertTrue(middle in 2_900L..3_100L)
+        assertTrue(last < 6_000L)
+        assertTrue(last > 5_900L)
+    }
+
+    @Test
+    fun singleFrameSceneStartsAtBeginningOfAnimation() {
+        assertEquals(0L, SceneFrameTimeline.animationTimeMs(6_000L, 1, 0))
     }
 
     @Test
