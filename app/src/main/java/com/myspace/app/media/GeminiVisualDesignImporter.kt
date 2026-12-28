@@ -33,9 +33,9 @@ class GeminiVisualDesignImporter(
                 val design = byId[source.id.toString()]
                     ?: throw IllegalArgumentException("Visual design missing for scene ${source.id}.")
                 val duration = source.durationSec.toLong() * 1000L
-                val characterLayers = layers(design.getJSONArray("characterLayers"))
-                val environmentLayers = layers(design.getJSONArray("environmentLayers"))
-                val props = layers(design.optJSONArray("props") ?: JSONArray())
+                val characterLayers = layers(design.getJSONArray("characterLayers"), source.id.toString(), "character")
+                val environmentLayers = layers(design.getJSONArray("environmentLayers"), source.id.toString(), "environment")
+                val props = layers(design.optJSONArray("props") ?: JSONArray(), source.id.toString(), "prop")
                 val parsedTracks = tracks(design.getJSONArray("actionTracks"), duration)
                 val layerTracks = layerTracks(design.optJSONArray("layerTracks") ?: JSONArray(), duration)
                 val contacts = contacts(design.optJSONArray("contacts") ?: JSONArray(), duration)
@@ -224,12 +224,30 @@ class GeminiVisualDesignImporter(
 
     private fun tracksByJointPlaceholder(joint: JointName, tracks: List<JointTrackPlan>): Boolean = tracks.any { it.joint == joint }
 
-    private fun layers(array: JSONArray): List<StorySpecific2DAssetGenerator.VectorLayerSpec> =
+    private fun layers(
+        array: JSONArray,
+        sceneId: String,
+        category: String
+    ): List<StorySpecific2DAssetGenerator.VectorLayerSpec> =
         (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
+            val layerName = item.optString("layerName").trim()
+            require(layerName.isNotBlank()) {
+                "Scene $sceneId $category layer $index is missing layerName."
+            }
+            // Gemini occasionally omits assetId even when the SVG layer is complete.
+            // Supply a deterministic, scene-scoped ID; never invent or alter the SVG.
+            val suppliedAssetId = item.optString("assetId").trim()
+            val safeLayerName = layerName.lowercase()
+                .replace(Regex("[^a-z0-9]+"), "-")
+                .trim('-')
+                .ifBlank { "layer" }
+            val assetId = suppliedAssetId.ifBlank {
+                "scene-$sceneId-$category-$index-$safeLayerName"
+            }
             StorySpecific2DAssetGenerator.VectorLayerSpec(
-                assetId = item.getString("assetId"),
-                layerName = item.getString("layerName"),
+                assetId = assetId,
+                layerName = layerName,
                 zIndex = item.getInt("zIndex"),
                 pivot = point(item.getJSONObject("pivot")),
                 svgDocument = item.getString("svg")
