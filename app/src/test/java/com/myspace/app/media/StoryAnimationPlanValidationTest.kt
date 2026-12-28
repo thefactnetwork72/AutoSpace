@@ -41,6 +41,38 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun rejectsUnreferencedPreparedManifestAssets() {
+        val scene = validScene()
+        val orphan = PreparedAssetRef(
+            "orphan", "/unused/orphan.svg", "0".repeat(64), PreparedMediaType.VECTOR_2D
+        )
+        assertTrue(scene.copy(preparedAssetManifest = scene.preparedAssetManifest + orphan)
+            .validate().any { it.contains("unreferenced assets") })
+    }
+
+    @Test
+    fun rejectsLayerPathThatDiffersFromItsManifestReference() {
+        val scene = validScene()
+        val changed = scene.copy(character = scene.character.copy(
+            layers = scene.character.layers.mapIndexed { index, layer ->
+                if (index == 0) layer.copy(localPath = "/different/asset.svg") else layer
+            }
+        ))
+        assertTrue(changed.validate().any { it.contains("path does not match") })
+    }
+
+    @Test
+    fun rejectsMalformedPreparedAssetChecksum() {
+        val scene = validScene()
+        val manifest = scene.preparedAssetManifest.mapIndexed { index, asset ->
+            if (index == 0) asset.copy(contentSha256 = "not-a-sha") else asset
+        }
+        assertTrue(scene.copy(preparedAssetManifest = manifest).validate().any {
+            it.contains("invalid SHA-256")
+        })
+    }
+
+    @Test
     fun acceptsCompleteNormalizedRig() {
         assertFalse(validScene().validate().isNotEmpty())
     }
