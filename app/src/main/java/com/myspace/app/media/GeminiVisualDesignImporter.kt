@@ -380,10 +380,29 @@ class GeminiVisualDesignImporter(
         (0 until array.length()).map { enumValue<JointName>(array.getString(it)) }.distinct()
 
     private fun point(value: JSONObject): NormalizedPoint {
-        val x = value.getDouble("x").toFloat()
-        val y = value.getDouble("y").toFloat()
-        require(x.isFinite() && y.isFinite() && x in 0f..1f && y in 0f..1f) {
-            "2D coordinates must be normalized between 0 and 1."
+        val rawX = value.getDouble("x").toFloat()
+        val rawY = value.getDouble("y").toFloat()
+        require(rawX.isFinite() && rawY.isFinite()) {
+            "2D coordinates must be finite numbers."
+        }
+
+        // Gemini may occasionally return percentages (0..100) or 720x1280
+        // canvas coordinates despite the normalized-coordinate instruction.
+        // Convert those common formats before validating the animation plan.
+        val (x, y) = when {
+            rawX in 0f..1f && rawY in 0f..1f -> rawX to rawY
+            rawX in 0f..100f && rawY in 0f..100f &&
+                (rawX > 1f || rawY > 1f) -> (rawX / 100f) to (rawY / 100f)
+            rawX in 0f..720f && rawY in 0f..1280f &&
+                (rawX > 1f || rawY > 1f) -> (rawX / 720f) to (rawY / 1280f)
+            else -> {
+                // Repair only tiny floating-point overshoots; reject genuinely
+                // out-of-frame coordinates instead of silently distorting motion.
+                require(rawX in -0.02f..1.02f && rawY in -0.02f..1.02f) {
+                    "2D coordinates are outside the supported normalized, percentage, and 720x1280 canvas ranges (x=$rawX, y=$rawY)."
+                }
+                rawX.coerceIn(0f, 1f) to rawY.coerceIn(0f, 1f)
+            }
         }
         return NormalizedPoint(x, y)
     }
