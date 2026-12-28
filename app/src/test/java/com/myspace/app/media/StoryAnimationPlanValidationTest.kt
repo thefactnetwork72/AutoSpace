@@ -46,6 +46,13 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun rejectsEllipsisPlaceholderInsideSvg() {
+        assertFalse(SafeInlineSvgValidator.isSafe(
+            """<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\">...</svg>"""
+        ))
+    }
+
+    @Test
     fun rejectsMalformedOrIncompleteSvgInAnyScene() {
         assertFalse(SafeInlineSvgValidator.isSafe(
             """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><g><path d="M0 0"></svg>"""
