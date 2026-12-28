@@ -38,7 +38,14 @@ class GeminiVisualDesignImporter(
                 val props = layers(design.optJSONArray("props") ?: JSONArray())
                 val parsedTracks = tracks(design.getJSONArray("actionTracks"), duration)
                 val contacts = contacts(design.optJSONArray("contacts") ?: JSONArray(), duration)
-                val joints = enumList(design.getJSONArray("joints"))
+                val jointsArray = design.getJSONArray("joints")
+                val joints = enumList(jointsArray)
+                require(joints.size == jointsArray.length()) {
+                    "Scene ${source.id} contains duplicate rig joints."
+                }
+                require(JointName.ROOT in joints) {
+                    "Scene ${source.id} rig is missing the ROOT joint."
+                }
                 // Gemini sometimes names a parent joint but omits that parent's
                 // own track. Since keyframe positions are scene-normalized, keep
                 // the child's explicit animation and detach only that missing
@@ -65,6 +72,12 @@ class GeminiVisualDesignImporter(
                     "Scene ${source.id} has more than one action track for the same joint."
                 }
                 val tracksByJoint = tracks.associateBy { it.joint }
+                require(tracksByJoint[JointName.ROOT]?.parent == null) {
+                    "Scene ${source.id} must have a ROOT animation track with no parent."
+                }
+                require(tracks.all { it.trackId.isNotBlank() }) {
+                    "Scene ${source.id} contains an action track with an empty ID."
+                }
                 require(tracks.all { track ->
                     track.parent == null || tracksByJoint.containsKey(track.parent)
                 }) {
@@ -99,6 +112,12 @@ class GeminiVisualDesignImporter(
                 }
                 val camera = camera(design.getJSONObject("camera"), duration)
                 val cues = narrationCues(design.optJSONArray("narrationCues") ?: JSONArray(), duration)
+                val trackIds = tracks.map { it.trackId }.toSet()
+                require(cues.all { cue ->
+                    cue.text.isNotBlank() && cue.relatedActionTrackIds.all { it in trackIds }
+                }) {
+                    "Scene ${source.id} has a narration cue with empty text or an unknown action track."
+                }
                 StorySpecific2DAssetGenerator.SceneBrief(
                     sceneId = source.id.toString(),
                     durationMs = duration,
@@ -145,12 +164,18 @@ class GeminiVisualDesignImporter(
                 val frame = frames.getJSONObject(frameIndex)
                 val time = frame.getLong("timeMs")
                 require(time in 0L..duration) { "Action keyframe is outside the scene." }
+                val rotation = frame.getDouble("rotationDegrees").toFloat()
+                val scaleX = frame.optDouble("scaleX", 1.0).toFloat()
+                val scaleY = frame.optDouble("scaleY", 1.0).toFloat()
+                require(rotation.isFinite() && scaleX.isFinite() && scaleY.isFinite() &&
+                    scaleX in 0.05f..10f && scaleY in 0.05f..10f
+                ) { "Action track ${item.optString("trackId")} contains an invalid rotation or scale." }
                 JointKeyframePlan(
                     timeMs = time,
                     position = point(frame.getJSONObject("position")),
-                    rotationDegrees = frame.getDouble("rotationDegrees").toFloat(),
-                    scaleX = frame.optDouble("scaleX", 1.0).toFloat(),
-                    scaleY = frame.optDouble("scaleY", 1.0).toFloat()
+                    rotationDegrees = rotation,
+                    scaleX = scaleX,
+                    scaleY = scaleY
                 )
             }
             require(parsedFrames.zipWithNext().all { (first, second) -> second.timeMs > first.timeMs }) {
@@ -186,12 +211,15 @@ class GeminiVisualDesignImporter(
             val time = frame.getLong("timeMs")
             require(time in 0L..duration) { "Camera keyframe is outside its scene." }
             val zoom = frame.getDouble("zoom").toFloat()
-            require(zoom in 0.25f..4f) { "Camera zoom is outside the supported range." }
+            val rotation = frame.optDouble("rotationDegrees", 0.0).toFloat()
+            require(zoom.isFinite() && zoom in 0.25f..4f && rotation.isFinite()) {
+                "Camera zoom or rotation is outside the supported range."
+            }
             CameraKeyframePlan(
                 timeMs = time,
                 center = point(frame.getJSONObject("center")),
                 zoom = zoom,
-                rotationDegrees = frame.optDouble("rotationDegrees", 0.0).toFloat()
+                rotationDegrees = rotation
             )
         }
         require(parsed.zipWithNext().all { (first, second) -> second.timeMs > first.timeMs }) {
