@@ -150,7 +150,7 @@ data class SceneAnimationPlan(
                 parent = tracksByJoint[parent]?.parent
             }
         }
-        val characterLayerJoints = character.layers.mapNotNull { layer ->
+        val parsedCharacterLayerJoints = character.layers.mapNotNull { layer ->
             val joint = runCatching {
                 JointName.valueOf(layer.layerName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_'))
             }.getOrNull()
@@ -160,7 +160,11 @@ data class SceneAnimationPlan(
                 add("Character layer '${layer.layerName}' has no matching action track.")
             }
             joint
-        }.toSet()
+        }
+        if (parsedCharacterLayerJoints.distinct().size != parsedCharacterLayerJoints.size) {
+            add("Each character joint must map to exactly one visual layer; duplicate joint layers make anatomical pivots ambiguous.")
+        }
+        val characterLayerJoints = parsedCharacterLayerJoints.toSet()
         val requiredHands = setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
         requiredHands.forEach { hand ->
             if (hand !in character.joints) add("Character rig is missing $hand.")
