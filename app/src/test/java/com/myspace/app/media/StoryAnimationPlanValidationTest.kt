@@ -44,6 +44,51 @@ class StoryAnimationPlanValidationTest {
         assertFalse(validScene().validate().isNotEmpty())
     }
 
+    @Test
+    fun acceptsNegativeLocalOffsetsForChildJointsIncludingLeftFoot() {
+        val scene = validScene()
+        val tracks = scene.actionTracks.map { track ->
+            if (track.joint == JointName.LEFT_FOOT || track.joint == JointName.LEFT_KNEE) {
+                track.copy(keyframes = track.keyframes.mapIndexed { index, frame ->
+                    if (index == 1) frame.copy(position = NormalizedPoint(-0.08f, -0.25f)) else frame
+                })
+            } else track
+        }
+        assertFalse(scene.copy(actionTracks = tracks).validate().any {
+            it.contains("local offset")
+        })
+    }
+
+    @Test
+    fun rejectsNegativeAbsoluteRootCoordinates() {
+        val scene = validScene()
+        val tracks = scene.actionTracks.map { track ->
+            if (track.joint == JointName.ROOT) {
+                track.copy(keyframes = track.keyframes.mapIndexed { index, frame ->
+                    if (index == 1) frame.copy(position = NormalizedPoint(0.5f, -0.25f)) else frame
+                })
+            } else track
+        }
+        assertTrue(scene.copy(actionTracks = tracks).validate().any {
+            it.contains("ROOT track") && it.contains("0..1")
+        })
+    }
+
+    @Test
+    fun rejectsChildJointOffsetsBeyondSupportedLocalRange() {
+        val scene = validScene()
+        val tracks = scene.actionTracks.map { track ->
+            if (track.joint == JointName.LEFT_FOOT) {
+                track.copy(keyframes = track.keyframes.mapIndexed { index, frame ->
+                    if (index == 1) frame.copy(position = NormalizedPoint(1.1f, 0.5f)) else frame
+                })
+            } else track
+        }
+        assertTrue(scene.copy(actionTracks = tracks).validate().any {
+            it.contains("local offset")
+        })
+    }
+
 
     @Test
     fun acceptsCompleteSafeInlineSvgGeometry() {
