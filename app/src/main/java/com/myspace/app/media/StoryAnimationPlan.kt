@@ -176,14 +176,34 @@ data class SceneAnimationPlan(
         }
         contacts.forEach { contact ->
             if (contact.timeMs !in 0L..durationMs) add("Object contact is outside the scene timeline.")
+            if (!contact.targetPoint.x.isFinite() || !contact.targetPoint.y.isFinite() ||
+                contact.targetPoint.x !in 0f..1f || contact.targetPoint.y !in 0f..1f
+            ) add("Object contact target must be a finite normalized scene point.")
             if (contact.characterJoint !in characterLayerJoints) {
                 add("Object contact joint '${contact.characterJoint}' has no matching character layer.")
             }
             if (contact.characterJoint !in tracksByJoint) {
                 add("Object contact joint '${contact.characterJoint}' has no matching animation track.")
             }
+            if (contact.characterJoint !in setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)) {
+                add("Object contact must use a hand joint; use foot joints only for STEP_ON.")
+            }
+            if (contact.contactType == ContactType.STEP_ON &&
+                contact.characterJoint !in setOf(JointName.LEFT_FOOT, JointName.RIGHT_FOOT)
+            ) add("STEP_ON contact must use a foot joint.")
+            if (contact.contactType != ContactType.STEP_ON &&
+                contact.characterJoint !in setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
+            ) add("Hand-object contact must use LEFT_HAND or RIGHT_HAND.")
             if (props.none { prop -> prop.assetId == contact.objectAssetId }) {
                 add("Object contact references a missing prop asset.")
+            }
+        }
+        if (contacts.groupBy { Triple(it.characterJoint, it.objectAssetId, it.timeMs) }
+                .any { (_, events) -> events.size > 1 }
+        ) add("A hand or foot cannot have duplicate contact events with the same prop at the same time.")
+        contacts.groupBy { it.characterJoint to it.objectAssetId }.values.forEach { events ->
+            if (events.sortedBy { it.timeMs }.zipWithNext().any { (a, b) -> b.timeMs <= a.timeMs }) {
+                add("Contact events for the same joint and prop must have strictly increasing times.")
             }
         }
         if (camera.keyframes.size < 2) add("Camera needs at least two keyframes.")
