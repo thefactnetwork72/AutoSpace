@@ -102,6 +102,23 @@ class Prepared2DFrameRenderer {
                     }
                     applyTrackDelta(canvas, track, pose, pivotX, pivotY, scene)
                 } else if (!characterLayer) {
+                    // Environment planes and props can animate independently of the
+                    // character rig (parallax, wind, flowing water, moving vehicles, etc.).
+                    val layerTrack = scene.layerTracks.firstOrNull { it.assetId == layer.assetId }
+                    if (layerTrack != null) {
+                        val layerPose = sample(layerTrack.keyframes, timeMs)
+                        if (layerPose != null) {
+                            val motionTrack = JointTrackPlan(
+                                trackId = "layer-${layer.assetId}",
+                                joint = JointName.ROOT,
+                                parent = null,
+                                keyframes = layerTrack.keyframes
+                            )
+                            applyTrackDelta(canvas, motionTrack, layerPose, pivotX, pivotY, scene)
+                        }
+                    }
+                    // Object contact is layered over its own motion so a hand can
+                    // carry, push, pull, or release an independently animated prop.
                     val objectContacts = scene.contacts.filter { it.objectAssetId == layer.assetId }
                     val objectPosition = applyPropContact(
                         NormalizedPoint(layer.pivot.x, layer.pivot.y),
