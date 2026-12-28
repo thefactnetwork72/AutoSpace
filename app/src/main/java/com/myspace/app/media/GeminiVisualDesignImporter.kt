@@ -78,13 +78,13 @@ class GeminiVisualDesignImporter(
                     }.getOrNull()
                 }.toSet()
                 val requiredHands = setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
-                require(requiredHands.all { it in joints && it in characterLayerJoints && tracksByJointPlaceholder(it, parsedTracks) }) {
+                require(requiredHands.all { it in joints && it in characterLayerJoints && tracksByJointPlaceholder(it, tracks) }) {
                     "Scene ${source.id} must include matching LEFT_HAND and RIGHT_HAND character layers and animation tracks."
                 }
                 require(contacts.all { contact ->
                     contact.characterJoint in joints &&
                         contact.characterJoint in characterLayerJoints &&
-                        parsedTracks.any { it.joint == contact.characterJoint } &&
+                        tracks.any { it.joint == contact.characterJoint } &&
                         props.any { prop -> prop.assetId == contact.objectAssetId }
                 }) {
                     "Scene ${source.id} has an object contact without a matching animated hand/joint layer or prop asset."
