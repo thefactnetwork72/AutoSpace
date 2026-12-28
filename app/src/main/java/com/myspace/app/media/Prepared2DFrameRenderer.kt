@@ -462,11 +462,23 @@ class Prepared2DFrameRenderer {
             ?: return pose
         val oppositeFrames = oppositeTrack.keyframes
         if (oppositeFrames.size < 3) return pose
-        val oppositeRange = oppositeFrames.maxOf { it.position.y } -
-            oppositeFrames.minOf { it.position.y }
+        val oppositeMinY = oppositeFrames.minOf { it.position.y }
+        val oppositeMaxY = oppositeFrames.maxOf { it.position.y }
+        val oppositeRange = oppositeMaxY - oppositeMinY
         if (oppositeRange < 0.004f) return pose
+        val oppositePose = sample(oppositeFrames, timeMs) ?: return pose
+        val oppositeLift = ((oppositeMaxY - oppositePose.position.y) /
+            oppositeRange).coerceIn(0f, 1f)
+        val oppositeGroundThreshold = oppositeMaxY -
+            maxOf(0.0025f, oppositeRange * 0.16f)
+        val oppositeFootGrounded = oppositePose.position.y >= oppositeGroundThreshold
 
         val lift = ((maxY - footPose.position.y) / range).coerceIn(0f, 1f)
+        // Do not add extra swing/landing articulation when both feet are airborne.
+        // A valid alternating step has one lifted foot and an opposite support foot.
+        if (lift > 0.18f && !oppositeFootGrounded && oppositeLift > 0.18f) {
+            return pose
+        }
         val groundThreshold = maxY - maxOf(0.0025f, range * 0.16f)
         val groundedFrames = frames.filter { it.position.y >= groundThreshold }
         val stanceFrame = groundedFrames.minByOrNull {
