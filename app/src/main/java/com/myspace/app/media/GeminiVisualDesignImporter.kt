@@ -171,6 +171,7 @@ class GeminiVisualDesignImporter(
                     layerTracks = layerTracks
                 )
             }
+            validateRecurringCharacterConsistency(briefs)
             return assetGenerator.prepare(
                 StorySpecific2DAssetGenerator.StoryBrief(storyId = storyId, scenes = briefs),
                 outputDirectory
@@ -179,6 +180,45 @@ class GeminiVisualDesignImporter(
             if (error is IOException) throw error
             throw IOException("Gemini visual design could not be converted into a complete 2D animation package: ${error.message}", error)
         }
+    }
+
+
+    /**
+     * Scenes are generated independently, so compare the actual SVG fill palette
+     * for recurring character IDs before writing the package. A scene may omit a
+     * color when a detail is occluded, but it may not introduce a new identity
+     * color for the same character.
+     */
+    private fun validateRecurringCharacterConsistency(
+        scenes: List<StorySpecific2DAssetGenerator.SceneBrief>
+    ) {
+        val recurring = scenes.groupBy { it.characterId }
+        recurring.forEach { (characterId, characterScenes) ->
+            if (characterScenes.size < 2) return@forEach
+            val palettes = characterScenes.associate { scene ->
+                scene.sceneId to scene.characterLayers
+                    .flatMap { layer -> svgFillColors(layer.svgDocument) }
+                    .toSet()
+            }
+            val canonicalPalette = palettes.values.flatten().toSet()
+            require(canonicalPalette.isNotEmpty()) {
+                "Recurring character $characterId has no explicit SVG fill colors."
+            }
+            palettes.forEach { (sceneId, palette) ->
+                val unexpected = palette - canonicalPalette
+                require(unexpected.isEmpty()) {
+                    "Recurring character $characterId changes its SVG color palette in scene $sceneId."
+                }
+            }
+        }
+    }
+
+    private fun svgFillColors(svg: String): Set<String> {
+        val fillPattern = Regex("""(?i)\\bfill\\s*=\\s*["']([^"']+)["']""")
+        return fillPattern.findAll(svg).mapNotNull { match ->
+            match.groupValues[1].trim().lowercase()
+                .takeIf { it.isNotBlank() && it != "none" && it != "currentcolor" && !it.startsWith("url(") }
+        }.toSet()
     }
 
     private fun tracksByJointPlaceholder(joint: JointName, tracks: List<JointTrackPlan>): Boolean = tracks.any { it.joint == joint }
