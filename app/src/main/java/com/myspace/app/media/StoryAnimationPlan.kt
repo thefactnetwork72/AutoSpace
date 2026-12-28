@@ -54,6 +54,7 @@ data class SceneAnimationPlan(
         if (durationMs <= 0L) add("Scene duration must be positive.")
         if (canvasWidth <= 0 || canvasHeight <= 0) add("Canvas dimensions must be positive.")
         if (character.characterId.isBlank()) add("Character rig is missing.")
+        if (character.rootJoint != JointName.ROOT) add("Character rig rootJoint must be ROOT.")
         if (character.layers.isEmpty()) add("Character must contain prepared visual layers.")
         if (environment.isEmpty()) add("Prepared environment layers are missing.")
         if (character.layers.map { it.zIndex }.distinct().size != character.layers.size) {
@@ -127,9 +128,11 @@ data class SceneAnimationPlan(
                 add("Action track '${track.trackId}' keyframes are not strictly ordered.")
             }
             if (track.keyframes.any { frame ->
-                !frame.rotationDegrees.isFinite() || !frame.scaleX.isFinite() || !frame.scaleY.isFinite() ||
+                !frame.position.x.isFinite() || !frame.position.y.isFinite() ||
+                    frame.position.x !in 0f..1f || frame.position.y !in 0f..1f ||
+                    !frame.rotationDegrees.isFinite() || !frame.scaleX.isFinite() || !frame.scaleY.isFinite() ||
                     frame.scaleX !in 0.05f..10f || frame.scaleY !in 0.05f..10f
-            }) add("Action track '${track.trackId}' contains invalid rotation or scale values.")
+            }) add("Action track '${track.trackId}' contains invalid position, rotation, or scale values.")
         }
         if (actionTracks.map { it.joint }.distinct().size != actionTracks.size) {
             add("Each character joint must have exactly one action track.")
@@ -223,8 +226,13 @@ data class SceneAnimationPlan(
         if (camera.keyframes.zipWithNext().any { (a, b) -> b.timeMs <= a.timeMs }) {
             add("Camera keyframes are not strictly ordered.")
         }
-        if (camera.keyframes.any { !it.zoom.isFinite() || it.zoom !in 0.25f..4f || !it.rotationDegrees.isFinite() }) {
-            add("Camera contains invalid zoom or rotation values.")
+        if (camera.keyframes.any {
+                !it.center.x.isFinite() || !it.center.y.isFinite() ||
+                    it.center.x !in 0f..1f || it.center.y !in 0f..1f ||
+                    !it.zoom.isFinite() || it.zoom !in 0.25f..4f || !it.rotationDegrees.isFinite()
+            }
+        ) {
+            add("Camera contains invalid center, zoom, or rotation values.")
         }
         val nonCharacterAssetIds = (environment + props).map { it.assetId }.toSet()
         if (layerTracks.map { it.assetId }.distinct().size != layerTracks.size) {
