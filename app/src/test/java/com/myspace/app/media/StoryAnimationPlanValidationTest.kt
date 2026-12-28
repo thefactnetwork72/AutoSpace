@@ -28,7 +28,7 @@ class StoryAnimationPlanValidationTest {
             } else track
         }
         assertTrue(scene.copy(actionTracks = tracks).validate().any {
-            it.contains("invalid position, rotation, or scale")
+            it.contains("invalid local offset")
         })
     }
 
@@ -159,13 +159,13 @@ class StoryAnimationPlanValidationTest {
     fun importerNormalizesSignedLocalJointOffsetsAcrossSupportedFormats() {
         val importer = GeminiVisualDesignImporter()
         val normalized = importer.localOffset(
-            JSONObject("""{"x":-0.25,"y":0.4}"""), "left-foot", JointName.LEFT_FOOT
+            -0.25, 0.4, "left-foot", JointName.LEFT_FOOT
         )
         val percent = importer.localOffset(
-            JSONObject("""{"x":-25,"y":40}"""), "left-foot", JointName.LEFT_FOOT
+            -25.0, 40.0, "left-foot", JointName.LEFT_FOOT
         )
         val canvas = importer.localOffset(
-            JSONObject("""{"x":-180,"y":-320}"""), "left-foot", JointName.LEFT_FOOT
+            -180.0, -320.0, "left-foot", JointName.LEFT_FOOT
         )
         assertTrue(kotlin.math.abs(normalized.x - (-0.25f)) < 0.0001f)
         assertTrue(kotlin.math.abs(percent.x - (-0.25f)) < 0.0001f)
@@ -179,7 +179,7 @@ class StoryAnimationPlanValidationTest {
         val importer = GeminiVisualDesignImporter()
         val error = runCatching {
             importer.localOffset(
-                JSONObject("""{"x":900,"y":0}"""), "left-foot", JointName.LEFT_FOOT, 2
+                900.0, 0.0, "left-foot", JointName.LEFT_FOOT, 2
             )
         }.exceptionOrNull()
         assertTrue(error?.message.orEmpty().contains("keyframe 2"))
