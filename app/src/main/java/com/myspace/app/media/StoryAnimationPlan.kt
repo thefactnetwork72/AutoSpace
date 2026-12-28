@@ -181,6 +181,12 @@ data class SceneAnimationPlan(
             ) add("Object contact target must be a finite normalized scene point.")
             if (contact.characterJoint !in characterLayerJoints) {
                 add("Object contact joint '${contact.characterJoint}' has no matching character layer.")
+            } else if (character.layers.none { layer ->
+                    layer.visible && layer.layerName.uppercase()
+                        .replace(Regex("[^A-Z0-9]+"), "_").trim('_') == contact.characterJoint.name
+                }
+            ) {
+                add("Object contact joint '${contact.characterJoint}' is hidden during an action that requires visible contact.")
             }
             if (contact.characterJoint !in tracksByJoint) {
                 add("Object contact joint '${contact.characterJoint}' has no matching animation track.")
@@ -197,8 +203,11 @@ data class SceneAnimationPlan(
                     "Hand-object contact must use LEFT_HAND or RIGHT_HAND."
                 })
             }
-            if (props.none { prop -> prop.assetId == contact.objectAssetId }) {
+            val contactProp = props.firstOrNull { prop -> prop.assetId == contact.objectAssetId }
+            if (contactProp == null) {
                 add("Object contact references a missing prop asset.")
+            } else if (!contactProp.visible) {
+                add("Object contact references a hidden prop; action-critical props must remain visible.")
             }
         }
         if (contacts.groupBy { Triple(it.characterJoint, it.objectAssetId, it.timeMs) }
