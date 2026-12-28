@@ -71,12 +71,10 @@ class PreparedAnimationPlanLoader(
     }
 
     private fun validateSvg(file: File, sceneId: String, assetId: String) {
-        require(isSafeSvg(file.readText(Charsets.UTF_8))) {
-            "Scene $sceneId: asset $assetId is not a complete safe SVG document."
+        SafeInlineSvgValidator.failureReason(file.readText(Charsets.UTF_8))?.let { reason ->
+            throw IllegalArgumentException("Scene $sceneId, asset $assetId: $reason")
         }
     }
-
-    private fun isSafeSvg(source: String): Boolean = SafeInlineSvgValidator.isSafe(source)
 
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
