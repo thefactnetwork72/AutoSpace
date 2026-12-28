@@ -88,12 +88,23 @@ class Prepared2DFrameRenderer {
                             if (parentPose != null) {
                                 val parentInitial = parentTrack.keyframes.minByOrNull { it.timeMs }
                                 if (parentInitial != null) {
+                                    // Rotate each ancestor around its actual anatomical
+                                    // attachment pivot, not the animated offset stored in
+                                    // its first keyframe. Using the offset as a pivot causes
+                                    // elbows, knees, neck and shoulders to drift apart.
+                                    val parentLayer = scene.character.layers.firstOrNull {
+                                        jointForLayer(it.layerName) == parentTrack.joint
+                                    }
+                                    val parentPivotX = parentLayer?.pivot?.x?.times(scene.canvasWidth)
+                                        ?: parentInitial.position.x * scene.canvasWidth
+                                    val parentPivotY = parentLayer?.pivot?.y?.times(scene.canvasHeight)
+                                        ?: parentInitial.position.y * scene.canvasHeight
                                     applyTrackDelta(
                                         canvas,
                                         parentTrack,
                                         parentPose,
-                                        parentInitial.position.x * scene.canvasWidth,
-                                        parentInitial.position.y * scene.canvasHeight,
+                                        parentPivotX,
+                                        parentPivotY,
                                         scene
                                     )
                                 }
