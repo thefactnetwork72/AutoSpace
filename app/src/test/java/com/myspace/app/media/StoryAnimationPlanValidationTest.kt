@@ -1,10 +1,17 @@
 package com.myspace.app.media
 
 import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.kxml2.io.KXmlParser
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class StoryAnimationPlanValidationTest {
+
+    @Before
+    fun useJvmXmlParserForUnitTests() {
+        SafeInlineSvgValidator.parserFactory = { KXmlParser() }
+    }
 
     @Test
     fun rejectsNonFiniteOrOutOfBoundsJointCoordinates() {
