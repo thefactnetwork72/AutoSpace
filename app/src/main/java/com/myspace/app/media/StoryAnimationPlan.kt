@@ -74,6 +74,12 @@ data class SceneAnimationPlan(
         if (actionTracks.none { it.joint == JointName.ROOT && it.parent == null }) {
             add("A root animation track with no parent is required.")
         }
+        if (character.joints.toSet() != JointName.entries.toSet()) {
+            add("Character rig must declare the complete supported 2D joint skeleton.")
+        }
+        if (actionTracks.map { it.joint }.toSet() != JointName.entries.toSet()) {
+            add("Every supported 2D joint must have an animation track so child joints inherit parent motion.")
+        }
         actionTracks.forEach { track ->
             if (track.trackId.isBlank()) add("An action track id is blank.")
             if (track.keyframes.size < 3) add("Action track '${track.trackId}' needs at least three keyframes.")
@@ -94,6 +100,9 @@ data class SceneAnimationPlan(
         val tracksByJoint = actionTracks.associateBy { it.joint }
         actionTracks.forEach { track ->
             if (track.parent == track.joint) add("Joint '${track.joint}' cannot parent itself.")
+            if (track.parent != track.joint.expectedParent) {
+                add("Joint '${track.joint}' must use parent '${track.joint.expectedParent}'.")
+            }
             if (track.parent != null && track.parent !in tracksByJoint) {
                 add("Joint '${track.joint}' references a parent without an action track.")
             }
@@ -174,12 +183,13 @@ data class LayerAssetPlan(
 data class NormalizedPoint(val x: Float, val y: Float)
 
 @Serializable
-enum class JointName {
-    ROOT, PELVIS, SPINE, CHEST, NECK, HEAD,
-    LEFT_SHOULDER, LEFT_ELBOW, LEFT_WRIST, LEFT_HAND,
-    RIGHT_SHOULDER, RIGHT_ELBOW, RIGHT_WRIST, RIGHT_HAND,
-    LEFT_HIP, LEFT_KNEE, LEFT_ANKLE, LEFT_FOOT,
-    RIGHT_HIP, RIGHT_KNEE, RIGHT_ANKLE, RIGHT_FOOT
+enum class JointName(val expectedParent: JointName?) {
+    ROOT(null),
+    PELVIS(ROOT), SPINE(PELVIS), CHEST(SPINE), NECK(CHEST), HEAD(NECK),
+    LEFT_SHOULDER(CHEST), LEFT_ELBOW(LEFT_SHOULDER), LEFT_WRIST(LEFT_ELBOW), LEFT_HAND(LEFT_WRIST),
+    RIGHT_SHOULDER(CHEST), RIGHT_ELBOW(RIGHT_SHOULDER), RIGHT_WRIST(RIGHT_ELBOW), RIGHT_HAND(RIGHT_WRIST),
+    LEFT_HIP(PELVIS), LEFT_KNEE(LEFT_HIP), LEFT_ANKLE(LEFT_KNEE), LEFT_FOOT(LEFT_ANKLE),
+    RIGHT_HIP(PELVIS), RIGHT_KNEE(RIGHT_HIP), RIGHT_ANKLE(RIGHT_KNEE), RIGHT_FOOT(RIGHT_ANKLE)
 }
 
 @Serializable
