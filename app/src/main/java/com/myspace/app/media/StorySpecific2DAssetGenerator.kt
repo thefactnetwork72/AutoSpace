@@ -153,12 +153,10 @@ class StorySpecific2DAssetGenerator {
     }
 
     private fun validateSvg(svg: String, sceneId: String, assetId: String) {
-        require(isSafeSvg(svg)) {
-            "Asset $assetId in scene $sceneId is not a complete safe SVG document."
+        SafeInlineSvgValidator.failureReason(svg)?.let { reason ->
+            throw IllegalArgumentException("Scene $sceneId, asset $assetId: $reason")
         }
     }
-
-    private fun isSafeSvg(source: String): Boolean = SafeInlineSvgValidator.isSafe(source)
 
     private fun safeSegment(value: String): String {
         val safe = value.replace(Regex("[^A-Za-z0-9_-]"), "_").take(64)
