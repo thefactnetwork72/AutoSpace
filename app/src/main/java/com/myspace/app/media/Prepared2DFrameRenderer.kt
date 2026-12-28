@@ -71,7 +71,8 @@ class Prepared2DFrameRenderer {
                 // Contact correction is distributed across shoulder, elbow, wrist and
                 // hand so the hand does not detach from the forearm when reaching a prop.
                 val pose = if (sampledPose != null && characterLayer && mappedJoint != null && track != null) {
-                    synchronizeArmContact(scene, track, sampledPose, timeMs)
+                    val armPose = synchronizeArmContact(scene, track, sampledPose, timeMs)
+                    synchronizeLegContact(scene, track, armPose, timeMs)
                 } else sampledPose
                 if (pose != null && track != null && characterLayer) {
                     if (track.joint != JointName.ROOT && mappedJoint != null) {
@@ -140,7 +141,11 @@ class Prepared2DFrameRenderer {
                         layer.pivot.x + layerOffsetX / scene.canvasWidth,
                         layer.pivot.y + layerOffsetY / scene.canvasHeight
                     )
-                    val objectContacts = scene.contacts.filter { it.objectAssetId == layer.assetId }
+                    // STEP_ON anchors describe a supporting surface; the platform
+                    // must remain stationary while the character foot is solved to it.
+                    val objectContacts = scene.contacts.filter {
+                        it.objectAssetId == layer.assetId && it.contactType != ContactType.STEP_ON
+                    }
                     val objectPosition = applyPropContact(animatedPivot, objectContacts, timeMs)
                     val targetX = objectPosition.x * scene.canvasWidth
                     val targetY = objectPosition.y * scene.canvasHeight
@@ -293,6 +298,40 @@ class Prepared2DFrameRenderer {
                 pose.position.y + correctionY
             )
         )
+    }
+
+    /**
+     * Distributes STEP_ON foot correction through the hip, knee, ankle and foot
+     * so the planted foot reaches its support point without a disconnected leg.
+     */
+    private fun synchronizeLegContact(
+        scene: SceneAnimationPlan,
+        track: JointTrackPlan,
+        pose: Pose,
+        timeMs: Long
+    ): Pose {
+        val footAndWeight = when (track.joint) {
+            JointName.LEFT_HIP -> JointName.LEFT_FOOT to 0.15f
+            JointName.LEFT_KNEE -> JointName.LEFT_FOOT to 0.25f
+            JointName.LEFT_ANKLE -> JointName.LEFT_FOOT to 0.30f
+            JointName.LEFT_FOOT -> JointName.LEFT_FOOT to 0.30f
+            JointName.RIGHT_HIP -> JointName.RIGHT_FOOT to 0.15f
+            JointName.RIGHT_KNEE -> JointName.RIGHT_FOOT to 0.25f
+            JointName.RIGHT_ANKLE -> JointName.RIGHT_FOOT to 0.30f
+            JointName.RIGHT_FOOT -> JointName.RIGHT_FOOT to 0.30f
+            else -> return pose
+        }
+        val (footJoint, weight) = footAndWeight
+        val footTrack = scene.actionTracks.firstOrNull { it.joint == footJoint } ?: return pose
+        val basePose = sample(footTrack.keyframes, timeMs) ?: return pose
+        val events = scene.contacts.filter {
+            it.characterJoint == footJoint && it.contactType == ContactType.STEP_ON
+        }
+        if (events.isEmpty()) return pose
+        val contactPose = applyJointContact(scene, basePose, footTrack, footJoint, events, timeMs)
+        val dx = (contactPose.position.x - basePose.position.x) * weight
+        val dy = (contactPose.position.y - basePose.position.y) * weight
+        return pose.copy(position = NormalizedPoint(pose.position.x + dx, pose.position.y + dy))
     }
 
     private fun applyJointContact(
