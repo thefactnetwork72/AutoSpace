@@ -72,7 +72,8 @@ class Prepared2DFrameRenderer {
                 // hand so the hand does not detach from the forearm when reaching a prop.
                 val pose = if (sampledPose != null && characterLayer && mappedJoint != null && track != null) {
                     val armPose = synchronizeArmContact(scene, track, sampledPose, timeMs)
-                    synchronizeLegContact(scene, track, armPose, timeMs)
+                    val legPose = synchronizeLegContact(scene, track, armPose, timeMs)
+                    synchronizeGaitRotation(scene, track, legPose, timeMs)
                 } else sampledPose
                 if (pose != null && track != null && characterLayer) {
                     if (track.joint != JointName.ROOT && mappedJoint != null) {
@@ -83,7 +84,10 @@ class Prepared2DFrameRenderer {
                             val sampledParentPose = sample(parentTrack.keyframes, timeMs)
                             val parentPose = sampledParentPose?.let {
                                 val armSynchronized = synchronizeArmContact(scene, parentTrack, it, timeMs)
-                                synchronizeLegContact(scene, parentTrack, armSynchronized, timeMs)
+                                val legSynchronized = synchronizeLegContact(
+                                    scene, parentTrack, armSynchronized, timeMs
+                                )
+                                synchronizeGaitRotation(scene, parentTrack, legSynchronized, timeMs)
                             }
                             if (parentPose != null) {
                                 val parentInitial = parentTrack.keyframes.minByOrNull { it.timeMs }
@@ -409,6 +413,74 @@ class Prepared2DFrameRenderer {
             touchdown.position.x - currentFootPose.position.x - ancestorDx,
             touchdown.position.y - currentFootPose.position.y - ancestorDy
         )
+    }
+
+    /**
+     * Adds a restrained gait correction on top of authored joint animation:
+     * knee flex is emphasized during swing/landing, while ankle and foot rotations
+     * ease toward their authored ground-contact angle as the sole settles.
+     */
+    private fun synchronizeGaitRotation(
+        scene: SceneAnimationPlan,
+        track: JointTrackPlan,
+        pose: Pose,
+        timeMs: Long
+    ): Pose {
+        val footJoint = when (track.joint) {
+            JointName.LEFT_KNEE, JointName.LEFT_ANKLE, JointName.LEFT_FOOT ->
+                JointName.LEFT_FOOT
+            JointName.RIGHT_KNEE, JointName.RIGHT_ANKLE, JointName.RIGHT_FOOT ->
+                JointName.RIGHT_FOOT
+            else -> return pose
+        }
+        val footTrack = scene.actionTracks.firstOrNull { it.joint == footJoint } ?: return pose
+        val frames = footTrack.keyframes.sortedBy { it.timeMs }
+        if (frames.size < 3) return pose
+        val minY = frames.minOf { it.position.y }
+        val maxY = frames.maxOf { it.position.y }
+        val range = maxY - minY
+        if (range < 0.004f) return pose
+
+        val footPose = sample(frames, timeMs) ?: return pose
+        val lift = ((maxY - footPose.position.y) / range).coerceIn(0f, 1f)
+        val groundThreshold = maxY - maxOf(0.0025f, range * 0.16f)
+        val groundedFrames = frames.filter { it.position.y >= groundThreshold }
+        val stanceFrame = groundedFrames.minByOrNull {
+            kotlin.math.abs(it.timeMs - timeMs)
+        }
+        val groundAmount = ((footPose.position.y - (minY + range * 0.55f)) /
+            (range * 0.45f)).coerceIn(0f, 1f)
+
+        if (track.joint == JointName.LEFT_KNEE || track.joint == JointName.RIGHT_KNEE) {
+            val previous = frames.lastOrNull { it.timeMs <= timeMs }
+            val next = frames.firstOrNull { it.timeMs > timeMs }
+            val descending = previous != null && next != null &&
+                next.position.y > previous.position.y
+            val landingFlex = if (descending) groundAmount else 0f
+            val initial = track.keyframes.minByOrNull { it.timeMs } ?: return pose
+            val authoredBend = interpolateAngle(initial.rotationDegrees, pose.rotationDegrees, 1f) -
+                initial.rotationDegrees
+            val amplification = 1f + 0.16f * lift + 0.18f * landingFlex
+            return pose.copy(
+                rotationDegrees = initial.rotationDegrees + authoredBend * amplification
+            )
+        }
+
+        if (track.joint == JointName.LEFT_ANKLE || track.joint == JointName.RIGHT_ANKLE ||
+            track.joint == JointName.LEFT_FOOT || track.joint == JointName.RIGHT_FOOT
+        ) {
+            if (stanceFrame == null || groundAmount <= 0f) return pose
+            val stancePose = sample(track.keyframes, stanceFrame.timeMs) ?: return pose
+            val settle = (groundAmount * 0.82f).coerceIn(0f, 0.82f)
+            return pose.copy(
+                rotationDegrees = interpolateAngle(
+                    pose.rotationDegrees,
+                    stancePose.rotationDegrees,
+                    settle
+                )
+            )
+        }
+        return pose
     }
 
     private fun applyJointContact(
