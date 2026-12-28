@@ -141,7 +141,9 @@ Keep output compact but drawable. Never omit a required layer or invent an actio
                     ) throw IOException("Scene ${scene.optString("sceneId")} contains an invalid or unsafe SVG layer.")
                 }
             }
-            raw
+            // Return normalized JSON: callers parse this as a JSONObject.
+            // Returning the original fenced/prefaced model text breaks that parse.
+            root.toString()
         }
     }
 
