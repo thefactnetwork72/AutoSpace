@@ -46,7 +46,8 @@ data class SceneAnimationPlan(
     val contacts: List<ObjectContactPlan>,
     val camera: CameraTrackPlan,
     val narrationCues: List<NarrationCuePlan>,
-    val preparedAssetManifest: List<PreparedAssetRef>
+    val preparedAssetManifest: List<PreparedAssetRef>,
+    val layerTracks: List<LayerMotionTrackPlan> = emptyList()
 ) {
     fun validate(): List<String> = buildList {
         if (sceneId.isBlank()) add("Scene id is missing.")
@@ -153,6 +154,26 @@ data class SceneAnimationPlan(
         if (camera.keyframes.any { !it.zoom.isFinite() || it.zoom !in 0.25f..4f || !it.rotationDegrees.isFinite() }) {
             add("Camera contains invalid zoom or rotation values.")
         }
+        val nonCharacterAssetIds = (environment + props).map { it.assetId }.toSet()
+        if (layerTracks.map { it.assetId }.distinct().size != layerTracks.size) {
+            add("A visual layer must have at most one independent motion track.")
+        }
+        layerTracks.forEach { track ->
+            if (track.assetId !in nonCharacterAssetIds) {
+                add("Layer motion track references an unknown environment or prop asset.")
+            }
+            if (track.keyframes.size < 3) add("Layer motion track for '${track.assetId}' needs at least three keyframes.")
+            if (track.keyframes.any { it.timeMs !in 0L..durationMs }) {
+                add("Layer motion track for '${track.assetId}' has a keyframe outside the scene.")
+            }
+            if (track.keyframes.zipWithNext().any { (a, b) -> b.timeMs <= a.timeMs }) {
+                add("Layer motion track for '${track.assetId}' keyframes are not strictly ordered.")
+            }
+            if (track.keyframes.any { frame ->
+                !frame.rotationDegrees.isFinite() || !frame.scaleX.isFinite() || !frame.scaleY.isFinite() ||
+                    frame.scaleX !in 0.05f..10f || frame.scaleY !in 0.05f..10f
+            }) add("Layer motion track for '${track.assetId}' contains invalid rotation or scale values.")
+        }
         val trackIds = actionTracks.map { it.trackId }.toSet()
         if (narrationCues.any { cue ->
             cue.startMs < 0L || cue.endMs > durationMs || cue.endMs <= cue.startMs ||
@@ -191,6 +212,12 @@ enum class JointName(val expectedParent: JointName?) {
     LEFT_HIP(PELVIS), LEFT_KNEE(LEFT_HIP), LEFT_ANKLE(LEFT_KNEE), LEFT_FOOT(LEFT_ANKLE),
     RIGHT_HIP(PELVIS), RIGHT_KNEE(RIGHT_HIP), RIGHT_ANKLE(RIGHT_KNEE), RIGHT_FOOT(RIGHT_ANKLE)
 }
+
+@Serializable
+data class LayerMotionTrackPlan(
+    val assetId: String,
+    val keyframes: List<JointKeyframePlan>
+)
 
 @Serializable
 data class JointTrackPlan(
