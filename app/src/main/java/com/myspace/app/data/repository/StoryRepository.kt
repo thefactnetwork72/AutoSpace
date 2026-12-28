@@ -76,7 +76,17 @@ class StoryRepository @Inject constructor(
         val designedScenes = JSONArray()
         scenes.forEachIndexed { index, scene ->
             onStep("Designing 2D scene ${index + 1} of ${scenes.size}")
-            val sceneResponse = JSONObject(visualDesigner.design(key, listOf(scene)))
+            val firstAttempt = try {
+                visualDesigner.design(key, listOf(scene))
+            } catch (error: Exception) {
+                val reason = error.message.orEmpty()
+                val recoverableJsonFailure = reason.contains("could not be parsed as JSON", ignoreCase = true) ||
+                    reason.contains("did not contain a JSON object", ignoreCase = true)
+                if (!recoverableJsonFailure) throw error
+                onStep("Retrying compact 2D design for scene ${scene.id}")
+                visualDesigner.design(key, listOf(scene), compactOutput = true)
+            }
+            val sceneResponse = JSONObject(firstAttempt)
             val sceneDesigns = sceneResponse.optJSONArray("scenes")
                 ?: throw IllegalStateException("Gemini returned no visual design for scene ${scene.id}.")
             if (sceneDesigns.length() != 1 ||
