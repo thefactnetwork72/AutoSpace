@@ -170,8 +170,8 @@ Keep output compact but drawable. Never omit a required layer or invent an actio
         val unsafeMarkup = listOf(
             Regex("""(?is)<\s*!\s*(?:DOCTYPE|ENTITY)\b"""),
             Regex("""(?is)</?\s*(?:script|image|foreignObject|style)\b"""),
-            Regex("""(?is)\b(?:href|xlink:href)\s*=\s*(['"])\s*(?:https?:|file:|data:|//)"""),
-            Regex("""(?is)url\(\s*(['"]?)\s*(?:https?:|file:|data:|//)"""),
+            Regex("""(?is)\b(?:href|xlink:href)\s*=\s*(['"]?)\s*(?:https?:|file:|data:|javascript:|//)"""),
+            Regex("""(?is)url\(\s*(['"]?)\s*(?:https?:|file:|data:|javascript:|//)"""),
             Regex("""(?i)\bon[a-z][a-z0-9_-]*\s*=""")
         )
         return unsafeMarkup.none { it.containsMatchIn(markup) }
