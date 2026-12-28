@@ -37,6 +37,7 @@ class GeminiVisualDesignImporter(
                 val environmentLayers = layers(design.getJSONArray("environmentLayers"))
                 val props = layers(design.optJSONArray("props") ?: JSONArray())
                 val parsedTracks = tracks(design.getJSONArray("actionTracks"), duration)
+                val layerTracks = layerTracks(design.optJSONArray("layerTracks") ?: JSONArray(), duration)
                 val contacts = contacts(design.optJSONArray("contacts") ?: JSONArray(), duration)
                 val jointsArray = design.getJSONArray("joints")
                 val declaredJoints = enumList(jointsArray)
@@ -166,7 +167,8 @@ class GeminiVisualDesignImporter(
                     actionTracks = tracks,
                     contacts = contacts,
                     camera = camera,
-                    narrationCues = cues
+                    narrationCues = cues,
+                    layerTracks = layerTracks
                 )
             }
             return assetGenerator.prepare(
@@ -223,6 +225,40 @@ class GeminiVisualDesignImporter(
                 trackId = item.getString("trackId"),
                 joint = enumValue<JointName>(item.getString("joint")),
                 parent = item.optString("parent").takeIf { it.isNotBlank() && it != "null" }?.let { enumValue<JointName>(it) },
+                keyframes = parsedFrames
+            )
+        }
+
+    private fun layerTracks(array: JSONArray, duration: Long): List<LayerMotionTrackPlan> =
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            val frames = item.getJSONArray("keyframes")
+            require(frames.length() >= 3) {
+                "Layer motion track ${item.optString("assetId")} needs at least three keyframes."
+            }
+            val parsedFrames = (0 until frames.length()).map { frameIndex ->
+                val frame = frames.getJSONObject(frameIndex)
+                val time = frame.getLong("timeMs")
+                require(time in 0L..duration) { "Layer motion keyframe is outside the scene." }
+                val rotation = frame.optDouble("rotationDegrees", 0.0).toFloat()
+                val scaleX = frame.optDouble("scaleX", 1.0).toFloat()
+                val scaleY = frame.optDouble("scaleY", 1.0).toFloat()
+                require(rotation.isFinite() && scaleX.isFinite() && scaleY.isFinite() &&
+                    scaleX in 0.05f..10f && scaleY in 0.05f..10f
+                ) { "Layer motion track contains invalid rotation or scale values." }
+                JointKeyframePlan(
+                    timeMs = time,
+                    position = point(frame.getJSONObject("position")),
+                    rotationDegrees = rotation,
+                    scaleX = scaleX,
+                    scaleY = scaleY
+                )
+            }
+            require(parsedFrames.zipWithNext().all { (first, second) -> second.timeMs > first.timeMs }) {
+                "Layer motion keyframes must be in strictly increasing time order."
+            }
+            LayerMotionTrackPlan(
+                assetId = item.getString("assetId"),
                 keyframes = parsedFrames
             )
         }
