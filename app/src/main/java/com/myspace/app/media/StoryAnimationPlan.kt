@@ -185,15 +185,18 @@ data class SceneAnimationPlan(
             if (contact.characterJoint !in tracksByJoint) {
                 add("Object contact joint '${contact.characterJoint}' has no matching animation track.")
             }
-            if (contact.characterJoint !in setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)) {
-                add("Object contact must use a hand joint; use foot joints only for STEP_ON.")
+            val validContactJoints = if (contact.contactType == ContactType.STEP_ON) {
+                setOf(JointName.LEFT_FOOT, JointName.RIGHT_FOOT)
+            } else {
+                setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
             }
-            if (contact.contactType == ContactType.STEP_ON &&
-                contact.characterJoint !in setOf(JointName.LEFT_FOOT, JointName.RIGHT_FOOT)
-            ) add("STEP_ON contact must use a foot joint.")
-            if (contact.contactType != ContactType.STEP_ON &&
-                contact.characterJoint !in setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
-            ) add("Hand-object contact must use LEFT_HAND or RIGHT_HAND.")
+            if (contact.characterJoint !in validContactJoints) {
+                add(if (contact.contactType == ContactType.STEP_ON) {
+                    "STEP_ON contact must use a foot joint."
+                } else {
+                    "Hand-object contact must use LEFT_HAND or RIGHT_HAND."
+                })
+            }
             if (props.none { prop -> prop.assetId == contact.objectAssetId }) {
                 add("Object contact references a missing prop asset.")
             }
