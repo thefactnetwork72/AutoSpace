@@ -69,6 +69,31 @@ data class SceneAnimationPlan(
         (character.layers + environment + props).forEach {
             if (it.assetId !in manifestIds) add("Layer asset '${it.assetId}' is not in the prepared manifest.")
         }
+        val animatableAssetIds = (environment + props).map { it.assetId }.toSet()
+        if (layerTracks.any { it.assetId.isBlank() }) add("A layer motion track has a blank asset id.")
+        if (layerTracks.map { it.assetId }.distinct().size != layerTracks.size) {
+            add("Each environment or prop layer can have only one motion track.")
+        }
+        layerTracks.forEach { track ->
+            if (track.assetId !in animatableAssetIds) {
+                add("Layer motion track references an unknown environment or prop asset '${track.assetId}'.")
+            }
+            if (track.keyframes.size < 3) {
+                add("Layer motion track '${track.assetId}' needs at least three keyframes.")
+            }
+            if (track.keyframes.any { it.timeMs !in 0L..durationMs }) {
+                add("Layer motion track '${track.assetId}' has a keyframe outside the scene.")
+            }
+            if (track.keyframes.zipWithNext().any { (a, b) -> b.timeMs <= a.timeMs }) {
+                add("Layer motion track '${track.assetId}' keyframes are not strictly ordered.")
+            }
+            if (track.keyframes.any { frame ->
+                !frame.position.x.isFinite() || !frame.position.y.isFinite() ||
+                    frame.position.x !in 0f..1f || frame.position.y !in 0f..1f ||
+                    !frame.rotationDegrees.isFinite() || !frame.scaleX.isFinite() || !frame.scaleY.isFinite() ||
+                    frame.scaleX !in 0.05f..10f || frame.scaleY !in 0.05f..10f
+            }) add("Layer motion track '${track.assetId}' contains invalid transform values.")
+        }
         if (actionTracks.map { it.trackId }.distinct().size != actionTracks.size) {
             add("Action track ids must be unique.")
         }
