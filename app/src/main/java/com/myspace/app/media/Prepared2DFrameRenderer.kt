@@ -442,6 +442,30 @@ class Prepared2DFrameRenderer {
         if (range < 0.004f) return pose
 
         val footPose = sample(frames, timeMs) ?: return pose
+
+        // Apply gait-only articulation when the body is actually travelling and
+        // the opposite foot also has a lift/plant cycle. This avoids treating a
+        // stationary leg raise or an isolated pose change as a walk cycle.
+        val rootTrack = scene.actionTracks.firstOrNull { it.joint == JointName.ROOT }
+            ?: return pose
+        val rootStart = rootTrack.keyframes.minByOrNull { it.timeMs } ?: return pose
+        val rootNow = sample(rootTrack.keyframes, timeMs) ?: return pose
+        val rootTravel = kotlin.math.abs(rootNow.position.x - rootStart.position.x) +
+            kotlin.math.abs(rootNow.position.y - rootStart.position.y)
+        if (rootTravel < 0.0015f) return pose
+        val oppositeJoint = if (footJoint == JointName.LEFT_FOOT) {
+            JointName.RIGHT_FOOT
+        } else {
+            JointName.LEFT_FOOT
+        }
+        val oppositeTrack = scene.actionTracks.firstOrNull { it.joint == oppositeJoint }
+            ?: return pose
+        val oppositeFrames = oppositeTrack.keyframes
+        if (oppositeFrames.size < 3) return pose
+        val oppositeRange = oppositeFrames.maxOf { it.position.y } -
+            oppositeFrames.minOf { it.position.y }
+        if (oppositeRange < 0.004f) return pose
+
         val lift = ((maxY - footPose.position.y) / range).coerceIn(0f, 1f)
         val groundThreshold = maxY - maxOf(0.0025f, range * 0.16f)
         val groundedFrames = frames.filter { it.position.y >= groundThreshold }
