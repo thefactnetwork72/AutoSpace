@@ -24,7 +24,8 @@ class StorySpecific2DAssetGenerator {
         val actionTracks: List<JointTrackPlan>,
         val contacts: List<ObjectContactPlan>,
         val camera: CameraTrackPlan,
-        val narrationCues: List<NarrationCuePlan>
+        val narrationCues: List<NarrationCuePlan>,
+        val layerTracks: List<LayerMotionTrackPlan> = emptyList()
     )
 
     data class VectorLayerSpec(
@@ -123,7 +124,8 @@ class StorySpecific2DAssetGenerator {
                 narrationCues = scene.narrationCues.ifEmpty {
                     listOf(NarrationCuePlan(0L, scene.durationMs, scene.narration, scene.actionTracks.map { it.trackId }))
                 },
-                preparedAssetManifest = manifest
+                preparedAssetManifest = manifest,
+                layerTracks = scene.layerTracks
             )
         }
 
