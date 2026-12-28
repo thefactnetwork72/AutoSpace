@@ -68,11 +68,25 @@ data class SceneAnimationPlan(
         (character.layers + environment + props).forEach {
             if (it.assetId !in manifestIds) add("Layer asset '${it.assetId}' is not in the prepared manifest.")
         }
+        if (actionTracks.map { it.trackId }.distinct().size != actionTracks.size) {
+            add("Action track ids must be unique.")
+        }
+        if (actionTracks.none { it.joint == JointName.ROOT && it.parent == null }) {
+            add("A root animation track with no parent is required.")
+        }
         actionTracks.forEach { track ->
-            if (track.keyframes.isEmpty()) add("Action track '${track.trackId}' has no keyframes.")
+            if (track.trackId.isBlank()) add("An action track id is blank.")
+            if (track.keyframes.size < 3) add("Action track '${track.trackId}' needs at least three keyframes.")
             if (track.keyframes.any { it.timeMs !in 0L..durationMs }) {
                 add("Action track '${track.trackId}' has a keyframe outside the scene.")
             }
+            if (track.keyframes.zipWithNext().any { (a, b) -> b.timeMs <= a.timeMs }) {
+                add("Action track '${track.trackId}' keyframes are not strictly ordered.")
+            }
+            if (track.keyframes.any { frame ->
+                !frame.rotationDegrees.isFinite() || !frame.scaleX.isFinite() || !frame.scaleY.isFinite() ||
+                    frame.scaleX !in 0.05f..10f || frame.scaleY !in 0.05f..10f
+            }) add("Action track '${track.trackId}' contains invalid rotation or scale values.")
         }
         if (actionTracks.map { it.joint }.distinct().size != actionTracks.size) {
             add("Each character joint must have exactly one action track.")
@@ -104,11 +118,21 @@ data class SceneAnimationPlan(
         contacts.forEach {
             if (it.timeMs !in 0L..durationMs) add("Object contact is outside the scene timeline.")
             if (it.characterJoint !in JointName.entries) add("Object contact has an invalid joint.")
+            if (props.none { prop -> prop.assetId == it.objectAssetId }) add("Object contact references a missing prop asset.")
         }
+        if (camera.keyframes.size < 2) add("Camera needs at least two keyframes.")
         if (camera.keyframes.any { it.timeMs !in 0L..durationMs }) add("Camera keyframe is outside the scene.")
-        if (narrationCues.any { it.startMs < 0L || it.endMs > durationMs || it.endMs <= it.startMs }) {
-            add("Narration cue timing is invalid.")
+        if (camera.keyframes.zipWithNext().any { (a, b) -> b.timeMs <= a.timeMs }) {
+            add("Camera keyframes are not strictly ordered.")
         }
+        if (camera.keyframes.any { !it.zoom.isFinite() || it.zoom !in 0.25f..4f || !it.rotationDegrees.isFinite() }) {
+            add("Camera contains invalid zoom or rotation values.")
+        }
+        val trackIds = actionTracks.map { it.trackId }.toSet()
+        if (narrationCues.any { cue ->
+            cue.startMs < 0L || cue.endMs > durationMs || cue.endMs <= cue.startMs ||
+                cue.text.isBlank() || cue.relatedActionTrackIds.any { it !in trackIds }
+        }) add("Narration cue timing, text, or action-track references are invalid.")
     }
 }
 
