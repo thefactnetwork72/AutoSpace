@@ -27,7 +27,7 @@ class Gemini2DVisualDesigner @Inject constructor() {
         .callTimeout(240, TimeUnit.SECONDS)
         .build()
 
-    suspend fun design(apiKey: String, scenes: List<Scene>): String = withContext(Dispatchers.IO) {
+    suspend fun design(apiKey: String, scenes: List<Scene>, compactOutput: Boolean = false): String = withContext(Dispatchers.IO) {
         require(apiKey.isNotBlank()) { "Gemini API key is missing." }
         require(scenes.isNotEmpty()) { "There are no scenes to design." }
 
@@ -59,10 +59,11 @@ Every non-null actionTrack.parent MUST reference another joint that has its own 
 Each scene needs non-empty characterLayers, environmentLayers, and actionTracks. Props may be empty only if no prop is involved. Do not reuse generic character or environment SVG across unrelated scenes; maintain continuity by redrawing consistent assets.
 Keep output compact but drawable. Never omit a required layer or invent an action. The narration, physicalAction, SVG composition, contacts, and joint tracks must depict the same exact event.
 """.trimIndent()
+        val effectivePrompt = if (compactOutput) systemPrompt + "\n\nCOMPACT RETRY MODE (MANDATORY): Return the same complete JSON schema, but aggressively minimize output size. Keep only essential character layers needed for the narrated action (HEAD, CHEST, both arms/hands and both legs/feet; combine parts only if it does not prevent the narrated action). Use at most 3 environment layers and 3 prop layers. Every SVG must be a compact, complete SVG document under 1200 characters, using a few simple path/circle/rect elements and the same 720x1280 viewBox. No decorative detail, whitespace, comments, or redundant attributes. Keep all required action tracks, contacts, camera keyframes, and narration cues. Never abbreviate keys or omit SVG closing tags. Output one complete JSON object only." else systemPrompt
         val body = JSONObject().apply {
-            put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
+            put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", effectivePrompt))))
             put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Create the complete story-specific 2D vector animation design for these chronological scenes. Return one JSON object only.\n" + sceneInput)))))
-            put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", 0.35).put("maxOutputTokens", 65536))
+            put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", if (compactOutput) 0.2 else 0.25).put("maxOutputTokens", if (compactOutput) 32768 else 65536))
         }
         val request = Request.Builder()
             .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent")
@@ -116,8 +117,10 @@ Keep output compact but drawable. Never omit a required layer or invent an actio
                     else -> " The response may contain malformed JSON or an incomplete SVG string."
                 }
                 val preview = raw.take(180).replace(Regex("\\s+"), " ")
+                val tail = raw.takeLast(100).replace(Regex("\\s+"), " ")
+                val responseChars = responseTextContent.length
                 throw IOException(
-                    "Gemini visual-design response could not be parsed as JSON.$hint Response starts with: $preview",
+                    "Gemini visual-design response could not be parsed as JSON.$hint finishReason=${finishReason.ifBlank { "UNKNOWN" }}, responseChars=$responseChars, start=$preview, end=$tail",
                     error
                 )
             }
