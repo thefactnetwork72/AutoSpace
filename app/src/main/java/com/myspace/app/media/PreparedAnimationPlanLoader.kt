@@ -71,23 +71,25 @@ class PreparedAnimationPlanLoader(
     }
 
     private fun validateSvg(file: File, sceneId: String, assetId: String) {
-        val svg = file.readText(Charsets.UTF_8).trim()
-        require(svg.startsWith("<svg", ignoreCase = true) &&
-            svg.endsWith("</svg>", ignoreCase = true)) {
-            "Scene $sceneId: asset $assetId is not a complete SVG document."
+        require(isSafeSvg(file.readText(Charsets.UTF_8))) {
+            "Scene $sceneId: asset $assetId is not a complete safe SVG document."
         }
-        val forbidden = listOf(
-            "<script", "javascript:", "file://", "<!entity", "<!doctype",
-            "<image", "foreignObject"
+    }
+
+    private fun isSafeSvg(source: String): Boolean {
+        val normalized = source.removePrefix("\uFEFF").trim()
+        val markup = normalized.replace(Regex("""(?s)<!--.*?-->"""), "").trim()
+        val startsWithSvg = Regex("""(?is)^(?:<\?xml\b[^?]*\?>\s*)*<svg\b""").containsMatchIn(markup)
+        val endsWithSvg = Regex("""(?is)</svg\s*>\s*$""").containsMatchIn(markup)
+        if (!startsWithSvg || !endsWithSvg) return false
+        val unsafeMarkup = listOf(
+            Regex("""(?is)<\s*!\s*(?:DOCTYPE|ENTITY)\b"""),
+            Regex("""(?is)</?\s*(?:script|image|foreignObject|style)\b"""),
+            Regex("""(?is)\b(?:href|xlink:href)\s*=\s*(['"])\s*(?:https?:|file:|data:|//)"""),
+            Regex("""(?is)url\(\s*(['"]?)\s*(?:https?:|file:|data:|//)"""),
+            Regex("""(?i)\bon[a-z][a-z0-9_-]*\s*=""")
         )
-        val externalReference = Regex(
-            """(?:href\s*=\s*["']https?://|url\(\s*["']?https?://)""",
-            RegexOption.IGNORE_CASE
-        )
-        require(forbidden.none { svg.contains(it, ignoreCase = true) } &&
-            !externalReference.containsMatchIn(svg)) {
-            "Scene $sceneId: asset $assetId contains active or external SVG content."
-        }
+        return unsafeMarkup.none { it.containsMatchIn(markup) }
     }
 
     private fun sha256(file: File): String {
