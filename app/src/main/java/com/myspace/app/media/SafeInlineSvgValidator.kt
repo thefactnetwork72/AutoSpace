@@ -33,7 +33,6 @@ object SafeInlineSvgValidator {
         return try {
             val parser = parserFactory().apply {
                 setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
-                setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
                 setInput(StringReader(normalized))
             }
             var rootSeen = false
