@@ -62,8 +62,24 @@ class GeminiVisualDesignImporter(
                 require(tracks.all { it.joint in joints && (it.parent == null || it.parent in joints) }) {
                     "Scene ${source.id} has a track referencing a joint absent from its character rig."
                 }
-                require(contacts.all { it.characterJoint in joints && props.any { prop -> prop.assetId == it.objectAssetId } }) {
-                    "Scene ${source.id} has a contact referencing a missing joint or prop asset."
+                val characterLayerJoints = characterLayers.mapNotNull { layer ->
+                    runCatching {
+                        enumValue<JointName>(
+                            layer.layerName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_')
+                        )
+                    }.getOrNull()
+                }.toSet()
+                val requiredHands = setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
+                require(requiredHands.all { it in joints && it in characterLayerJoints && tracksByJointPlaceholder(it, parsedTracks) }) {
+                    "Scene ${source.id} must include matching LEFT_HAND and RIGHT_HAND character layers and animation tracks."
+                }
+                require(contacts.all { contact ->
+                    contact.characterJoint in joints &&
+                        contact.characterJoint in characterLayerJoints &&
+                        parsedTracks.any { it.joint == contact.characterJoint } &&
+                        props.any { prop -> prop.assetId == contact.objectAssetId }
+                }) {
+                    "Scene ${source.id} has an object contact without a matching animated hand/joint layer or prop asset."
                 }
                 require(tracks.map { it.trackId }.distinct().size == tracks.size) {
                     "Scene ${source.id} has duplicate action track IDs."
@@ -142,6 +158,8 @@ class GeminiVisualDesignImporter(
             throw IOException("Gemini visual design could not be converted into a complete 2D animation package: ${error.message}", error)
         }
     }
+
+    private fun tracksByJointPlaceholder(joint: JointName, tracks: List<JointTrackPlan>): Boolean = tracks.any { it.joint == joint }
 
     private fun layers(array: JSONArray): List<StorySpecific2DAssetGenerator.VectorLayerSpec> =
         (0 until array.length()).map { index ->
