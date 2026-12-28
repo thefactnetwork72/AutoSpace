@@ -1,6 +1,5 @@
 package com.myspace.app.media
 
-import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
