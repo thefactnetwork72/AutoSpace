@@ -76,21 +76,7 @@ class PreparedAnimationPlanLoader(
         }
     }
 
-    private fun isSafeSvg(source: String): Boolean {
-        val normalized = source.removePrefix("\uFEFF").trim()
-        val markup = normalized.replace(Regex("""(?s)<!--.*?-->"""), "").trim()
-        val startsWithSvg = Regex("""(?is)^(?:<\?xml\b[^?]*\?>\s*)*<svg\b""").containsMatchIn(markup)
-        val endsWithSvg = Regex("""(?is)</svg\s*>\s*$""").containsMatchIn(markup)
-        if (!startsWithSvg || !endsWithSvg) return false
-        val unsafeMarkup = listOf(
-            Regex("""(?is)<\s*!\s*(?:DOCTYPE|ENTITY)\b"""),
-            Regex("""(?is)</?\s*(?:script|image|foreignObject|style)\b"""),
-            Regex("""(?is)\b(?:href|xlink:href)\s*=\s*(['"]?)\s*(?:https?:|file:|data:|javascript:|//)"""),
-            Regex("""(?is)url\(\s*(['"]?)\s*(?:https?:|file:|data:|javascript:|//)"""),
-            Regex("""(?i)\bon[a-z][a-z0-9_-]*\s*=""")
-        )
-        return unsafeMarkup.none { it.containsMatchIn(markup) }
-    }
+    private fun isSafeSvg(source: String): Boolean = SafeInlineSvgValidator.isSafe(source)
 
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
