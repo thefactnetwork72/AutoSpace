@@ -46,8 +46,19 @@ class GeminiVisualDesignImporter(
                 // Keep Gemini's explicit motion, then fill only missing, non-moving
                 // skeleton joints with neutral tracks. This preserves hierarchy without
                 // forcing the model to invent 22 separate animations per scene.
-                val tracksByJointInput = parsedTracks.associateBy { it.joint }
-                require(tracksByJointInput.size == parsedTracks.size) {
+                val normalizedParsedTracks = parsedTracks.map { track ->
+                    // The rig hierarchy is fixed by JointName. If Gemini omits a
+                    // parent field, restore the known parent instead of rejecting
+                    // an otherwise valid action track. Explicit wrong parents remain
+                    // untouched and are rejected by the hierarchy validation below.
+                    if (track.parent == null && track.joint.expectedParent != null) {
+                        track.copy(parent = track.joint.expectedParent)
+                    } else {
+                        track
+                    }
+                }
+                val tracksByJointInput = normalizedParsedTracks.associateBy { it.joint }
+                require(tracksByJointInput.size == normalizedParsedTracks.size) {
                     "Scene ${source.id} has more than one action track for the same joint."
                 }
                 val neutralTimes = listOf(0L, duration / 2L, duration).distinct()
