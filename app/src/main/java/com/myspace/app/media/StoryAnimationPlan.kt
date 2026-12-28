@@ -59,8 +59,16 @@ data class SceneAnimationPlan(
         if (actionTracks.isEmpty()) add("Explicit 2D action tracks are missing.")
         if (camera.keyframes.isEmpty()) add("Camera timeline is missing.")
         if (preparedAssetManifest.isEmpty()) add("Prepared asset manifest is missing.")
-        val ids = (character.layers + environment + props).map { it.assetId }
+        val allLayers = character.layers + environment + props
+        val ids = allLayers.map { it.assetId }
         if (ids.any { it.isBlank() }) add("Every layer must have an asset id.")
+        allLayers.forEach { layer ->
+            if (!layer.pivot.x.isFinite() || !layer.pivot.y.isFinite() ||
+                layer.pivot.x !in 0f..1f || layer.pivot.y !in 0f..1f
+            ) {
+                add("Layer '${layer.layerName}' has an invalid normalized pivot; pivots must be finite and within the scene canvas.")
+            }
+        }
         if (ids.distinct().size != ids.size) add("Layer asset ids must be unique within a scene.")
         if (preparedAssetManifest.map { it.assetId }.distinct().size != preparedAssetManifest.size) {
             add("Prepared asset manifest contains duplicate ids.")
