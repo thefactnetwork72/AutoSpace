@@ -203,10 +203,17 @@ class Prepared2DFrameRenderer {
                 lerp(left.position.x, right.position.x),
                 lerp(left.position.y, right.position.y)
             ),
-            rotationDegrees = lerp(left.rotationDegrees, right.rotationDegrees),
+            rotationDegrees = interpolateAngle(left.rotationDegrees, right.rotationDegrees, t),
             scaleX = lerp(left.scaleX, right.scaleX),
             scaleY = lerp(left.scaleY, right.scaleY)
         )
+    }
+
+    /** Interpolates along the shortest angular path to avoid full spins at wraparound. */
+    private fun interpolateAngle(from: Float, to: Float, fraction: Float): Float {
+        val rawDelta = to - from
+        val shortestDelta = ((rawDelta % 360f) + 540f) % 360f - 180f
+        return from + shortestDelta * fraction.coerceIn(0f, 1f)
     }
 
     private fun JointKeyframePlan.toPose() = Pose(position, rotationDegrees, scaleX, scaleY)
@@ -413,7 +420,8 @@ class Prepared2DFrameRenderer {
         val rightIndex = frames.indexOfFirst { it.timeMs >= timeMs }.coerceAtLeast(1)
         val left = frames[rightIndex - 1]
         val right = frames[rightIndex]
-        val t = ((timeMs - left.timeMs).toFloat() / (right.timeMs - left.timeMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+        val linearT = ((timeMs - left.timeMs).toFloat() / (right.timeMs - left.timeMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+        val t = linearT * linearT * (3f - 2f * linearT)
         fun lerp(a: Float, b: Float) = a + (b - a) * t
         return CameraPose(
             NormalizedPoint(
@@ -421,7 +429,7 @@ class Prepared2DFrameRenderer {
                 lerp(left.center.y, right.center.y)
             ),
             lerp(left.zoom, right.zoom),
-            lerp(left.rotationDegrees, right.rotationDegrees)
+            interpolateAngle(left.rotationDegrees, right.rotationDegrees, t)
         )
     }
 
