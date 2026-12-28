@@ -326,9 +326,20 @@ class Prepared2DFrameRenderer {
             }
             if (release != null && timeMs >= release.timeMs - approachMs) {
                 val startPose = track?.let { sample(it.keyframes, release.timeMs) } ?: pose
-                val progress = ((timeMs - (release.timeMs - approachMs)).toFloat() / approachMs)
-                    .coerceIn(0f, 1f)
+                val transitionStart = (release.timeMs - approachMs).coerceAtLeast(latest.timeMs)
+                val progress = ((timeMs - transitionStart).toFloat() /
+                    (release.timeMs - transitionStart).coerceAtLeast(1L)).coerceIn(0f, 1f)
                 return pose.copy(position = blend(latest.targetPoint, startPose.position, progress))
+            }
+            // PUSH/PULL events after the first contact move the hand continuously
+            // between successive contact points instead of snapping at event time.
+            if (next != null && next.contactType != ContactType.RELEASE) {
+                val transitionStart = (next.timeMs - approachMs).coerceAtLeast(latest.timeMs)
+                if (timeMs >= transitionStart) {
+                    val progress = ((timeMs - transitionStart).toFloat() /
+                        (next.timeMs - transitionStart).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                    return pose.copy(position = blend(latest.targetPoint, next.targetPoint, progress))
+                }
             }
             return pose.copy(position = latest.targetPoint)
         }
@@ -374,9 +385,19 @@ class Prepared2DFrameRenderer {
                 it.timeMs > latest.timeMs && it.contactType == ContactType.RELEASE
             }
             if (release != null && timeMs >= release.timeMs - transitionMs) {
-                val progress = ((timeMs - (release.timeMs - transitionMs)).toFloat() / transitionMs)
-                    .coerceIn(0f, 1f)
+                val transitionStart = (release.timeMs - transitionMs).coerceAtLeast(latest.timeMs)
+                val progress = ((timeMs - transitionStart).toFloat() /
+                    (release.timeMs - transitionStart).coerceAtLeast(1L)).coerceIn(0f, 1f)
                 return blend(latest.targetPoint, originalPosition, progress)
+            }
+            // Keep the prop attached while PUSH/PULL contact points advance.
+            if (next != null && next.contactType != ContactType.RELEASE) {
+                val transitionStart = (next.timeMs - transitionMs).coerceAtLeast(latest.timeMs)
+                if (timeMs >= transitionStart) {
+                    val progress = ((timeMs - transitionStart).toFloat() /
+                        (next.timeMs - transitionStart).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                    return blend(latest.targetPoint, next.targetPoint, progress)
+                }
             }
             return latest.targetPoint
         }
