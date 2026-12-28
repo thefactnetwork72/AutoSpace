@@ -249,7 +249,7 @@ class GeminiVisualDesignImporter(
                 assetId = assetId,
                 layerName = layerName,
                 zIndex = item.getInt("zIndex"),
-                pivot = point(item.getJSONObject("pivot")),
+                pivot = point(item.getJSONObject("pivot"), "layer pivot"),
                 svgDocument = item.getString("svg")
             )
         }
@@ -275,9 +275,9 @@ class GeminiVisualDesignImporter(
                     // ROOT is an absolute canvas point (0..1). Child joints are
                     // local offsets from their rest pose and may be negative.
                     position = if (joint == JointName.ROOT) {
-                        point(frame.getJSONObject("position"))
+                        point(frame.getJSONObject("position"), "ROOT track keyframe " + frameIndex)
                     } else {
-                        localOffset(frame.getJSONObject("position"), item.optString("trackId"), joint)
+                        localOffset(frame.getJSONObject("position"), item.optString("trackId"), joint, frameIndex)
                     },
                     rotationDegrees = rotation,
                     scaleX = scaleX,
@@ -314,7 +314,7 @@ class GeminiVisualDesignImporter(
                 ) { "Layer motion track contains invalid rotation or scale values." }
                 JointKeyframePlan(
                     timeMs = time,
-                    position = point(frame.getJSONObject("position")),
+                    position = point(frame.getJSONObject("position"), "layer motion keyframe " + frameIndex),
                     rotationDegrees = rotation,
                     scaleX = scaleX,
                     scaleY = scaleY
@@ -338,7 +338,7 @@ class GeminiVisualDesignImporter(
                 characterJoint = enumValue(item.getString("characterJoint")),
                 objectAssetId = item.getString("objectAssetId"),
                 timeMs = time,
-                targetPoint = point(item.getJSONObject("targetPoint")),
+                targetPoint = point(item.getJSONObject("targetPoint"), "object contact targetPoint"),
                 contactType = enumValue(item.getString("contactType"))
             )
         }
@@ -357,7 +357,7 @@ class GeminiVisualDesignImporter(
             }
             CameraKeyframePlan(
                 timeMs = time,
-                center = point(frame.getJSONObject("center")),
+                center = point(frame.getJSONObject("center"), "camera keyframe " + index + " center"),
                 zoom = zoom,
                 rotationDegrees = rotation
             )
@@ -386,20 +386,42 @@ class GeminiVisualDesignImporter(
     private fun enumList(array: JSONArray): List<JointName> =
         (0 until array.length()).map { enumValue<JointName>(array.getString(it)) }.distinct()
 
-    private fun localOffset(value: JSONObject, trackId: String, joint: JointName): NormalizedPoint {
-        val x = value.getDouble("x").toFloat()
-        val y = value.getDouble("y").toFloat()
-        require(x.isFinite() && y.isFinite() && x in -1f..1f && y in -1f..1f) {
-            "Scene joint track $trackId ($joint) has a local offset outside -1..1 (x=$x, y=$y)."
+    internal fun localOffset(
+        value: JSONObject,
+        trackId: String,
+        joint: JointName,
+        frameIndex: Int = -1
+    ): NormalizedPoint {
+        val rawX = value.getDouble("x").toFloat()
+        val rawY = value.getDouble("y").toFloat()
+        require(rawX.isFinite() && rawY.isFinite()) {
+            "Joint track $trackId ($joint) has non-finite local coordinates at keyframe $frameIndex."
+        }
+        // Child-joint positions are signed offsets from rest pose, not absolute
+        // canvas coordinates. Never clamp negative values to the scene origin.
+        val (x, y) = when {
+            rawX in -1f..1f && rawY in -1f..1f -> rawX to rawY
+            rawX in -100f..100f && rawY in -100f..100f &&
+                (kotlin.math.abs(rawX) > 1f || kotlin.math.abs(rawY) > 1f) ->
+                (rawX / 100f) to (rawY / 100f)
+            rawX in -720f..720f && rawY in -1280f..1280f &&
+                (kotlin.math.abs(rawX) > 100f || kotlin.math.abs(rawY) > 100f) ->
+                (rawX / 720f) to (rawY / 1280f)
+            else -> throw IllegalArgumentException(
+                "Joint track $trackId ($joint) has unsupported local offset at keyframe $frameIndex (x=$rawX, y=$rawY); use signed normalized values -1..1."
+            )
+        }
+        require(x in -1f..1f && y in -1f..1f) {
+            "Joint track $trackId ($joint) local offset exceeds -1..1 at keyframe $frameIndex (x=$x, y=$y)."
         }
         return NormalizedPoint(x, y)
     }
 
-    private fun point(value: JSONObject): NormalizedPoint {
+    private fun point(value: JSONObject, context: String = "2D point"): NormalizedPoint {
         val rawX = value.getDouble("x").toFloat()
         val rawY = value.getDouble("y").toFloat()
         require(rawX.isFinite() && rawY.isFinite()) {
-            "2D coordinates must be finite numbers."
+            "$context must contain finite numeric coordinates."
         }
 
         // Gemini may occasionally return percentages (0..100) or 720x1280
@@ -415,7 +437,7 @@ class GeminiVisualDesignImporter(
                 // Repair only tiny floating-point overshoots; reject genuinely
                 // out-of-frame coordinates instead of silently distorting motion.
                 require(rawX in -0.02f..1.02f && rawY in -0.02f..1.02f) {
-                    "2D coordinates are outside the supported normalized, percentage, and 720x1280 canvas ranges (x=$rawX, y=$rawY)."
+                    "$context is outside supported normalized, percentage, and 720x1280 canvas ranges (x=$rawX, y=$rawY)."
                 }
                 rawX.coerceIn(0f, 1f) to rawY.coerceIn(0f, 1f)
             }
