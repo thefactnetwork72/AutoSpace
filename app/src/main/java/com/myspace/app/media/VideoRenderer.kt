@@ -53,7 +53,9 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         try {
             val timeline = narrationGenerator.createSceneTimeline(context, scenes, audio, null, language)
             // Generate mood music and scene cues locally; no network or external audio assets.
-            ProceduralAudioEngine().mixSceneAudio(timeline.audioFile, scenes, timeline.sceneDurationsMs)
+            withContext(Dispatchers.IO) {
+                ProceduralAudioEngine().mixSceneAudio(timeline.audioFile, scenes, timeline.sceneDurationsMs)
+            }
             val shortSide = quality.coerceIn(360, 720)
             val longSide = (((shortSide * 16f / 9f) + 1f).toInt() / 2) * 2
             val (width, height) = when (ratio) {
