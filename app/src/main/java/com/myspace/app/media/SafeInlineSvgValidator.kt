@@ -1,12 +1,14 @@
 package com.myspace.app.media
 
-import org.kxml2.io.KXmlParser
+import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
 
 /** Strict allow-list validator for the inline SVG subset supported by the story renderer. */
 object SafeInlineSvgValidator {
     private const val SVG_NAMESPACE = "http://www.w3.org/2000/svg"
+
+    internal var parserFactory: () -> XmlPullParser = { Xml.newPullParser() }
 
     private val allowedElements = setOf("svg", "g", "path", "rect", "circle", "ellipse", "polygon", "line")
     private val allowedAttributes = setOf(
@@ -29,7 +31,7 @@ object SafeInlineSvgValidator {
         }
 
         return try {
-            val parser = KXmlParser().apply {
+            val parser = parserFactory().apply {
                 setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
                 setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
                 setInput(StringReader(normalized))
