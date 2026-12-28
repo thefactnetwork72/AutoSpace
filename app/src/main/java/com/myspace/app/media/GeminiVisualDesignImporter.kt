@@ -269,9 +269,16 @@ class GeminiVisualDesignImporter(
                 require(rotation.isFinite() && scaleX.isFinite() && scaleY.isFinite() &&
                     scaleX in 0.05f..10f && scaleY in 0.05f..10f
                 ) { "Action track ${item.optString("trackId")} contains an invalid rotation or scale." }
+                val joint = enumValue<JointName>(item.getString("joint"))
                 JointKeyframePlan(
                     timeMs = time,
-                    position = point(frame.getJSONObject("position")),
+                    // ROOT is an absolute canvas point (0..1). Child joints are
+                    // local offsets from their rest pose and may be negative.
+                    position = if (joint == JointName.ROOT) {
+                        point(frame.getJSONObject("position"))
+                    } else {
+                        localOffset(frame.getJSONObject("position"), item.optString("trackId"), joint)
+                    },
                     rotationDegrees = rotation,
                     scaleX = scaleX,
                     scaleY = scaleY
@@ -378,6 +385,15 @@ class GeminiVisualDesignImporter(
 
     private fun enumList(array: JSONArray): List<JointName> =
         (0 until array.length()).map { enumValue<JointName>(array.getString(it)) }.distinct()
+
+    private fun localOffset(value: JSONObject, trackId: String, joint: JointName): NormalizedPoint {
+        val x = value.getDouble("x").toFloat()
+        val y = value.getDouble("y").toFloat()
+        require(x.isFinite() && y.isFinite() && x in -1f..1f && y in -1f..1f) {
+            "Scene joint track $trackId ($joint) has a local offset outside -1..1 (x=$x, y=$y)."
+        }
+        return NormalizedPoint(x, y)
+    }
 
     private fun point(value: JSONObject): NormalizedPoint {
         val rawX = value.getDouble("x").toFloat()
