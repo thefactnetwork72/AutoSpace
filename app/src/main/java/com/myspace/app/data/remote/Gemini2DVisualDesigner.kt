@@ -144,11 +144,10 @@ Keep output compact but drawable. Never omit a required layer or invent an actio
                     }
                 }
                 for (layerIndex in 0 until allLayers.length()) {
-                    val svg = allLayers.getJSONObject(layerIndex).optString("svg").trim()
-                    if (!svg.startsWith("<svg", true) || !svg.endsWith("</svg>", true) ||
-                        listOf("<script", "javascript:", "file://", "<!doctype", "<!entity", "<image", "foreignObject").any { svg.contains(it, true) } ||
-                        Regex("""(?:href\s*=\s*["']https?://|url\(\s*["']?https?://)""", RegexOption.IGNORE_CASE).containsMatchIn(svg)
-                    ) throw IOException("Scene ${scene.optString("sceneId")} contains an invalid or unsafe SVG layer.")
+                    val svg = allLayers.getJSONObject(layerIndex).optString("svg")
+                    if (!isSafeSvg(svg)) {
+                        throw IOException("Scene ${scene.optString("sceneId")} contains an invalid or unsafe SVG layer. Use a complete SVG root and safe inline vector geometry only.")
+                    }
                 }
             }
             // Return normalized JSON: callers parse this as a JSONObject.
@@ -162,6 +161,22 @@ Keep output compact but drawable. Never omit a required layer or invent an actio
      * literal control characters inside quoted strings and trailing commas.
      * It does not guess missing quotes/braces or rewrite SVG markup.
      */
+    private fun isSafeSvg(source: String): Boolean {
+        val normalized = source.removePrefix("\uFEFF").trim()
+        val markup = normalized.replace(Regex("""(?s)<!--.*?-->"""), "").trim()
+        val startsWithSvg = Regex("""(?is)^(?:<\?xml\b[^?]*\?>\s*)*<svg\b""").containsMatchIn(markup)
+        val endsWithSvg = Regex("""(?is)</svg\s*>\s*$""").containsMatchIn(markup)
+        if (!startsWithSvg || !endsWithSvg) return false
+        val unsafeMarkup = listOf(
+            Regex("""(?is)<\s*!\s*(?:DOCTYPE|ENTITY)\b"""),
+            Regex("""(?is)</?\s*(?:script|image|foreignObject|style)\b"""),
+            Regex("""(?is)\b(?:href|xlink:href)\s*=\s*(['"])\s*(?:https?:|file:|data:|//)"""),
+            Regex("""(?is)url\(\s*(['"]?)\s*(?:https?:|file:|data:|//)"""),
+            Regex("""(?i)\bon[a-z][a-z0-9_-]*\s*=""")
+        )
+        return unsafeMarkup.none { it.containsMatchIn(markup) }
+    }
+
     private fun normalizeGeminiJson(source: String): String {
         val input = source.removePrefix("\uFEFF")
         val output = StringBuilder(input.length)
