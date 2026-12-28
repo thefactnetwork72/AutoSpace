@@ -89,12 +89,12 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.coil.compose)
     implementation("com.caverock:androidsvg-aar:1.4")
-    implementation("net.sf.kxml:kxml2:2.3.0")
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
     testImplementation(libs.junit)
+    testImplementation("net.sf.kxml:kxml2:2.3.0")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.espresso.core)
 }
