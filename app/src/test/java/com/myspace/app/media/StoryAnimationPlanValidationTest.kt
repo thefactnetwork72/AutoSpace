@@ -17,6 +17,28 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun acceptsSingleStrokeForStickFigureLimb() {
+        val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222222" stroke-width="10" stroke-linecap="round" fill="none"/></svg>"""
+        assertTrue(SafeInlineSvgValidator.isSafe(svg))
+        assertTrue(SafeInlineSvgValidator.isStickFigureLayer(svg, "LEFT_ELBOW"))
+    }
+
+    @Test
+    fun rejectsFanAndFilledWedgeStickFigureLayers() {
+        val fan = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><path d="M300 400 L350 500"/><path d="M300 400 L380 470"/></svg>"""
+        val wedge = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><path d="M300 400 L350 500 L380 470 Z" fill="#222222" stroke="#222222"/></svg>"""
+        assertFalse(SafeInlineSvgValidator.isStickFigureLayer(fan, "LEFT_ELBOW"))
+        assertFalse(SafeInlineSvgValidator.isStickFigureLayer(wedge, "LEFT_ELBOW"))
+    }
+
+    @Test
+    fun stickFigureHeadMustBeOneRoundPrimitive() {
+        val head = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="360" cy="360" r="35" fill="#eeeeee" stroke="#222222"/></svg>"""
+        assertTrue(SafeInlineSvgValidator.isStickFigureLayer(head, "HEAD"))
+        assertFalse(SafeInlineSvgValidator.isStickFigureLayer(head, "CHEST"))
+    }
+
+    @Test
     fun rejectsNonFiniteOrOutOfBoundsJointCoordinates() {
         val scene = validScene()
         val tracks = scene.actionTracks.map { track ->
