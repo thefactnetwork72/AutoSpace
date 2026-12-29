@@ -80,6 +80,7 @@ class StoryRepository @Inject constructor(
                 val firstAttempt = try {
                     visualDesigner.design(key, listOf(scene), compactOutput = true)
                 } catch (firstError: Exception) {
+                    if (firstError is kotlinx.coroutines.CancellationException) throw firstError
                     onStep("Retrying compact 2D design for scene ${scene.id}")
                     visualDesigner.design(key, listOf(scene), compactOutput = true)
                 }
@@ -91,6 +92,7 @@ class StoryRepository @Inject constructor(
                 ) { "Gemini visual design did not match storyboard scene ${scene.id}." }
                 sceneDesigns.getJSONObject(0)
             }.getOrElse { error ->
+                if (error is kotlinx.coroutines.CancellationException) throw error
                 // A missing or malformed Gemini design must not stop diagnostic
                 // rendering. The importer builds a complete neutral stick-figure
                 // scene for this ID and marks the resulting geometry as preview fallback.
