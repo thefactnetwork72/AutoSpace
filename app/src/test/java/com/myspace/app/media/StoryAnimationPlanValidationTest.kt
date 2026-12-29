@@ -17,6 +17,29 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun segmentLayersUseTheirProximalJointAsRotationDriver() {
+        val renderer = Prepared2DFrameRenderer()
+        assertEquals(JointName.LEFT_SHOULDER, renderer.segmentDriverJoint(JointName.LEFT_ELBOW))
+        assertEquals(JointName.LEFT_ELBOW, renderer.segmentDriverJoint(JointName.LEFT_WRIST))
+        assertEquals(JointName.LEFT_HIP, renderer.segmentDriverJoint(JointName.LEFT_KNEE))
+        assertEquals(JointName.LEFT_KNEE, renderer.segmentDriverJoint(JointName.LEFT_ANKLE))
+        assertEquals(JointName.RIGHT_SHOULDER, renderer.segmentDriverJoint(JointName.RIGHT_ELBOW))
+        assertEquals(JointName.RIGHT_ELBOW, renderer.segmentDriverJoint(JointName.RIGHT_WRIST))
+        assertEquals(JointName.RIGHT_HIP, renderer.segmentDriverJoint(JointName.RIGHT_KNEE))
+        assertEquals(JointName.RIGHT_KNEE, renderer.segmentDriverJoint(JointName.RIGHT_ANKLE))
+    }
+
+    @Test
+    fun torsoAndHeadSegmentsRotateFromTheirProximalAttachment() {
+        val renderer = Prepared2DFrameRenderer()
+        assertEquals(JointName.NECK, renderer.segmentDriverJoint(JointName.HEAD))
+        assertEquals(JointName.CHEST, renderer.segmentDriverJoint(JointName.NECK))
+        assertEquals(JointName.SPINE, renderer.segmentDriverJoint(JointName.CHEST))
+        assertEquals(JointName.PELVIS, renderer.segmentDriverJoint(JointName.SPINE))
+        assertEquals(JointName.ROOT, renderer.segmentDriverJoint(JointName.PELVIS))
+    }
+
+    @Test
     fun acceptsSingleStrokeForStickFigureLimb() {
         val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222222" stroke-width="10" stroke-linecap="round" fill="none"/></svg>"""
         assertTrue(SafeInlineSvgValidator.isSafe(svg))
