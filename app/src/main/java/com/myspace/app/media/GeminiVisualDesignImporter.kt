@@ -34,9 +34,9 @@ class GeminiVisualDesignImporter(
                 val design = byId[source.id.toString()]
                     ?: throw IllegalArgumentException("Visual design missing for scene ${source.id}.")
                 val duration = source.durationSec.toLong() * 1000L
-                val characterLayers = layers(design.getJSONArray("characterLayers"), source.id.toString(), "character")
-                val environmentLayers = layers(design.getJSONArray("environmentLayers"), source.id.toString(), "environment")
-                val props = layers(design.optJSONArray("props") ?: JSONArray(), source.id.toString(), "prop")
+                val characterLayers = layers(design.getJSONArray("characterLayers"), source.id.toString(), "character", allowPartialAnimation)
+                val environmentLayers = layers(design.getJSONArray("environmentLayers"), source.id.toString(), "environment", allowPartialAnimation)
+                val props = layers(design.optJSONArray("props") ?: JSONArray(), source.id.toString(), "prop", allowPartialAnimation)
                 val parsedTracks = tracks(design.getJSONArray("actionTracks"), duration, allowPartialAnimation)
                 val layerTracks = layerTracks(design.optJSONArray("layerTracks") ?: JSONArray(), duration)
                 val contacts = contacts(design.optJSONArray("contacts") ?: JSONArray(), duration)
@@ -228,13 +228,19 @@ class GeminiVisualDesignImporter(
     private fun layers(
         array: JSONArray,
         sceneId: String,
-        category: String
+        category: String,
+        allowPartialAnimation: Boolean
     ): List<StorySpecific2DAssetGenerator.VectorLayerSpec> =
-        (0 until array.length()).map { index ->
-            val item = array.getJSONObject(index)
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index)
+            if (item == null) {
+                require(allowPartialAnimation) { "Scene $sceneId $category layer $index is not a JSON object." }
+                return@mapNotNull null
+            }
             val layerName = item.optString("layerName").trim()
-            require(layerName.isNotBlank()) {
-                "Scene $sceneId $category layer $index is missing layerName."
+            if (layerName.isBlank()) {
+                require(allowPartialAnimation) { "Scene $sceneId $category layer $index is missing layerName." }
+                return@mapNotNull null
             }
             // Gemini occasionally omits assetId even when the SVG layer is complete.
             // Supply a deterministic, scene-scoped ID; never invent or alter the SVG.
@@ -246,14 +252,46 @@ class GeminiVisualDesignImporter(
             val assetId = suppliedAssetId.ifBlank {
                 "scene-$sceneId-$category-$index-$safeLayerName"
             }
+            val svg = item.optString("svg")
+            val safeSvg = if (SafeInlineSvgValidator.isSafe(svg)) svg else {
+                require(allowPartialAnimation) {
+                    "Scene $sceneId $category layer '$layerName' contains invalid SVG."
+                }
+                previewPlaceholderSvg(layerName, category)
+            }
+            val pivot = runCatching {
+                point(item.getJSONObject("pivot"), "layer pivot")
+            }.getOrElse { error ->
+                if (allowPartialAnimation) NormalizedPoint(0.5f, 0.5f) else throw error
+            }
             StorySpecific2DAssetGenerator.VectorLayerSpec(
                 assetId = assetId,
                 layerName = layerName,
-                zIndex = item.getInt("zIndex"),
-                pivot = point(item.getJSONObject("pivot"), "layer pivot"),
-                svgDocument = item.getString("svg")
+                zIndex = item.optInt("zIndex", index),
+                pivot = pivot,
+                svgDocument = safeSvg
             )
         }
+
+    /**
+     * Explicit preview-only geometry keeps a scene renderable when one SVG is
+     * malformed. It is intentionally a neutral placeholder, not claimed as the
+     * missing artwork; the layer name and rig mapping remain intact for diagnosis.
+     */
+    private fun previewPlaceholderSvg(layerName: String, category: String): String {
+        val normalized = layerName.uppercase()
+        val geometry = when {
+            category == "environment" ->
+                """<rect x="40" y="40" width="640" height="1200" fill="#eeeeee" stroke="#555555" stroke-width="8"/>"""
+            category == "prop" ->
+                """<rect x="260" y="520" width="200" height="200" fill="#dddddd" stroke="#333333" stroke-width="8"/>"""
+            normalized == "HEAD" ->
+                """<circle cx="360" cy="640" r="90" fill="#eeeeee" stroke="#222222" stroke-width="12"/>"""
+            else ->
+                """<line x1="360" y1="360" x2="360" y2="920" stroke="#222222" stroke-width="28" stroke-linecap="round"/>"""
+        }
+        return """<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 720 1280" width="720" height="1280">$geometry</svg>"""
+    }
 
     private fun tracks(
         array: JSONArray,
