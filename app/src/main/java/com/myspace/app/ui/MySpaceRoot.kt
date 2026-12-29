@@ -386,6 +386,7 @@ private fun GenerateScreen(
 @Composable
 private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: (String) -> Unit) {
     val context = LocalContext.current
+    var showDiagnostics by remember { mutableStateOf(false) }
     val project = state.project
     if (project == null) {
         if (state.step != GenerationStep.IDLE) {
@@ -405,6 +406,12 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Narration → Rendering video", style = MaterialTheme.typography.titleSmall)
                     LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(state.progressMessage, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { showDiagnostics = true }) {
+                        Icon(Icons.Default.BugReport, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Errors / Render logs")
+                    }
                 }
             }
         }
@@ -465,6 +472,10 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = { showDiagnostics = true }) {
+                Icon(Icons.Default.BugReport, null)
+                Text(" Errors")
+            }
             TextButton(onClick = viewModel::generate, enabled = !state.rendering) { Text("Regenerate") }
             Button(onClick = viewModel::renderVideo, enabled = !state.rendering && project.videoPath == null, modifier = Modifier.weight(1f)) {
                 Text(if (state.rendering) "Rendering…" else "Render video")
@@ -480,6 +491,43 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
             }
         }
     }
+    if (showDiagnostics) {
+        AlertDialog(
+            onDismissRequest = { showDiagnostics = false },
+            title = { Text("Errors & render diagnostics") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (state.diagnostics.isEmpty()) {
+                        Text("No diagnostic entries yet. Start rendering to collect progress and error details.")
+                    } else {
+                        state.diagnostics.forEach { entry ->
+                            Text(entry, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    state.error?.let {
+                        HorizontalDivider()
+                        Text("Current error", style = MaterialTheme.typography.titleSmall)
+                        Text(it, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    val report = (state.diagnostics + listOfNotNull(state.error?.let { "CURRENT ERROR: " + it })).joinToString("\n")
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("AutoSpace diagnostics", report))
+                    Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
+                }) { Text("Copy report") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiagnostics = false }) { Text("Close") }
+            }
+        )
+    }
+
 }
 
 @Composable
