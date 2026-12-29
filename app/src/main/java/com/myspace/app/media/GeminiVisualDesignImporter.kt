@@ -58,10 +58,10 @@ class GeminiVisualDesignImporter(
                         props.any { it.assetId == contact.objectAssetId }
                 } else parsedContacts
                 val jointsArray = design.optJSONArray("joints") ?: JSONArray()
-                val declaredJoints = if (allowPartialAnimation && jointsArray.length() == 0) {
-                    JointName.entries
+                val declaredJoints = if (allowPartialAnimation) {
+                    runCatching { enumList(jointsArray) }.getOrDefault(JointName.entries)
                 } else enumList(jointsArray)
-                require(declaredJoints.size == jointsArray.length()) {
+                require(allowPartialAnimation || declaredJoints.size == jointsArray.length()) {
                     "Scene ${source.id} contains duplicate rig joints."
                 }
                 // Keep Gemini's explicit motion, then fill only missing, non-moving
@@ -77,6 +77,8 @@ class GeminiVisualDesignImporter(
                     } else {
                         track
                     }
+                }.let { normalized ->
+                    if (allowPartialAnimation) normalized.distinctBy { it.joint } else normalized
                 }
                 val tracksByJointInput = normalizedParsedTracks.associateBy { it.joint }
                 require(tracksByJointInput.size == normalizedParsedTracks.size) {
@@ -196,7 +198,7 @@ class GeminiVisualDesignImporter(
                     layerTracks = layerTracks
                 )
             }
-            validateRecurringCharacterConsistency(briefs)
+            if (!allowPartialAnimation) validateRecurringCharacterConsistency(briefs)
             return assetGenerator.prepare(
                 StorySpecific2DAssetGenerator.StoryBrief(storyId = storyId, scenes = briefs),
                 outputDirectory
@@ -310,7 +312,11 @@ class GeminiVisualDesignImporter(
             }.isSuccess
         }.distinctBy { it.layerName.uppercase() }
         val present = supported.mapNotNull { layer ->
-            runCatching { enumValue<JointName>(layer.layerName.uppercase()) }.getOrNull()
+            runCatching {
+                enumValue<JointName>(
+                    layer.layerName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_')
+                )
+            }.getOrNull()
         }.toSet()
         val missing = JointName.entries.filterNot { it in present }
         return supported + missing.mapIndexed { index, joint ->
