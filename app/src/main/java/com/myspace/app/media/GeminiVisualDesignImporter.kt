@@ -194,6 +194,12 @@ class GeminiVisualDesignImporter(
                 }) {
                     "Scene ${source.id} has a narration cue with empty text or an unknown action track."
                 }
+                if (!allowPartialAnimation) {
+                    val alignmentErrors = validateNarrationCueAlignment(source.narration, cues)
+                    require(alignmentErrors.isEmpty()) {
+                        "Scene ${source.id} narration-to-animation alignment failed: ${alignmentErrors.joinToString("; ")}"
+                    }
+                }
                 StorySpecific2DAssetGenerator.SceneBrief(
                     sceneId = source.id.toString(),
                     durationMs = duration,
@@ -656,6 +662,43 @@ class GeminiVisualDesignImporter(
             "Camera keyframes must be in strictly increasing time order."
         }
         return CameraTrackPlan(parsed)
+    }
+
+    /**
+     * Keeps visual action beats anchored to the actual spoken narration.
+     * Cue text must be copied verbatim and in the same order; paraphrased or
+     * reordered cues can otherwise make a correct animation play at the wrong line.
+     */
+    internal fun validateNarrationCueAlignment(
+        narration: String,
+        cues: List<NarrationCuePlan>
+    ): List<String> {
+        if (narration.isBlank()) {
+            return if (cues.isEmpty()) emptyList() else listOf("Cues exist but the scene narration is blank.")
+        }
+        if (cues.isEmpty()) return listOf("No narration cues were supplied for a narrated scene.")
+
+        val errors = mutableListOf<String>()
+        var narrationCursor = 0
+        var previousStartMs = -1L
+        cues.forEachIndexed { index, cue ->
+            val cueText = cue.text.trim()
+            if (cueText.isBlank()) {
+                errors += "Cue ${index + 1} has blank text."
+            } else {
+                val matchIndex = narration.indexOf(cueText, narrationCursor)
+                if (matchIndex < 0) {
+                    errors += "Cue ${index + 1} is not a verbatim, in-order part of the narration."
+                } else {
+                    narrationCursor = matchIndex + cueText.length
+                }
+            }
+            if (cue.startMs <= previousStartMs) {
+                errors += "Cue start times are not in strictly increasing narration order."
+            }
+            previousStartMs = cue.startMs
+        }
+        return errors
     }
 
     internal fun sanitizePreviewNarrationCues(

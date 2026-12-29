@@ -496,6 +496,37 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun narrationCuesMustMatchVerbatimNarrationInTheSameOrder() {
+        val importer = GeminiVisualDesignImporter()
+        val cues = listOf(
+            NarrationCuePlan(0L, 1_500L, "A boy walks", listOf("root", "left-leg")),
+            NarrationCuePlan(1_500L, 3_000L, "then climbs the hill", listOf("root", "right-arm"))
+        )
+        assertTrue(importer.validateNarrationCueAlignment(
+            "A boy walks then climbs the hill.", cues
+        ).isEmpty())
+        assertTrue(importer.validateNarrationCueAlignment(
+            "A boy walks then climbs the hill.",
+            cues.mapIndexed { index, cue ->
+                if (index == 1) cue.copy(text = "then reaches the hill") else cue
+            }
+        ).any { it.contains("verbatim") })
+    }
+
+    @Test
+    fun narrationCueAlignmentRejectsMissingCuesAndReorderedBeats() {
+        val importer = GeminiVisualDesignImporter()
+        assertTrue(importer.validateNarrationCueAlignment("The boy picks up a box.", emptyList()).isNotEmpty())
+        val reordered = listOf(
+            NarrationCuePlan(0L, 1_000L, "puts it down", listOf("hand")),
+            NarrationCuePlan(1_000L, 2_000L, "picks up the box", listOf("hand"))
+        )
+        assertTrue(importer.validateNarrationCueAlignment(
+            "The boy picks up the box and puts it down.", reordered
+        ).any { it.contains("verbatim") })
+    }
+
+    @Test
     fun previewFallbackTracksCreateVisibleAlternatingLimbMotion() {
         val importer = GeminiVisualDesignImporter()
         val left = importer.previewFallbackTrack(JointName.LEFT_HIP, 6_000L)
