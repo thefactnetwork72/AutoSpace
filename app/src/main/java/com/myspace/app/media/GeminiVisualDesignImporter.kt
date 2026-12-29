@@ -179,10 +179,16 @@ class GeminiVisualDesignImporter(
                 val camera = runCatching {
                     camera(design.getJSONObject("camera"), duration)
                 }.getOrElse { if (allowPartialAnimation) previewCamera(duration) else throw it }
-                val cues = runCatching {
+                val parsedCues = runCatching {
                     narrationCues(design.optJSONArray("narrationCues") ?: JSONArray(), duration)
                 }.getOrElse { if (allowPartialAnimation) emptyList() else throw it }
                 val trackIds = tracks.map { it.trackId }.toSet()
+                // Gemini sometimes emits blank cue text or references action-track IDs
+                // that it did not actually return. In preview mode, keep valid cue text
+                // and discard only unknown optional links; strict imports still reject them.
+                val cues = if (allowPartialAnimation) {
+                    sanitizePreviewNarrationCues(parsedCues, trackIds)
+                } else parsedCues
                 require(cues.all { cue ->
                     cue.text.isNotBlank() && cue.relatedActionTrackIds.all { it in trackIds }
                 }) {
@@ -540,6 +546,20 @@ class GeminiVisualDesignImporter(
             "Camera keyframes must be in strictly increasing time order."
         }
         return CameraTrackPlan(parsed)
+    }
+
+    internal fun sanitizePreviewNarrationCues(
+        cues: List<NarrationCuePlan>,
+        validTrackIds: Set<String>
+    ): List<NarrationCuePlan> = cues.mapNotNull { cue ->
+        val text = cue.text.trim()
+        if (text.isBlank()) null
+        else cue.copy(
+            text = text,
+            relatedActionTrackIds = cue.relatedActionTrackIds
+                .filter { it.isNotBlank() && it in validTrackIds }
+                .distinct()
+        )
     }
 
     private fun narrationCues(array: JSONArray, duration: Long): List<NarrationCuePlan> =
