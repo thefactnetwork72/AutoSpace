@@ -92,6 +92,22 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun rejectsOversizedStrokeThatWouldTurnStickFigureSegmentsIntoBlobs() {
+        val thick = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222222" stroke-width="80" stroke-linecap="round" fill="none"/></svg>"""
+        assertTrue(SafeInlineSvgValidator.isSafe(thick))
+        assertFalse(SafeInlineSvgValidator.isStickFigureLayer(thick, "LEFT_ELBOW"))
+    }
+
+    @Test
+    fun rejectsInvalidOrNonPositiveStickFigureStrokeWidths() {
+        val invalidValues = listOf("0", "-4", "wide", "NaN", "Infinity")
+        invalidValues.forEach { width ->
+            val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222222" stroke-width="$width" fill="none"/></svg>"""
+            assertFalse("Expected stroke-width '$width' to be rejected", SafeInlineSvgValidator.isStickFigureLayer(svg, "LEFT_ELBOW"))
+        }
+    }
+
+    @Test
     fun rejectsFanAndFilledWedgeStickFigureLayers() {
         val fan = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><path d="M300 400 L350 500"/><path d="M300 400 L380 470"/></svg>"""
         val wedge = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><path d="M300 400 L350 500 L380 470 Z" fill="#222222" stroke="#222222"/></svg>"""

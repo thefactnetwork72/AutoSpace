@@ -10,6 +10,11 @@ object SafeInlineSvgValidator {
 
     internal var parserFactory: () -> XmlPullParser = { Xml.newPullParser() }
 
+    private const val MIN_STICK_FIGURE_STROKE_WIDTH = 0.5f
+    // Scene SVGs use a 720x1280 canvas. Wider strokes become blobs/wedges
+    // when independently rotated as articulated stick-figure segments.
+    private const val MAX_STICK_FIGURE_STROKE_WIDTH = 24f
+
     private val allowedElements = setOf("svg", "g", "path", "rect", "circle", "ellipse", "polygon", "line")
     private val allowedAttributes = setOf(
         "xmlns", "version", "viewBox", "width", "height", "preserveAspectRatio",
@@ -42,6 +47,7 @@ object SafeInlineSvgValidator {
             var drawableName = ""
             var drawableFill: String? = null
             var drawableStroke: String? = null
+            var drawableStrokeWidth: String? = null
             var pathData: String? = null
             while (true) {
                 when (parser.next()) {
@@ -54,6 +60,7 @@ object SafeInlineSvgValidator {
                                 drawableName = parser.name.orEmpty()
                                 drawableFill = parser.getAttributeValue(null, "fill")
                                 drawableStroke = parser.getAttributeValue(null, "stroke")
+                                drawableStrokeWidth = parser.getAttributeValue(null, "stroke-width")
                                 pathData = parser.getAttributeValue(null, "d")
                             }
                             else -> return false
@@ -63,6 +70,11 @@ object SafeInlineSvgValidator {
                 }
             }
             if (drawableCount != 1) return false
+            val strokeWidth = drawableStrokeWidth?.toFloatOrNull()
+                ?: if (drawableStrokeWidth == null) 1f else return false
+            if (!strokeWidth.isFinite() || strokeWidth !in MIN_STICK_FIGURE_STROKE_WIDTH..MAX_STICK_FIGURE_STROKE_WIDTH) {
+                return false
+            }
             if (isHead) {
                 drawableName == "circle" || drawableName == "ellipse"
             } else {
