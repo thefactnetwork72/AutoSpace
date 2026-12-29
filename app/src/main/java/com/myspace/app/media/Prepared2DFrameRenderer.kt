@@ -254,7 +254,7 @@ class Prepared2DFrameRenderer {
         jointForLayer(layer.layerName)?.let(::segmentDriverJoint) == driver
     }
 
-    private data class Pose(
+    internal data class Pose(
         val position: NormalizedPoint,
         val rotationDegrees: Float,
         val scaleX: Float,
