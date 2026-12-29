@@ -311,6 +311,38 @@ class Prepared2DFrameRenderer {
         return ancestors.asReversed()
     }
 
+    /**
+     * Maps a normalized scene-space point through one joint's incremental Canvas
+     * transform. Canvas calls translate, rotate, then scale; the resulting point
+     * experiences scale, rotation, then translation around the supplied pivot.
+     */
+    internal fun transformPointByTrackDelta(
+        point: NormalizedPoint,
+        track: JointTrackPlan,
+        pose: Pose,
+        pivot: NormalizedPoint,
+        scene: SceneAnimationPlan
+    ): NormalizedPoint {
+        val initial = track.keyframes.minByOrNull { it.timeMs } ?: return point
+        val scaleX = pose.scaleX / initial.scaleX.coerceAtLeast(0.001f)
+        val scaleY = pose.scaleY / initial.scaleY.coerceAtLeast(0.001f)
+        val scaledX = pivot.x + (point.x - pivot.x) * scaleX
+        val scaledY = pivot.y + (point.y - pivot.y) * scaleY
+        val radians = Math.toRadians(
+            (pose.rotationDegrees - initial.rotationDegrees).toDouble()
+        )
+        val cos = kotlin.math.cos(radians).toFloat()
+        val sin = kotlin.math.sin(radians).toFloat()
+        val offsetX = scaledX - pivot.x
+        val offsetY = scaledY - pivot.y
+        return NormalizedPoint(
+            pivot.x + offsetX * cos - offsetY * sin +
+                pose.position.x - initial.position.x,
+            pivot.y + offsetX * sin + offsetY * cos +
+                pose.position.y - initial.position.y
+        )
+    }
+
     private fun applyTrackDelta(
         canvas: Canvas,
         track: JointTrackPlan,
@@ -615,17 +647,24 @@ class Prepared2DFrameRenderer {
             val handLayer = scene.character.layers.firstOrNull {
                 jointForLayer(it.layerName) == joint
             } ?: return targetPose.position
-            var worldX = handLayer.pivot.x
-            var worldY = handLayer.pivot.y
-            (ancestorTracks(scene, track) + track).forEach { chainTrack ->
-                val sampled = sample(chainTrack.keyframes, atMs) ?: return@forEach
-                val initial = chainTrack.keyframes.minByOrNull { it.timeMs } ?: return@forEach
-                worldX += sampled.position.x - initial.position.x
-                worldY += sampled.position.y - initial.position.y
+            // The renderer applies each ancestor's translation, rotation and scale
+            // around the same anatomical pivot. Mirror that transform chain here so
+            // contact solving uses the hand/foot's actual scene-space anchor.
+            var world = handLayer.pivot
+            ancestorTracks(scene, track).forEach { parentTrack ->
+                val parentPose = sample(parentTrack.keyframes, atMs) ?: return@forEach
+                val parentInitial = parentTrack.keyframes.minByOrNull { it.timeMs }
+                    ?: return@forEach
+                val parentLayer = layerForDriverJoint(scene, parentTrack.joint)
+                val pivot = parentLayer?.pivot ?: parentInitial.position
+                world = transformPointByTrackDelta(
+                    world, parentTrack, parentPose, pivot, scene
+                )
             }
+            val initial = track.keyframes.minByOrNull { it.timeMs } ?: return targetPose.position
             return NormalizedPoint(
-                targetPose.position.x + target.x - worldX,
-                targetPose.position.y + target.y - worldY
+                initial.position.x + target.x - world.x,
+                initial.position.y + target.y - world.y
             )
         }
 
