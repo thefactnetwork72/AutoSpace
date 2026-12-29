@@ -292,9 +292,16 @@ class GeminiVisualDesignImporter(
                 "scene-$sceneId-$category-$index-$safeLayerName"
             }
             val svg = item.optString("svg")
-            val safeSvg = if (runCatching { SafeInlineSvgValidator.isSafe(svg) }.getOrDefault(false)) svg else {
+            val safeSvgValid = runCatching { SafeInlineSvgValidator.isSafe(svg) }.getOrDefault(false)
+            val stickFigureValid = category != "character" ||
+                runCatching { SafeInlineSvgValidator.isStickFigureLayer(svg, layerName) }.getOrDefault(false)
+            val safeSvg = if (safeSvgValid && stickFigureValid) svg else {
                 require(allowPartialAnimation) {
-                    "Scene $sceneId $category layer '$layerName' contains invalid SVG."
+                    if (!safeSvgValid) {
+                        "Scene $sceneId $category layer '$layerName' contains invalid SVG."
+                    } else {
+                        "Scene $sceneId character layer '$layerName' must contain exactly one simple stick-figure segment."
+                    }
                 }
                 previewPlaceholderSvg(layerName, category)
             }
