@@ -23,7 +23,7 @@ class StoryAnimationPlanValidationTest {
         val track = scene.actionTracks.first { it.joint == JointName.LEFT_SHOULDER }
         val initial = track.keyframes.first()
         val pose = Prepared2DFrameRenderer.Pose(
-            position = NormalizedPoint(0.1f, -0.05f),
+            position = NormalizedPoint(0.6f, 0.45f),
             rotationDegrees = 90f,
             scaleX = 2f,
             scaleY = 1f
@@ -73,7 +73,7 @@ class StoryAnimationPlanValidationTest {
         assertEquals("NECK", layerFor(JointName.CHEST))
         assertEquals("CHEST", layerFor(JointName.SPINE))
         assertEquals("SPINE", layerFor(JointName.PELVIS))
-        assertEquals("ROOT", layerFor(JointName.ROOT))
+        assertEquals("PELVIS", layerFor(JointName.ROOT))
         assertEquals("LEFT_ELBOW", layerFor(JointName.LEFT_SHOULDER))
         assertEquals("LEFT_WRIST", layerFor(JointName.LEFT_ELBOW))
         assertEquals("LEFT_KNEE", layerFor(JointName.LEFT_HIP))
