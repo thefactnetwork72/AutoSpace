@@ -141,6 +141,22 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun derivesTorsoSegmentPivotsFromTheirLowerAnatomicalAttachments() {
+        val importer = GeminiVisualDesignImporter()
+        val cases = listOf(
+            "NECK" to (410f / 1280f),
+            "CHEST" to (500f / 1280f),
+            "SPINE" to (575f / 1280f),
+            "PELVIS" to (635f / 1280f)
+        )
+        cases.forEach { (layerName, expectedY) ->
+            val svg = importer.previewPlaceholderSvg(layerName, "character")
+            val pivot = importer.deriveStickFigurePivot(svg, layerName)
+            assertEquals(NormalizedPoint(0.5f, expectedY), pivot)
+        }
+    }
+
+    @Test
     fun previewStickFigureLayersUseDistinctAnatomicalSegmentsAndPivots() {
         val importer = GeminiVisualDesignImporter()
         val head = importer.previewPlaceholderSvg("HEAD", "character")
@@ -151,7 +167,7 @@ class StoryAnimationPlanValidationTest {
         assertTrue(arm.contains("x1=\"310\" y1=\"455\" x2=\"270\" y2=\"525\""))
         val layers = importer.completePreviewCharacterLayers(emptyList(), "anatomy")
         assertEquals(NormalizedPoint(0.5f, 360f / 1280f), layers.first { it.layerName == "HEAD" }.pivot)
-        assertEquals(NormalizedPoint(0.5f, 410f / 1280f), layers.first { it.layerName == "CHEST" }.pivot)
+        assertEquals(NormalizedPoint(0.5f, 500f / 1280f), layers.first { it.layerName == "CHEST" }.pivot)
         assertTrue(layers.all { SafeInlineSvgValidator.isSafe(it.svgDocument) })
     }
 

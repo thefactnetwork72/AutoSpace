@@ -363,17 +363,25 @@ class GeminiVisualDesignImporter(
             // The neck attaches at the bottom edge of the head, not its centre.
             cx to (cy + radius)
         } else {
-            val lineStart = attribute("x1")?.let { x ->
-                attribute("y1")?.let { y -> x to y }
+            val torsoAttachmentUsesDistalEndpoint = normalizedName in setOf(
+                "NECK", "CHEST", "SPINE", "PELVIS"
+            )
+            val lineStart = if (torsoAttachmentUsesDistalEndpoint) {
+                attribute("x2")?.let { x -> attribute("y2")?.let { y -> x to y } }
+            } else {
+                attribute("x1")?.let { x -> attribute("y1")?.let { y -> x to y } }
             }
             lineStart ?: run {
                 val path = Regex("""(?is)<path\b[^>]*\bd\s*=\s*["']([^"']+)["']""")
                     .find(svg)?.groupValues?.getOrNull(1) ?: return null
-                val move = Regex(
-                    """(?i)M\s*([-+]?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?)\s*[,\s]+([-+]?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?)"""
-                ).find(path) ?: return null
-                val x = move.groupValues[1].toFloatOrNull() ?: return null
-                val y = move.groupValues[2].toFloatOrNull() ?: return null
+                val pairPattern = Regex(
+                    """([-+]?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?)\s*[,\s]+([-+]?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?)"""
+                )
+                val pairs = pairPattern.findAll(path).toList()
+                val selected = (if (torsoAttachmentUsesDistalEndpoint) pairs.lastOrNull() else pairs.firstOrNull())
+                    ?: return null
+                val x = selected.groupValues[1].toFloatOrNull() ?: return null
+                val y = selected.groupValues[2].toFloatOrNull() ?: return null
                 x to y
             }
         }
