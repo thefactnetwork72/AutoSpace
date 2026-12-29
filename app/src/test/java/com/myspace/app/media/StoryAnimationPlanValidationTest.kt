@@ -17,6 +17,29 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun contactPointTransformIncludesParentRotationScaleAndTranslation() {
+        val renderer = Prepared2DFrameRenderer()
+        val scene = validScene()
+        val track = scene.actionTracks.first { it.joint == JointName.LEFT_SHOULDER }
+        val initial = track.keyframes.first()
+        val pose = initial.copy(
+            position = NormalizedPoint(0.1f, -0.05f),
+            rotationDegrees = 90f,
+            scaleX = 2f,
+            scaleY = 1f
+        )
+        val point = NormalizedPoint(0.75f, 0.5f)
+        val pivot = NormalizedPoint(0.5f, 0.5f)
+        val transformed = renderer.transformPointByTrackDelta(
+            point, track, pose, pivot, scene
+        )
+        // Scale X around pivot: (1.0, 0.5); rotate 90 degrees clockwise
+        // in Android's downward-positive Y space: (0.5, 1.0); then translate.
+        assertTrue(kotlin.math.abs(transformed.x - 0.6f) < 0.0001f)
+        assertTrue(kotlin.math.abs(transformed.y - 0.45f) < 0.0001f)
+    }
+
+    @Test
     fun segmentLayersUseTheirProximalJointAsRotationDriver() {
         val renderer = Prepared2DFrameRenderer()
         assertEquals(JointName.LEFT_SHOULDER, renderer.segmentDriverJoint(JointName.LEFT_ELBOW))
