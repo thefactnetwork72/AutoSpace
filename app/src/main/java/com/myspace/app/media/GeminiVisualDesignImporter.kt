@@ -305,10 +305,20 @@ class GeminiVisualDesignImporter(
                 }
                 previewPlaceholderSvg(layerName, category)
             }
-            val pivot = runCatching {
+            // Derive character pivots from the SVG's actual proximal geometry.
+            // Gemini's supplied pivot can be inaccurate, and a missing pivot must
+            // never silently rotate a limb around the canvas centre.
+            val suppliedPivot = runCatching {
                 point(item.getJSONObject("pivot"), "layer pivot")
-            }.getOrElse { error ->
-                if (allowPartialAnimation) NormalizedPoint(0.5f, 0.5f) else throw error
+            }.getOrNull()
+            val geometryPivot = if (category == "character") {
+                deriveStickFigurePivot(safeSvg, layerName)
+            } else null
+            val pivot = geometryPivot ?: suppliedPivot ?: run {
+                require(allowPartialAnimation) {
+                    "Scene $sceneId $category layer '$layerName' has no usable attachment pivot."
+                }
+                NormalizedPoint(0.5f, 0.5f)
             }
             StorySpecific2DAssetGenerator.VectorLayerSpec(
                 assetId = assetId,
@@ -320,6 +330,55 @@ class GeminiVisualDesignImporter(
         }
 
 
+
+    /**
+     * Reads the proximal attachment from the one-piece SVG geometry. The renderer
+     * rotates each limb around this point, so a centre-of-canvas/default pivot would
+     * make independent limbs swing like spokes instead of remaining connected.
+     *
+     * Coordinates are normalized against the SVG viewBox because renderToCanvas
+     * maps that viewBox onto the complete scene canvas.
+     */
+    internal fun deriveStickFigurePivot(svg: String, layerName: String): NormalizedPoint? {
+        val viewBox = Regex(
+            """(?i)\bviewBox\s*=\s*["']\s*([-+0-9.eE]+)[,\s]+([-+0-9.eE]+)[,\s]+([-+0-9.eE]+)[,\s]+([-+0-9.eE]+)"""
+        ).find(svg)?.groupValues?.drop(1)?.mapNotNull { it.toFloatOrNull() }
+            ?: return null
+        if (viewBox.size != 4) return null
+        val (minX, minY, width, height) = viewBox
+        if (!minX.isFinite() || !minY.isFinite() || !width.isFinite() ||
+            !height.isFinite() || width <= 0f || height <= 0f
+        ) return null
+
+        fun attribute(name: String): Float? =
+            Regex("""(?i)\b$name\s*=\s*["']\s*([-+0-9.eE]+)""")
+                .find(svg)?.groupValues?.getOrNull(1)?.toFloatOrNull()
+
+        val normalizedName = layerName.uppercase()
+        val coordinates = if (normalizedName == "HEAD") {
+            val cx = attribute("cx") ?: return null
+            val cy = attribute("cy") ?: return null
+            cx to cy
+        } else {
+            val lineStart = attribute("x1")?.let { x ->
+                attribute("y1")?.let { y -> x to y }
+            }
+            lineStart ?: run {
+                val path = Regex("""(?is)<path\b[^>]*\bd\s*=\s*["']([^"']+)["']""")
+                    .find(svg)?.groupValues?.getOrNull(1) ?: return null
+                val move = Regex(
+                    """(?i)M\s*([-+]?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?)\s*[,\s]+([-+]?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?)"""
+                ).find(path) ?: return null
+                val x = move.groupValues[1].toFloatOrNull() ?: return null
+                val y = move.groupValues[2].toFloatOrNull() ?: return null
+                x to y
+            }
+        }
+        val x = (coordinates.first - minX) / width
+        val y = (coordinates.second - minY) / height
+        if (!x.isFinite() || !y.isFinite() || x !in 0f..1f || y !in 0f..1f) return null
+        return NormalizedPoint(x, y)
+    }
 
     internal fun previewFallbackTrack(joint: JointName, duration: Long): JointTrackPlan {
         val times = listOf(0L, duration / 2L, duration).distinct()

@@ -107,6 +107,24 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun derivesLimbPivotFromProximalSvgEndpointInsteadOfCanvasCentre() {
+        val importer = GeminiVisualDesignImporter()
+        val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 200 720 1280"><line x1="400" y1="520" x2="480" y2="700" stroke="#222222" stroke-width="10" fill="none"/></svg>"""
+        val pivot = importer.deriveStickFigurePivot(svg, "LEFT_ELBOW")
+        assertTrue(pivot != null)
+        assertTrue(kotlin.math.abs(pivot!!.x - (300f / 720f)) < 0.0001f)
+        assertTrue(kotlin.math.abs(pivot.y - (320f / 1280f)) < 0.0001f)
+    }
+
+    @Test
+    fun derivesHeadPivotFromCircleCentre() {
+        val importer = GeminiVisualDesignImporter()
+        val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="360" cy="300" r="40" stroke="#222222" fill="none"/></svg>"""
+        val pivot = importer.deriveStickFigurePivot(svg, "HEAD")
+        assertEquals(NormalizedPoint(0.5f, 300f / 1280f), pivot)
+    }
+
+    @Test
     fun rejectsNonFiniteOrOutOfBoundsJointCoordinates() {
         val scene = validScene()
         val tracks = scene.actionTracks.map { track ->
