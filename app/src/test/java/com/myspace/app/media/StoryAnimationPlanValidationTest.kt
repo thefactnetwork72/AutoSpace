@@ -309,6 +309,21 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun previewNarrationCuesDropBlankTextAndUnknownTrackReferences() {
+        val importer = GeminiVisualDesignImporter()
+        val cues = listOf(
+            NarrationCuePlan(0L, 1_000L, "  Boy starts walking  ", listOf("walk", "missing", "")),
+            NarrationCuePlan(1_000L, 2_000L, "   ", listOf("walk")),
+            NarrationCuePlan(2_000L, 3_000L, "Picks up the box", listOf("pick-up"))
+        )
+        val cleaned = importer.sanitizePreviewNarrationCues(cues, setOf("walk"))
+        assertEquals(2, cleaned.size)
+        assertEquals("Boy starts walking", cleaned[0].text)
+        assertEquals(listOf("walk"), cleaned[0].relatedActionTrackIds)
+        assertTrue(cleaned[1].relatedActionTrackIds.isEmpty())
+    }
+
+    @Test
     fun previewFallbackTracksCreateVisibleAlternatingLimbMotion() {
         val importer = GeminiVisualDesignImporter()
         val left = importer.previewFallbackTrack(JointName.LEFT_HIP, 6_000L)
