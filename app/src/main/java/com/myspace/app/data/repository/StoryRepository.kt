@@ -105,7 +105,10 @@ class StoryRepository @Inject constructor(
                 json = visualDesignJson,
                 storyId = storyId,
                 scenes = scenes,
-                outputDirectory = directory
+                outputDirectory = directory,
+                // Preview rendering may proceed with valid visual layers and neutral
+                // fallback tracks when Gemini omits or corrupts individual joint tracks.
+                allowPartialAnimation = true
             )
         }
         return StoryProject(title, story, scenes, visualDesignPath = preparedPackage.planFile.absolutePath)
