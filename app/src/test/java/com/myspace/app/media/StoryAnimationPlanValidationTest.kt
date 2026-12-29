@@ -40,6 +40,28 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun ancestorRotationsResolveTheSegmentPivotAtTheCorrectAttachment() {
+        val renderer = Prepared2DFrameRenderer()
+        val scene = validScene()
+        fun layerFor(joint: JointName) =
+            renderer.layerForDriverJoint(scene, joint)?.layerName
+
+        assertEquals("HEAD", layerFor(JointName.NECK))
+        assertEquals("NECK", layerFor(JointName.CHEST))
+        assertEquals("CHEST", layerFor(JointName.SPINE))
+        assertEquals("SPINE", layerFor(JointName.PELVIS))
+        assertEquals("PELVIS", layerFor(JointName.ROOT))
+        assertEquals("LEFT_ELBOW", layerFor(JointName.LEFT_SHOULDER))
+        assertEquals("LEFT_WRIST", layerFor(JointName.LEFT_ELBOW))
+        assertEquals("LEFT_KNEE", layerFor(JointName.LEFT_HIP))
+        assertEquals("LEFT_ANKLE", layerFor(JointName.LEFT_KNEE))
+        assertEquals("RIGHT_ELBOW", layerFor(JointName.RIGHT_SHOULDER))
+        assertEquals("RIGHT_WRIST", layerFor(JointName.RIGHT_ELBOW))
+        assertEquals("RIGHT_KNEE", layerFor(JointName.RIGHT_HIP))
+        assertEquals("RIGHT_ANKLE", layerFor(JointName.RIGHT_KNEE))
+    }
+
+    @Test
     fun acceptsSingleStrokeForStickFigureLimb() {
         val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222222" stroke-width="10" stroke-linecap="round" fill="none"/></svg>"""
         assertTrue(SafeInlineSvgValidator.isSafe(svg))
