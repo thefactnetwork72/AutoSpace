@@ -21,27 +21,46 @@ class GeminiVisualDesignImporter(
         try {
             require(storyId.isNotBlank()) { "Story id is required." }
             require(scenes.isNotEmpty()) { "Storyboard is empty." }
-            val root = JSONObject(json)
-            val designs = root.getJSONArray("scenes")
-            require(designs.length() == scenes.size) { "Visual design scene count mismatch." }
-            val byId = (0 until designs.length()).associate { index ->
-                val item = designs.getJSONObject(index)
-                item.getString("sceneId") to item
+            val root = runCatching { JSONObject(json) }.getOrElse { error ->
+                if (allowPartialAnimation) JSONObject()
+                else throw error
             }
-            require(byId.size == designs.length()) { "Duplicate visual design scene IDs." }
+            val designs = root.optJSONArray("scenes") ?: JSONArray()
+            require(allowPartialAnimation || designs.length() == scenes.size) {
+                "Visual design scene count mismatch."
+            }
+            val byId = (0 until designs.length()).mapNotNull { index ->
+                val item = designs.optJSONObject(index) ?: return@mapNotNull null
+                item.optString("sceneId").takeIf { it.isNotBlank() }?.let { it to item }
+            }.toMap()
 
             val briefs = scenes.map { source ->
-                val design = byId[source.id.toString()]
-                    ?: throw IllegalArgumentException("Visual design missing for scene ${source.id}.")
-                val duration = source.durationSec.toLong() * 1000L
-                val characterLayers = layers(design.getJSONArray("characterLayers"), source.id.toString(), "character", allowPartialAnimation)
-                val environmentLayers = layers(design.getJSONArray("environmentLayers"), source.id.toString(), "environment", allowPartialAnimation)
+                val design = byId[source.id.toString()] ?: if (allowPartialAnimation) {
+                    JSONObject().put("sceneId", source.id.toString())
+                } else {
+                    throw IllegalArgumentException("Visual design missing for scene ${source.id}.")
+                }
+                val duration = source.durationSec.toLong().coerceAtLeast(1L) * 1000L
+                val parsedCharacterLayers = layers(design.optJSONArray("characterLayers") ?: JSONArray(), source.id.toString(), "character", allowPartialAnimation)
+                val characterLayers = if (allowPartialAnimation) completePreviewCharacterLayers(parsedCharacterLayers, source.id.toString()) else parsedCharacterLayers
+                val parsedEnvironmentLayers = layers(design.optJSONArray("environmentLayers") ?: JSONArray(), source.id.toString(), "environment", allowPartialAnimation)
+                val environmentLayers = if (allowPartialAnimation && parsedEnvironmentLayers.isEmpty()) {
+                    listOf(previewLayer("BACKGROUND", "environment", source.id.toString(), 0))
+                } else parsedEnvironmentLayers
                 val props = layers(design.optJSONArray("props") ?: JSONArray(), source.id.toString(), "prop", allowPartialAnimation)
-                val parsedTracks = tracks(design.getJSONArray("actionTracks"), duration, allowPartialAnimation)
-                val layerTracks = layerTracks(design.optJSONArray("layerTracks") ?: JSONArray(), duration)
-                val contacts = contacts(design.optJSONArray("contacts") ?: JSONArray(), duration)
-                val jointsArray = design.getJSONArray("joints")
-                val declaredJoints = enumList(jointsArray)
+                val parsedTracks = tracks(design.optJSONArray("actionTracks") ?: JSONArray(), duration, allowPartialAnimation)
+                val layerTracks = runCatching { layerTracks(design.optJSONArray("layerTracks") ?: JSONArray(), duration) }
+                    .getOrElse { if (allowPartialAnimation) emptyList() else throw it }
+                val parsedContacts = runCatching { contacts(design.optJSONArray("contacts") ?: JSONArray(), duration) }
+                    .getOrElse { if (allowPartialAnimation) emptyList() else throw it }
+                val contacts = if (allowPartialAnimation) parsedContacts.filter { contact ->
+                    characterLayers.any { it.layerName.equals(contact.characterJoint.name, ignoreCase = true) } &&
+                        props.any { it.assetId == contact.objectAssetId }
+                } else parsedContacts
+                val jointsArray = design.optJSONArray("joints") ?: JSONArray()
+                val declaredJoints = if (allowPartialAnimation && jointsArray.length() == 0) {
+                    JointName.entries
+                } else enumList(jointsArray)
                 require(declaredJoints.size == jointsArray.length()) {
                     "Scene ${source.id} contains duplicate rig joints."
                 }
@@ -148,8 +167,12 @@ class GeminiVisualDesignImporter(
                 require(assetIds.size == characterLayers.size + environmentLayers.size + props.size) {
                     "Scene ${source.id} has duplicate vector asset IDs."
                 }
-                val camera = camera(design.getJSONObject("camera"), duration)
-                val cues = narrationCues(design.optJSONArray("narrationCues") ?: JSONArray(), duration)
+                val camera = runCatching {
+                    camera(design.getJSONObject("camera"), duration)
+                }.getOrElse { if (allowPartialAnimation) previewCamera(duration) else throw it }
+                val cues = runCatching {
+                    narrationCues(design.optJSONArray("narrationCues") ?: JSONArray(), duration)
+                }.getOrElse { if (allowPartialAnimation) emptyList() else throw it }
                 val trackIds = tracks.map { it.trackId }.toSet()
                 require(cues.all { cue ->
                     cue.text.isNotBlank() && cue.relatedActionTrackIds.all { it in trackIds }
@@ -160,7 +183,8 @@ class GeminiVisualDesignImporter(
                     sceneId = source.id.toString(),
                     durationMs = duration,
                     narration = source.narration,
-                    characterId = design.getString("characterId"),
+                    characterId = design.optString("characterId").takeIf { it.isNotBlank() }
+                        ?: if (allowPartialAnimation) "preview-character-${storyId.hashCode()}" else throw IllegalArgumentException("Scene ${source.id} is missing characterId."),
                     characterLayers = characterLayers,
                     environmentLayers = environmentLayers,
                     props = props,
@@ -253,7 +277,7 @@ class GeminiVisualDesignImporter(
                 "scene-$sceneId-$category-$index-$safeLayerName"
             }
             val svg = item.optString("svg")
-            val safeSvg = if (SafeInlineSvgValidator.isSafe(svg)) svg else {
+            val safeSvg = if (runCatching { SafeInlineSvgValidator.isSafe(svg) }.getOrDefault(false)) svg else {
                 require(allowPartialAnimation) {
                     "Scene $sceneId $category layer '$layerName' contains invalid SVG."
                 }
@@ -273,12 +297,53 @@ class GeminiVisualDesignImporter(
             )
         }
 
+
+    private fun completePreviewCharacterLayers(
+        supplied: List<StorySpecific2DAssetGenerator.VectorLayerSpec>,
+        sceneId: String
+    ): List<StorySpecific2DAssetGenerator.VectorLayerSpec> {
+        val supported = supplied.filter { layer ->
+            runCatching {
+                enumValue<JointName>(
+                    layer.layerName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_')
+                )
+            }.isSuccess
+        }.distinctBy { it.layerName.uppercase() }
+        val present = supported.mapNotNull { layer ->
+            runCatching { enumValue<JointName>(layer.layerName.uppercase()) }.getOrNull()
+        }.toSet()
+        val missing = JointName.entries.filterNot { it in present }
+        return supported + missing.mapIndexed { index, joint ->
+            previewLayer(joint.name, "character", sceneId, supported.size + index)
+        }
+    }
+
+    private fun previewLayer(
+        layerName: String,
+        category: String,
+        sceneId: String,
+        index: Int
+    ) = StorySpecific2DAssetGenerator.VectorLayerSpec(
+        assetId = "preview-scene-$sceneId-$category-${layerName.lowercase()}",
+        layerName = layerName,
+        zIndex = index,
+        pivot = NormalizedPoint(0.5f, 0.5f),
+        svgDocument = previewPlaceholderSvg(layerName, category)
+    )
+
+    private fun previewCamera(duration: Long) = CameraTrackPlan(
+        listOf(
+            CameraKeyframePlan(0L, NormalizedPoint(0.5f, 0.5f), 1f),
+            CameraKeyframePlan(duration, NormalizedPoint(0.5f, 0.5f), 1f)
+        )
+    )
+
     /**
      * Explicit preview-only geometry keeps a scene renderable when one SVG is
      * malformed. It is intentionally a neutral placeholder, not claimed as the
      * missing artwork; the layer name and rig mapping remain intact for diagnosis.
      */
-    private fun previewPlaceholderSvg(layerName: String, category: String): String {
+    internal fun previewPlaceholderSvg(layerName: String, category: String): String {
         val normalized = layerName.uppercase()
         val geometry = when {
             category == "environment" ->
