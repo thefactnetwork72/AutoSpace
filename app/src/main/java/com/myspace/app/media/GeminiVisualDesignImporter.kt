@@ -15,7 +15,8 @@ class GeminiVisualDesignImporter(
         json: String,
         storyId: String,
         scenes: List<com.myspace.app.domain.Scene>,
-        outputDirectory: java.io.File
+        outputDirectory: java.io.File,
+        allowPartialAnimation: Boolean = false
     ): StorySpecific2DAssetGenerator.PreparedPackage {
         try {
             require(storyId.isNotBlank()) { "Story id is required." }
@@ -36,7 +37,7 @@ class GeminiVisualDesignImporter(
                 val characterLayers = layers(design.getJSONArray("characterLayers"), source.id.toString(), "character")
                 val environmentLayers = layers(design.getJSONArray("environmentLayers"), source.id.toString(), "environment")
                 val props = layers(design.optJSONArray("props") ?: JSONArray(), source.id.toString(), "prop")
-                val parsedTracks = tracks(design.getJSONArray("actionTracks"), duration)
+                val parsedTracks = tracks(design.getJSONArray("actionTracks"), duration, allowPartialAnimation)
                 val layerTracks = layerTracks(design.optJSONArray("layerTracks") ?: JSONArray(), duration)
                 val contacts = contacts(design.optJSONArray("contacts") ?: JSONArray(), duration)
                 val jointsArray = design.getJSONArray("joints")
@@ -254,8 +255,13 @@ class GeminiVisualDesignImporter(
             )
         }
 
-    private fun tracks(array: JSONArray, duration: Long): List<JointTrackPlan> =
-        (0 until array.length()).map { index ->
+    private fun tracks(
+        array: JSONArray,
+        duration: Long,
+        allowPartialAnimation: Boolean
+    ): List<JointTrackPlan> =
+        (0 until array.length()).mapNotNull { index ->
+            runCatching {
             val item = array.getJSONObject(index)
             val trackId = item.optString("trackId").trim().ifBlank { "action-track-$index" }
             val rawJoint = item.optString("joint").trim()
@@ -306,6 +312,9 @@ class GeminiVisualDesignImporter(
                 parent = item.optString("parent").takeIf { it.isNotBlank() && it != "null" }?.let { enumValue<JointName>(it) },
                 keyframes = parsedFrames
             )
+            }.getOrElse { error ->
+                if (allowPartialAnimation) null else throw error
+            }
         }
 
     private fun layerTracks(array: JSONArray, duration: Long): List<LayerMotionTrackPlan> =
