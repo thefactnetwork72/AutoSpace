@@ -270,6 +270,38 @@ class StoryAnimationPlanValidationTest {
         ))
     }
 
+    @Test
+    fun previewFallbackBuildsEveryStickFigureJointLayerWithSafeSvg() {
+        val importer = GeminiVisualDesignImporter()
+        val layers = importer.completePreviewCharacterLayers(emptyList(), "preview-test")
+        assertEquals(JointName.entries.size, layers.size)
+        assertEquals(JointName.entries.map { it.name }.toSet(), layers.map { it.layerName }.toSet())
+        assertTrue(layers.all { SafeInlineSvgValidator.isSafe(it.svgDocument) })
+    }
+
+    @Test
+    fun previewFallbackSvgIsSafeForCharacterPropAndEnvironmentLayers() {
+        val importer = GeminiVisualDesignImporter()
+        val samples = listOf(
+            importer.previewPlaceholderSvg("HEAD", "character"),
+            importer.previewPlaceholderSvg("LEFT_HAND", "character"),
+            importer.previewPlaceholderSvg("BACKGROUND", "environment"),
+            importer.previewPlaceholderSvg("BICYCLE", "prop")
+        )
+        assertTrue(samples.all { SafeInlineSvgValidator.isSafe(it) })
+    }
+
+    @Test
+    fun previewFallbackTracksCreateVisibleAlternatingLimbMotion() {
+        val importer = GeminiVisualDesignImporter()
+        val left = importer.previewFallbackTrack(JointName.LEFT_HIP, 6_000L)
+        val right = importer.previewFallbackTrack(JointName.RIGHT_HIP, 6_000L)
+        assertEquals(3, left.keyframes.size)
+        assertEquals(3, right.keyframes.size)
+        assertTrue(left.keyframes[0].rotationDegrees != left.keyframes[1].rotationDegrees)
+        assertTrue(left.keyframes[0].rotationDegrees == right.keyframes[0].rotationDegrees * -1f)
+    }
+
     private fun rendererFixture(source: SceneAnimationPlan): Pair<SceneAnimationPlan, Map<String, File>> {
         val root = Files.createTempDirectory("prepared-scene-assets").toFile()
         val allLayers = source.character.layers + source.environment + source.props
