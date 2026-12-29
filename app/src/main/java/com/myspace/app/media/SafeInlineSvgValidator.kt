@@ -22,6 +22,67 @@ object SafeInlineSvgValidator {
 
     fun isSafe(source: String): Boolean = failureReason(source) == null
 
+
+    /**
+     * Stick-figure character layers are deliberately simpler than environment art:
+     * one head primitive, or one unfilled stroked limb/body segment. This prevents
+     * filled wedges, fan-shaped limbs, and multi-part character artwork from being
+     * independently rotated as if they were a single joint segment.
+     */
+    fun isStickFigureLayer(source: String, layerName: String): Boolean {
+        val normalized = source.removePrefix("\uFEFF").trim()
+        if (normalized.isEmpty()) return false
+        return try {
+            val parser = parserFactory().apply {
+                setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+                setInput(StringReader(normalized))
+            }
+            val isHead = layerName.equals("HEAD", ignoreCase = true)
+            var drawableCount = 0
+            var drawableName = ""
+            var drawableFill: String? = null
+            var drawableStroke: String? = null
+            var pathData: String? = null
+            while (true) {
+                when (parser.next()) {
+                    XmlPullParser.START_TAG -> {
+                        when (parser.name.orEmpty()) {
+                            "svg", "g" -> Unit
+                            "line", "path", "circle", "ellipse", "rect", "polygon" -> {
+                                drawableCount++
+                                if (drawableCount > 1) return false
+                                drawableName = parser.name.orEmpty()
+                                drawableFill = parser.getAttributeValue(null, "fill")
+                                drawableStroke = parser.getAttributeValue(null, "stroke")
+                                pathData = parser.getAttributeValue(null, "d")
+                            }
+                            else -> return false
+                        }
+                    }
+                    XmlPullParser.END_DOCUMENT -> break
+                }
+            }
+            if (drawableCount != 1) return false
+            if (isHead) {
+                drawableName == "circle" || drawableName == "ellipse"
+            } else {
+                val simpleSegment = drawableName == "line" ||
+                    (drawableName == "path" && pathData?.isNotBlank() == true &&
+                        !Regex("[zZ]").containsMatchIn(pathData) &&
+                        Regex("[mM]").findAll(pathData).count() <= 1)
+                simpleSegment &&
+                    drawableFill.isNullOrBlank().not().let { hasFill ->
+                        !hasFill || drawableFill.equals("none", true) ||
+                            drawableFill.equals("transparent", true)
+                    } &&
+                    !drawableStroke.isNullOrBlank() && !drawableStroke.equals("none", true)
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+
     /** Returns null for valid SVG, otherwise a concise actionable reason for rejection. */
     fun failureReason(source: String): String? {
         val normalized = source.removePrefix("\uFEFF").trim()
