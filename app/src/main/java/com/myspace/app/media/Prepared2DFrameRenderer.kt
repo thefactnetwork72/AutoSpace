@@ -250,8 +250,17 @@ class Prepared2DFrameRenderer {
     internal fun layerForDriverJoint(
         scene: SceneAnimationPlan,
         driver: JointName
-    ): LayerAssetPlan? = scene.character.layers.firstOrNull { layer ->
-        jointForLayer(layer.layerName)?.let(::segmentDriverJoint) == driver
+    ): LayerAssetPlan? {
+        // Prefer the segment whose proximal attachment is this driver. A layer
+        // named exactly after the driver may be a different, distal segment and
+        // must not steal the pivot (for example LEFT_SHOULDER vs LEFT_ELBOW).
+        return scene.character.layers.firstOrNull { layer ->
+            val layerJoint = jointForLayer(layer.layerName)
+            layerJoint != null && layerJoint != driver &&
+                segmentDriverJoint(layerJoint) == driver
+        } ?: scene.character.layers.firstOrNull { layer ->
+            jointForLayer(layer.layerName) == driver
+        }
     }
 
     internal data class Pose(
