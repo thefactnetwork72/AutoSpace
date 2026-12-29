@@ -282,7 +282,15 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
         AlertDialog(
             onDismissRequest = { viewModel.clearError() },
             title = { Text("Something went wrong") },
-            text = { Text(message) },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(message, style = MaterialTheme.typography.bodyMedium)
+                }
+            },
             confirmButton = { TextButton(onClick = { viewModel.clearError() }) { Text("OK") } }
         )
     }
