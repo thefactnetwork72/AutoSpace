@@ -334,7 +334,7 @@ class GeminiVisualDesignImporter(
         )
     }
 
-    private fun completePreviewCharacterLayers(
+    internal fun completePreviewCharacterLayers(
         supplied: List<StorySpecific2DAssetGenerator.VectorLayerSpec>,
         sceneId: String
     ): List<StorySpecific2DAssetGenerator.VectorLayerSpec> {
