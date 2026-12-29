@@ -358,7 +358,10 @@ class GeminiVisualDesignImporter(
         val coordinates = if (normalizedName == "HEAD") {
             val cx = attribute("cx") ?: return null
             val cy = attribute("cy") ?: return null
-            cx to cy
+            val radius = attribute("r") ?: attribute("ry") ?: return null
+            require(radius > 0f) { "HEAD circle must have a positive radius." }
+            // The neck attaches at the bottom edge of the head, not its centre.
+            cx to (cy + radius)
         } else {
             val lineStart = attribute("x1")?.let { x ->
                 attribute("y1")?.let { y -> x to y }
@@ -444,13 +447,21 @@ class GeminiVisualDesignImporter(
         category: String,
         sceneId: String,
         index: Int
-    ) = StorySpecific2DAssetGenerator.VectorLayerSpec(
-        assetId = "preview-scene-$sceneId-$category-${layerName.lowercase()}",
-        layerName = layerName,
-        zIndex = index,
-        pivot = NormalizedPoint(0.5f, 0.5f),
-        svgDocument = previewPlaceholderSvg(layerName, category)
-    )
+    ): StorySpecific2DAssetGenerator.VectorLayerSpec {
+        val svg = previewPlaceholderSvg(layerName, category)
+        val pivot = if (category == "character") {
+            deriveStickFigurePivot(svg, layerName) ?: NormalizedPoint(0.5f, 0.5f)
+        } else {
+            NormalizedPoint(0.5f, 0.5f)
+        }
+        return StorySpecific2DAssetGenerator.VectorLayerSpec(
+            assetId = "preview-scene-$sceneId-$category-${layerName.lowercase()}",
+            layerName = layerName,
+            zIndex = index,
+            pivot = pivot,
+            svgDocument = svg
+        )
+    }
 
     private fun previewCamera(duration: Long) = CameraTrackPlan(
         listOf(
@@ -472,9 +483,34 @@ class GeminiVisualDesignImporter(
             category == "prop" ->
                 """<rect x="260" y="520" width="200" height="200" fill="#dddddd" stroke="#333333" stroke-width="8"/>"""
             normalized == "HEAD" ->
-                """<circle cx="360" cy="640" r="90" fill="#eeeeee" stroke="#222222" stroke-width="12"/>"""
-            else ->
-                """<line x1="360" y1="360" x2="360" y2="920" stroke="#222222" stroke-width="28" stroke-linecap="round"/>"""
+                """<circle cx="360" cy="315" r="45" fill="#eeeeee" stroke="#222222" stroke-width="12"/>"""
+            else -> {
+                val (x1, y1, x2, y2) = when (normalized) {
+                    "NECK" -> listOf(360, 360, 360, 410)
+                    "CHEST" -> listOf(360, 410, 360, 500)
+                    "SPINE" -> listOf(360, 500, 360, 575)
+                    "PELVIS" -> listOf(360, 575, 360, 635)
+                    "ROOT" -> listOf(360, 635, 360, 650)
+                    "LEFT_SHOULDER" -> listOf(360, 430, 310, 455)
+                    "LEFT_ELBOW" -> listOf(310, 455, 270, 525)
+                    "LEFT_WRIST" -> listOf(270, 525, 235, 590)
+                    "LEFT_HAND" -> listOf(235, 590, 225, 610)
+                    "RIGHT_SHOULDER" -> listOf(360, 430, 410, 455)
+                    "RIGHT_ELBOW" -> listOf(410, 455, 450, 525)
+                    "RIGHT_WRIST" -> listOf(450, 525, 485, 590)
+                    "RIGHT_HAND" -> listOf(485, 590, 495, 610)
+                    "LEFT_HIP" -> listOf(360, 610, 325, 680)
+                    "LEFT_KNEE" -> listOf(325, 680, 305, 770)
+                    "LEFT_ANKLE" -> listOf(305, 770, 295, 850)
+                    "LEFT_FOOT" -> listOf(295, 850, 255, 865)
+                    "RIGHT_HIP" -> listOf(360, 610, 395, 680)
+                    "RIGHT_KNEE" -> listOf(395, 680, 415, 770)
+                    "RIGHT_ANKLE" -> listOf(415, 770, 425, 850)
+                    "RIGHT_FOOT" -> listOf(425, 850, 465, 865)
+                    else -> listOf(360, 410, 360, 500)
+                }
+                """<line x1="$x1" y1="$y1" x2="$x2" y2="$y2" stroke="#222222" stroke-width="12" stroke-linecap="round" fill="none"/>"""
+            }
         }
         return """<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 720 1280" width="720" height="1280">$geometry</svg>"""
     }
