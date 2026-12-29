@@ -164,12 +164,14 @@ class MainViewModel @Inject constructor(
         val project = _state.value.project ?: return@launch
         val planPath = project.visualDesignPath
         if (planPath.isNullOrBlank() || !File(planPath).isFile) {
+            val message = "Saved story-specific 2D animation plan is missing. Generate the story again."
             _state.value = _state.value.copy(
                 rendering = false,
                 step = GenerationStep.ERROR,
-                error = "Saved story-specific 2D animation plan is missing. Generate the story again.",
+                error = message,
                 progressMessage = "Animation package validation failed."
             )
+            addDiagnostic("RENDER BLOCKED: " + message)
             return@launch
         }
         _state.value = _state.value.copy(
