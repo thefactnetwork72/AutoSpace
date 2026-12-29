@@ -422,6 +422,7 @@ private fun GenerateScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: (String) -> Unit) {
     val context = LocalContext.current
