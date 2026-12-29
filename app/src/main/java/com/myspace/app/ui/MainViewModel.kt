@@ -45,6 +45,7 @@ data class MainUiState(
     val project: StoryProject? = null,
     val saved: List<StoryEntity> = emptyList(),
     val error: String? = null,
+    val diagnostics: List<String> = emptyList(),
     val apiKeyConfigured: Boolean = false,
     val apiKeyValidated: Boolean = false,
     val apiKeyDraft: String = "",
@@ -131,7 +132,8 @@ class MainViewModel @Inject constructor(
             _state.value = _state.value.copy(error = "Add your Gemini API key in Settings first.")
             return@launch
         }
-        _state.value = _state.value.copy(step = GenerationStep.WRITING, error = null, project = null)
+        _state.value = _state.value.copy(step = GenerationStep.WRITING, error = null, diagnostics = emptyList(), project = null)
+        addDiagnostic("Generation started.")
         runCatching {
             repository.generate(_state.value.storyType, _state.value.topic, _state.value.audioLanguage) { message ->
                 val next = when (message) {
@@ -140,6 +142,7 @@ class MainViewModel @Inject constructor(
                     else -> GenerationStep.IMAGES
                 }
                 _state.value = _state.value.copy(step = next, progressMessage = message)
+                addDiagnostic(message)
             }
         }.onSuccess { project ->
             // Scene instructions are ready; render directly into animated frames without still images.
@@ -150,7 +153,9 @@ class MainViewModel @Inject constructor(
             )
             renderVideo()
         }.onFailure {
-            _state.value = _state.value.copy(step = GenerationStep.IDLE, error = it.message ?: "Generation failed.")
+            val detail = diagnosticMessage(it)
+            _state.value = _state.value.copy(step = GenerationStep.IDLE, error = detail)
+            addDiagnostic("GENERATION ERROR: " + detail)
         }
     }
 
@@ -169,6 +174,7 @@ class MainViewModel @Inject constructor(
         }
         _state.value = _state.value.copy(
             rendering = true,
+            diagnostics = _state.value.diagnostics + "Render started.",
             step = GenerationStep.RENDERING,
             error = null,
             progressMessage = "Rendering saved 2D character, environment and action layers…"
@@ -189,7 +195,8 @@ class MainViewModel @Inject constructor(
                 frameRate = _state.value.frameRate.fps,
                 quality = _state.value.videoQuality.shortSide,
                 logoFile = _state.value.customLogoPath?.let(::File)?.takeIf { it.isFile && it.length() > 0L },
-                preparedPlanFile = File(planPath)
+                preparedPlanFile = File(planPath),
+                onDiagnostic = ::addDiagnostic
             )
         }.onSuccess { rendered ->
             _state.value = _state.value.copy(
@@ -198,13 +205,15 @@ class MainViewModel @Inject constructor(
                 step = GenerationStep.COMPLETE,
                 progressMessage = "Story-specific 2D animation video ready."
             )
+            addDiagnostic("SUCCESS: MP4 created at " + rendered.absolutePath + " (" + rendered.length() + " bytes).")
         }.onFailure { error ->
             _state.value = _state.value.copy(
                 rendering = false,
                 step = GenerationStep.ERROR,
-                error = error.message ?: "2D video rendering failed.",
+                error = diagnosticMessage(error),
                 progressMessage = "Prepared 2D render failed."
             )
+            addDiagnostic("RENDER ERROR: " + diagnosticMessage(error))
         }
     }
 
@@ -218,5 +227,17 @@ class MainViewModel @Inject constructor(
         _state.value = _state.value.copy(saving = false)
     }
     fun deleteStory(id: Long) = viewModelScope.launch { repository.delete(id) }
+    fun addDiagnostic(message: String) {
+        val line = "[" + System.currentTimeMillis() + "] " + message.take(1200)
+        _state.value = _state.value.copy(diagnostics = (_state.value.diagnostics + line).takeLast(250))
+    }
+
+    private fun diagnosticMessage(error: Throwable): String = generateSequence(error) { it.cause }
+        .take(8)
+        .map { it.javaClass.simpleName + ": " + (it.message?.takeIf(String::isNotBlank) ?: "No detail") }
+        .distinct()
+        .joinToString("\nCaused by: ")
+        .take(5000)
+
     fun clearError() { _state.value = _state.value.copy(error = null) }
 }
