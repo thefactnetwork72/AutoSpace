@@ -76,25 +76,28 @@ class StoryRepository @Inject constructor(
         val designedScenes = JSONArray()
         scenes.forEachIndexed { index, scene ->
             onStep("Designing 2D scene ${index + 1} of ${scenes.size}")
-            val firstAttempt = try {
-                visualDesigner.design(key, listOf(scene), compactOutput = true)
-            } catch (error: Exception) {
-                val reason = error.message.orEmpty()
-                val recoverableJsonFailure = reason.contains("could not be parsed as JSON", ignoreCase = true) ||
-                    reason.contains("did not contain a JSON object", ignoreCase = true)
-                if (!recoverableJsonFailure) throw error
-                onStep("Retrying compact 2D design for scene ${scene.id}")
-                visualDesigner.design(key, listOf(scene), compactOutput = true)
+            val sceneDesign = runCatching {
+                val firstAttempt = try {
+                    visualDesigner.design(key, listOf(scene), compactOutput = true)
+                } catch (firstError: Exception) {
+                    onStep("Retrying compact 2D design for scene ${scene.id}")
+                    visualDesigner.design(key, listOf(scene), compactOutput = true)
+                }
+                val sceneResponse = JSONObject(firstAttempt)
+                val sceneDesigns = sceneResponse.optJSONArray("scenes")
+                    ?: throw IllegalStateException("Gemini returned no visual design for scene ${scene.id}.")
+                require(sceneDesigns.length() == 1 &&
+                    sceneDesigns.optJSONObject(0)?.optString("sceneId") == scene.id.toString()
+                ) { "Gemini visual design did not match storyboard scene ${scene.id}." }
+                sceneDesigns.getJSONObject(0)
+            }.getOrElse { error ->
+                // A missing or malformed Gemini design must not stop diagnostic
+                // rendering. The importer builds a complete neutral stick-figure
+                // scene for this ID and marks the resulting geometry as preview fallback.
+                onStep("Using safe preview fallback for scene ${scene.id}: ${error.message.orEmpty()}")
+                JSONObject().put("sceneId", scene.id.toString())
             }
-            val sceneResponse = JSONObject(firstAttempt)
-            val sceneDesigns = sceneResponse.optJSONArray("scenes")
-                ?: throw IllegalStateException("Gemini returned no visual design for scene ${scene.id}.")
-            if (sceneDesigns.length() != 1 ||
-                sceneDesigns.optJSONObject(0)?.optString("sceneId") != scene.id.toString()
-            ) {
-                throw IllegalStateException("Gemini visual design did not match storyboard scene ${scene.id}. Please retry.")
-            }
-            designedScenes.put(sceneDesigns.getJSONObject(0))
+            designedScenes.put(sceneDesign)
         }
         val visualDesignJson = JSONObject().put("scenes", designedScenes).toString()
         val preparedPackage = withContext(Dispatchers.IO) {
