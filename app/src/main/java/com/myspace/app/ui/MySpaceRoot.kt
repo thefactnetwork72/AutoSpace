@@ -636,30 +636,38 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            label = { Text("Paste your Gemini API key") },
+            label = { Text("Enter Gemini API key") },
             visualTransformation = if (showKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            isError = state.apiKeyMessage == "Incorrect API key",
             trailingIcon = {
-                IconButton(onClick = { showKey = !showKey }) {
-                    Icon(if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Show or hide key")
+                IconButton(onClick = {
+                    val key = state.apiKeyDraft
+                    if (key.isNotBlank()) {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Gemini API key", key))
+                        showKey = true
+                        Toast.makeText(context, "API key copied", Toast.LENGTH_SHORT).show()
+                    }
+                }) {
+                    Icon(if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Copy and show API key")
                 }
             }
         )
         Text(
-            when {
-                state.apiKeyValidated -> "Gemini API key validated successfully."
-                state.apiKeyConfigured -> "A key is already saved securely. Enter a new key only to replace it."
-                else -> "The key is encrypted on this device. It is not included in app source code."
-            },
+            state.apiKeyMessage ?: if (state.apiKeyConfigured) "A valid API key is saved securely on this device." else "Enter your key. It will be checked automatically and saved only after validation.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = viewModel::validateApiKey, enabled = !state.validatingKey, modifier = Modifier.weight(1f)) {
-                Text(if (state.validatingKey) "Validating…" else "Validate key")
+            color = when {
+                state.apiKeyMessage == "Incorrect API key" -> MaterialTheme.colorScheme.error
+                state.apiKeyValidated -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
             }
-            Button(onClick = viewModel::saveApiKey, enabled = state.apiKeyDraft.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Save key") }
+        )
+        if (state.validatingKey) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text("Checking API key…", style = MaterialTheme.typography.bodySmall)
+            }
         }
-        Text(if (state.apiKeyConfigured) "An API key is saved on this device." else "No API key saved.", color = MaterialTheme.colorScheme.primary)
         HorizontalDivider()
         Text("Narration language", style = MaterialTheme.typography.titleMedium)
         AudioLanguage.entries.forEach { language ->
