@@ -292,6 +292,23 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun duplicateCharacterDepthValuesAreNormalizedToUniqueStableOrder() {
+        val importer = GeminiVisualDesignImporter()
+        fun layer(id: String, z: Int) = StorySpecific2DAssetGenerator.VectorLayerSpec(
+            assetId = id,
+            layerName = id,
+            zIndex = z,
+            pivot = NormalizedPoint(0.5f, 0.5f),
+            svgDocument = importer.previewPlaceholderSvg(id, "character")
+        )
+        val normalized = importer.normalizeCharacterLayerDepth(
+            listOf(layer("HEAD", 4), layer("LEFT_ARM", 4), layer("ROOT", 1), layer("RIGHT_LEG", 9))
+        )
+        assertEquals(listOf("ROOT", "HEAD", "LEFT_ARM", "RIGHT_LEG"), normalized.map { it.layerName })
+        assertEquals(listOf(0, 1, 2, 3), normalized.map { it.zIndex })
+    }
+
+    @Test
     fun previewFallbackTracksCreateVisibleAlternatingLimbMotion() {
         val importer = GeminiVisualDesignImporter()
         val left = importer.previewFallbackTrack(JointName.LEFT_HIP, 6_000L)
