@@ -103,9 +103,7 @@ class Prepared2DFrameRenderer {
                                     // attachment pivot, not the animated offset stored in
                                     // its first keyframe. Using the offset as a pivot causes
                                     // elbows, knees, neck and shoulders to drift apart.
-                                    val parentLayer = scene.character.layers.firstOrNull {
-                                        jointForLayer(it.layerName) == parentTrack.joint
-                                    }
+                                    val parentLayer = layerForDriverJoint(scene, parentTrack.joint)
                                     val parentPivotX = parentLayer?.pivot?.x?.times(scene.canvasWidth)
                                         ?: parentInitial.position.x * scene.canvasWidth
                                     val parentPivotY = parentLayer?.pivot?.y?.times(scene.canvasHeight)
@@ -241,6 +239,19 @@ class Prepared2DFrameRenderer {
         JointName.RIGHT_KNEE -> JointName.RIGHT_HIP
         JointName.RIGHT_ANKLE -> JointName.RIGHT_KNEE
         else -> layer
+    }
+
+    /**
+     * Finds the visual segment whose proximal attachment is driven by [driver].
+     * A layer named for the distal joint (for example LEFT_ELBOW) carries the
+     * pivot at its proximal joint (LEFT_SHOULDER). Ancestor rotations must use
+     * that same anatomical pivot, not the pivot of a segment farther down-chain.
+     */
+    internal fun layerForDriverJoint(
+        scene: SceneAnimationPlan,
+        driver: JointName
+    ): LayerAssetPlan? = scene.character.layers.firstOrNull { layer ->
+        jointForLayer(layer.layerName)?.let(::segmentDriverJoint) == driver
     }
 
     private data class Pose(
