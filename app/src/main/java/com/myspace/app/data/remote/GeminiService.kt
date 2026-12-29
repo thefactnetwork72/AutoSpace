@@ -57,6 +57,17 @@ Do not include markdown fences or text outside the JSON object.
         .callTimeout(180, TimeUnit.SECONDS)
         .build()
 
+    suspend fun validateApiKey(apiKey: String) = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("contents", JSONArray().put(
+                JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Reply OK.")))
+            ))
+            put("generationConfig", JSONObject().put("maxOutputTokens", 1))
+        }
+        execute(apiKey.trim(), TEXT_MODEL, body)
+        Unit
+    }
+
      suspend fun writeStory(apiKey: String, type: StoryType, topic: String, language: AudioLanguage): String {
         val languageInstruction = if (language == AudioLanguage.HINDI) {
             "Write the complete story and spoken narration in natural Hindi using Devanagari script only."
@@ -161,7 +172,7 @@ Do not include markdown fences or text outside the JSON object.
                     return@use
                 }
                 when (result.code) {
-                    400, 401, 403 -> throw IOException("API key invalid or request rejected: $message")
+                    400, 401, 403 -> throw IOException("Incorrect API key")
                     429 -> throw IOException("Gemini quota/rate limit reached: $message")
                     503 -> throw IOException("Gemini is under high demand. Automatic retries were attempted; please wait briefly and try again. $message")
                     else -> throw IOException("Gemini error (${result.code}): $message")
