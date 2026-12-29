@@ -36,7 +36,7 @@ class StoryAnimationPlanValidationTest {
         // Scale X around pivot: (1.0, 0.5); rotate 90 degrees clockwise
         // in Android's downward-positive Y space: (0.5, 1.0); then translate.
         assertTrue(kotlin.math.abs(transformed.x - 0.6f) < 0.0001f)
-        assertTrue(kotlin.math.abs(transformed.y - 0.45f) < 0.0001f)
+        assertTrue(kotlin.math.abs(transformed.y - 0.95f) < 0.0001f)
     }
 
     @Test
