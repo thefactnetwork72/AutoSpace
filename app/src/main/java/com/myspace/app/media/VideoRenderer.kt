@@ -43,7 +43,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         FADE, ZOOM, SLIDE_HORIZONTAL, SLIDE_VERTICAL, WIPE, CIRCLE_REVEAL, DIAGONAL_WIPE, FLASH, ROTATE_REVEAL, VERTICAL_WIPE, SHUTTER, SPLIT_VERTICAL, SPLIT_HORIZONTAL, DIAMOND_REVEAL, IRIS_REVEAL, PUSH_LEFT, PUSH_RIGHT, BOUNCE_ZOOM, GLITCH_SLICE, BLUR_DISSOLVE, MOSAIC_REVEAL, CORNER_WIPE
     }
 
-    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 360, logoFile: File? = null, blueprint: AnimationBlueprint? = null, preparedPlanFile: File? = null): File {
+    suspend fun render(context: Context, scenes: List<Scene>, output: File, ratio: String = "9:16", language: AudioLanguage = AudioLanguage.HINDI, frameRate: Int = 30, quality: Int = 360, logoFile: File? = null, blueprint: AnimationBlueprint? = null, preparedPlanFile: File? = null, onDiagnostic: (String) -> Unit = {}): File {
         require(scenes.size in 8..10) { "A video must contain 8–10 scenes." }
         // Scenes are rendered from narration and structured action prompts; still image files are not inputs.
 
@@ -51,7 +51,9 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         var visualClips: List<VisualClip> = emptyList()
         var exportSucceeded = false
         try {
+            onDiagnostic("Preparing narration timeline for " + scenes.size + " scenes.")
             val timeline = narrationGenerator.createSceneTimeline(context, scenes, audio, null, language)
+            onDiagnostic("Narration prepared; mixing scene audio.")
             // Generate mood music and scene cues locally; no network or external audio assets.
             withContext(Dispatchers.IO) {
                 ProceduralAudioEngine().mixSceneAudio(timeline.audioFile, scenes, timeline.sceneDurationsMs)
@@ -68,7 +70,9 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             }
 
             require(preparedPlanFile?.isFile == true) { "Saved story-specific 2D animation plan is missing. Prepare the animation before rendering." }
-            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, frameRate, logoFile, preparedPlanFile)
+            onDiagnostic("Rendering animated 2D frames at " + width + "x" + height + " / " + frameRate + " fps.")
+            visualClips = createVisualTimeline(context, scenes, timeline.sceneDurationsMs, width, height, frameRate, logoFile, preparedPlanFile, onDiagnostic)
+            onDiagnostic("2D frames ready (" + visualClips.size + "); encoding MP4.")
             val images = visualClips.map { clip ->
                 val item = MediaItem.Builder().setUri(Uri.fromFile(clip.file))
                     .setImageDurationMs(clip.durationMs).build()
@@ -86,6 +90,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             if (output.exists() && !output.delete()) {
                 throw IllegalStateException("Cannot replace the previous video file. Free storage and try again.")
             }
+            onDiagnostic("Starting H.264/AAC video export.")
             val result = withContext(Dispatchers.Main.immediate) {
                 suspendCancellableCoroutine { continuation ->
                     val transformer = Transformer.Builder(context)
@@ -97,6 +102,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                                 // Transformer completion is not enough: verify that a playable
                                 // file was actually written before reporting success to WorkManager.
                                 if (output.isFile && output.length() > 0L) {
+                                    onDiagnostic("MP4 export completed; checking output file.")
                                     continuation.resume(output)
                                 } else {
                                     continuation.resumeWithException(
@@ -148,7 +154,8 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         height: Int,
         frameRate: Int,
         logoFile: File?,
-        preparedPlanFile: File
+        preparedPlanFile: File,
+        onDiagnostic: (String) -> Unit
     ): List<VisualClip> = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, "prepared_2d_frames_${System.currentTimeMillis()}").apply { mkdirs() }
         val clips = mutableListOf<VisualClip>()
@@ -166,6 +173,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         }
         try {
             scenes.forEachIndexed { index, scene ->
+                onDiagnostic("Scene " + scene.id + " / " + scenes.size + ": preparing animation frames.")
                 val scenePlan = requireNotNull(plansById[scene.id.toString()])
                 val assets = requireNotNull(loaded.assetsByScene[scenePlan.sceneId])
                 val durationMs = sceneDurationsMs[index]
@@ -175,6 +183,9 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 val sceneDirectory = File(folder, "scene_${scene.id}").apply { mkdirs() }
                 try {
                     repeat(frameCount) { frameIndex ->
+                        if (frameIndex == 0 || frameIndex == frameCount - 1 || frameIndex % (frameCount / 4).coerceAtLeast(1) == 0) {
+                            onDiagnostic("Scene " + scene.id + ": frame " + (frameIndex + 1) + "/" + frameCount + ".")
+                        }
                         // Map the narration clip's normalized progress onto the complete
                         // authored animation timeline, so shorter/longer TTS clips do not
                         // truncate the action or leave it frozen at the end.
@@ -228,6 +239,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                 }
             }
             require(clips.isNotEmpty()) { "Prepared 2D renderer produced no video frames." }
+            onDiagnostic("All scene frames rendered successfully.")
             clips
         } catch (error: Throwable) {
             folder.deleteRecursively()
