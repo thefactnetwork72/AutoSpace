@@ -122,6 +122,7 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
     var checkingUpdate by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     var exitDialog by remember { mutableStateOf(false) }
+    var showAppDiagnostics by remember { mutableStateOf(false) }
     var selectedSavedVideo by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
@@ -176,6 +177,7 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
                                 },
                                 enabled = !checkingUpdate || updateInfo != null
                             )
+                            DropdownMenuItem(text = { Text("Errors / Render logs") }, leadingIcon = { Icon(Icons.Default.BugReport, null) }, onClick = { showAppDiagnostics = true; menuOpen = false })
                             DropdownMenuItem(text = { Text("Settings") }, leadingIcon = { Icon(Icons.Default.Settings, null) }, onClick = { page = Page.SETTINGS; menuOpen = false })
                             DropdownMenuItem(text = { Text("About") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { page = Page.ABOUT; menuOpen = false })
                             DropdownMenuItem(text = { Text("Exit") }, leadingIcon = { Icon(Icons.Default.ExitToApp, null) }, onClick = { exitDialog = true; menuOpen = false })
@@ -245,6 +247,35 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
             text = { Text("Are you sure you want to close the app?") },
             confirmButton = { TextButton(onClick = { exitDialog = false; onExit() }) { Text("Exit") } },
             dismissButton = { TextButton(onClick = { exitDialog = false }) { Text("Cancel") } }
+        )
+    }
+    if (showAppDiagnostics) {
+        AlertDialog(
+            onDismissRequest = { showAppDiagnostics = false },
+            title = { Text("Errors & render diagnostics") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (state.diagnostics.isEmpty()) Text("No diagnostics have been recorded yet.")
+                    else state.diagnostics.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    state.error?.let {
+                        HorizontalDivider()
+                        Text("Current error", style = MaterialTheme.typography.titleSmall)
+                        Text(it, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    val report = (state.diagnostics + listOfNotNull(state.error?.let { "CURRENT ERROR: " + it })).joinToString("\n")
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("AutoSpace diagnostics", report))
+                    Toast.makeText(context, "Diagnostics copied", Toast.LENGTH_SHORT).show()
+                }) { Text("Copy report") }
+            },
+            dismissButton = { TextButton(onClick = { showAppDiagnostics = false }) { Text("Close") } }
         )
     }
     state.error?.let { message ->
