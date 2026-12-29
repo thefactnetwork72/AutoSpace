@@ -257,8 +257,22 @@ class GeminiVisualDesignImporter(
     private fun tracks(array: JSONArray, duration: Long): List<JointTrackPlan> =
         (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
-            val frames = item.getJSONArray("keyframes")
-            require(frames.length() >= 3) { "Action track ${item.optString("trackId")} needs start, action/contact, and end keyframes." }
+            val trackId = item.optString("trackId").trim().ifBlank { "action-track-$index" }
+            val rawJoint = item.optString("joint").trim()
+            // A missing joint name is a common malformed-model response. Never let
+            // JSONObject.getString throw the vague "No value for joint" exception.
+            // Recover only when the track ID itself is an exact supported joint name.
+            val inferredJoint = trackId.uppercase().takeIf { candidate ->
+                JointName.entries.any { it.name == candidate }
+            }
+            val jointName = rawJoint.ifBlank { inferredJoint.orEmpty() }
+            require(jointName.isNotBlank()) {
+                "Action track '$trackId' is missing its required joint field. Set joint to an exact supported JointName (for example HEAD, LEFT_ELBOW, or ROOT)."
+            }
+            val joint = enumValue<JointName>(jointName)
+            val frames = item.optJSONArray("keyframes")
+                ?: throw IllegalArgumentException("Action track '$trackId' ($joint) is missing its keyframes array.")
+            require(frames.length() >= 3) { "Action track $trackId ($joint) needs start, action/contact, and end keyframes." }
             val parsedFrames = (0 until frames.length()).map { frameIndex ->
                 val frame = frames.getJSONObject(frameIndex)
                 val time = frame.getLong("timeMs")
@@ -269,7 +283,6 @@ class GeminiVisualDesignImporter(
                 require(rotation.isFinite() && scaleX.isFinite() && scaleY.isFinite() &&
                     scaleX in 0.05f..10f && scaleY in 0.05f..10f
                 ) { "Action track ${item.optString("trackId")} contains an invalid rotation or scale." }
-                val joint = enumValue<JointName>(item.getString("joint"))
                 JointKeyframePlan(
                     timeMs = time,
                     // ROOT is an absolute canvas point (0..1). Child joints are
@@ -289,7 +302,7 @@ class GeminiVisualDesignImporter(
             }
             JointTrackPlan(
                 trackId = item.getString("trackId"),
-                joint = enumValue<JointName>(item.getString("joint")),
+                joint = joint,
                 parent = item.optString("parent").takeIf { it.isNotBlank() && it != "null" }?.let { enumValue<JointName>(it) },
                 keyframes = parsedFrames
             )
