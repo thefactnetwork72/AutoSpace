@@ -68,13 +68,12 @@ object SafeInlineSvgValidator {
             } else {
                 val simpleSegment = drawableName == "line" ||
                     (drawableName == "path" && pathData?.isNotBlank() == true &&
-                        !Regex("[zZ]").containsMatchIn(pathData) &&
-                        Regex("[mM]").findAll(pathData).count() <= 1)
+                        Regex("[MmLlHhVvCcQq]").findAll(pathData).count() == 2 &&
+                        Regex("^[\\s]*[Mm]").containsMatchIn(pathData) &&
+                        !Regex("[ZzAaSsTt]").containsMatchIn(pathData))
                 simpleSegment &&
-                    drawableFill.isNullOrBlank().not().let { hasFill ->
-                        !hasFill || drawableFill.equals("none", true) ||
-                            drawableFill.equals("transparent", true)
-                    } &&
+                    (drawableFill.isNullOrBlank() || drawableFill.equals("none", true) ||
+                        drawableFill.equals("transparent", true)) &&
                     !drawableStroke.isNullOrBlank() && !drawableStroke.equals("none", true)
             }
         } catch (_: Exception) {
