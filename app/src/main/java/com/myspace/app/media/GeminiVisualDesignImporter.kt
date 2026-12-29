@@ -45,9 +45,7 @@ class GeminiVisualDesignImporter(
                 val completedCharacterLayers = if (allowPartialAnimation) completePreviewCharacterLayers(parsedCharacterLayers, source.id.toString()) else parsedCharacterLayers
                 // Gemini can repeat zIndex values across body-part layers. Preserve its
                 // requested depth order, then canonicalize to unique stable indices.
-                val characterLayers = completedCharacterLayers
-                    .sortedBy { it.zIndex }
-                    .mapIndexed { layerIndex, layer -> layer.copy(zIndex = layerIndex) }
+                val characterLayers = normalizeCharacterLayerDepth(completedCharacterLayers)
                 val parsedEnvironmentLayers = layers(design.optJSONArray("environmentLayers") ?: JSONArray(), source.id.toString(), "environment", allowPartialAnimation)
                 val environmentLayers = if (allowPartialAnimation && parsedEnvironmentLayers.isEmpty()) {
                     listOf(previewLayer("BACKGROUND", "environment", source.id.toString(), 0))
@@ -338,6 +336,12 @@ class GeminiVisualDesignImporter(
             }
         )
     }
+
+    internal fun normalizeCharacterLayerDepth(
+        layers: List<StorySpecific2DAssetGenerator.VectorLayerSpec>
+    ): List<StorySpecific2DAssetGenerator.VectorLayerSpec> =
+        layers.sortedBy { it.zIndex }
+            .mapIndexed { layerIndex, layer -> layer.copy(zIndex = layerIndex) }
 
     internal fun completePreviewCharacterLayers(
         supplied: List<StorySpecific2DAssetGenerator.VectorLayerSpec>,
