@@ -22,7 +22,7 @@ class StoryAnimationPlanValidationTest {
         val scene = validScene()
         val track = scene.actionTracks.first { it.joint == JointName.LEFT_SHOULDER }
         val initial = track.keyframes.first()
-        val pose = initial.copy(
+        val pose = Prepared2DFrameRenderer.Pose(
             position = NormalizedPoint(0.1f, -0.05f),
             rotationDegrees = 90f,
             scaleX = 2f,
