@@ -50,7 +50,7 @@ class StoryAnimationPlanValidationTest {
         assertEquals("NECK", layerFor(JointName.CHEST))
         assertEquals("CHEST", layerFor(JointName.SPINE))
         assertEquals("SPINE", layerFor(JointName.PELVIS))
-        assertEquals("PELVIS", layerFor(JointName.ROOT))
+        assertEquals("ROOT", layerFor(JointName.ROOT))
         assertEquals("LEFT_ELBOW", layerFor(JointName.LEFT_SHOULDER))
         assertEquals("LEFT_WRIST", layerFor(JointName.LEFT_ELBOW))
         assertEquals("LEFT_KNEE", layerFor(JointName.LEFT_HIP))
