@@ -58,6 +58,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             withContext(Dispatchers.IO) {
                 ProceduralAudioEngine().mixSceneAudio(timeline.audioFile, scenes, timeline.sceneDurationsMs)
             }
+            onDiagnostic("Scene audio mix completed.")
             val shortSide = quality.coerceIn(360, 720)
             val longSide = (((shortSide * 16f / 9f) + 1f).toInt() / 2) * 2
             val (width, height) = when (ratio) {
@@ -122,6 +123,7 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                                         .distinct()
                                         .take(4)
                                         .joinToString(" → ")
+                                    onDiagnostic("EXPORT ERROR: " + details.ifBlank { exportException.javaClass.simpleName })
                                     continuation.resumeWithException(
                                         IllegalStateException(
                                             "Video export/muxer failed: ${details.ifBlank { exportException.javaClass.simpleName }}",
