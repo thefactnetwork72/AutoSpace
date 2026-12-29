@@ -117,11 +117,43 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
-    fun derivesHeadPivotFromCircleCentre() {
+    fun derivesHeadPivotFromNeckAttachmentAtBottomOfCircle() {
         val importer = GeminiVisualDesignImporter()
         val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="360" cy="300" r="40" stroke="#222222" fill="none"/></svg>"""
         val pivot = importer.deriveStickFigurePivot(svg, "HEAD")
-        assertEquals(NormalizedPoint(0.5f, 300f / 1280f), pivot)
+        assertEquals(NormalizedPoint(0.5f, 340f / 1280f), pivot)
+    }
+
+    @Test
+    fun previewStickFigureLayersUseDistinctAnatomicalSegmentsAndPivots() {
+        val importer = GeminiVisualDesignImporter()
+        val head = importer.previewPlaceholderSvg("HEAD", "character")
+        val torso = importer.previewPlaceholderSvg("CHEST", "character")
+        val arm = importer.previewPlaceholderSvg("LEFT_ELBOW", "character")
+        assertTrue(head.contains("<circle"))
+        assertTrue(torso.contains("x1=\"360\" y1=\"410\" x2=\"360\" y2=\"500\""))
+        assertTrue(arm.contains("x1=\"310\" y1=\"455\" x2=\"270\" y2=\"525\""))
+        val layers = importer.completePreviewCharacterLayers(emptyList(), "anatomy")
+        assertEquals(NormalizedPoint(0.5f, 360f / 1280f), layers.first { it.layerName == "HEAD" }.pivot)
+        assertEquals(NormalizedPoint(0.5f, 410f / 1280f), layers.first { it.layerName == "CHEST" }.pivot)
+        assertTrue(layers.all { SafeInlineSvgValidator.isSafe(it.svgDocument) })
+    }
+
+    @Test
+    fun environmentDepthCannotHideCharacterRegardlessOfGeminiZIndices() {
+        val scene = validScene()
+        val environment = scene.environment.map { it.copy(zIndex = 10_000) }
+        val character = scene.character.layers.map { it.copy(zIndex = 0) }
+        val props = listOf(
+            LayerAssetPlan("foreground", "/unused/foreground.svg", "WATCH", 20_000, NormalizedPoint(0.5f, 0.5f))
+        )
+        val renderer = Prepared2DFrameRenderer()
+        val ordered = renderer.orderedVisibleLayers(
+            scene.copy(environment = environment, character = scene.character.copy(layers = character), props = props)
+        )
+        val firstCharacter = ordered.indexOfFirst { it.assetId == character.first().assetId }
+        assertTrue(firstCharacter > ordered.indexOf(environment.first()))
+        assertTrue(ordered.indexOf(props.first()) > ordered.indexOf(character.last()))
     }
 
     @Test

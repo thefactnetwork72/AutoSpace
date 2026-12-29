@@ -47,11 +47,7 @@ class Prepared2DFrameRenderer {
             canvas.scale(fitScale, fitScale)
             applyCamera(canvas, scene, timeMs)
 
-            val layers = buildList {
-                addAll(scene.environment)
-                addAll(scene.props)
-                addAll(scene.character.layers)
-            }.filter { it.visible }.sortedBy { it.zIndex }
+            val layers = orderedVisibleLayers(scene)
 
             layers.forEach { layer ->
                 val file = verifiedAssets[layer.assetId]
@@ -189,6 +185,16 @@ class Prepared2DFrameRenderer {
      * The renderer is deliberately scene-scoped. Refuse partial, extra, or
      * cross-scene asset maps before allocating a frame or opening any SVG.
      */
+    /**
+     * Keep the character between the background and foreground props.
+     * Gemini z-indices are local to each layer group and must not let a
+     * background SVG cover the entire character.
+     */
+    internal fun orderedVisibleLayers(scene: SceneAnimationPlan): List<LayerAssetPlan> =
+        scene.environment.filter { it.visible }.sortedBy { it.zIndex } +
+            scene.character.layers.filter { it.visible }.sortedBy { it.zIndex } +
+            scene.props.filter { it.visible }.sortedBy { it.zIndex }
+
     internal fun validateAssetBindings(
         scene: SceneAnimationPlan,
         verifiedAssets: Map<String, File>
