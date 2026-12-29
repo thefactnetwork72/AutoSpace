@@ -33,6 +33,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
@@ -49,6 +52,7 @@ data class MainUiState(
     val apiKeyConfigured: Boolean = false,
     val apiKeyValidated: Boolean = false,
     val apiKeyDraft: String = "",
+    val apiKeyMessage: String? = null,
     val ratio: VideoRatio = VideoRatio.PORTRAIT,
     val frameRate: VideoFrameRate = VideoFrameRate.FPS_30,
     val videoQuality: VideoQuality = VideoQuality.P360,
@@ -66,6 +70,7 @@ class MainViewModel @Inject constructor(
     private val settings: UserSettings
 ) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(MainUiState())
+    private var apiKeyValidationJob: Job? = null
     val state: StateFlow<MainUiState> = _state.asStateFlow()
 
     init {
@@ -87,7 +92,48 @@ class MainViewModel @Inject constructor(
 
     fun setType(type: StoryType) { _state.value = _state.value.copy(storyType = type) }
     fun setTopic(topic: String) { _state.value = _state.value.copy(topic = topic) }
-    fun setApiKey(key: String) { _state.value = _state.value.copy(apiKeyDraft = key, apiKeyValidated = false) }
+    fun setApiKey(key: String) {
+        apiKeyValidationJob?.cancel()
+        _state.value = _state.value.copy(
+            apiKeyDraft = key,
+            apiKeyValidated = false,
+            validatingKey = false,
+            apiKeyMessage = if (key.isBlank()) null else "Waiting to check API key…"
+        )
+        if (key.isBlank()) return
+        apiKeyValidationJob = viewModelScope.launch {
+            delay(700)
+            if (_state.value.apiKeyDraft != key) return@launch
+            _state.value = _state.value.copy(validatingKey = true, apiKeyMessage = "Checking API key…")
+            try {
+                repository.validateApiKey(key.trim())
+                repository.saveApiKey(key.trim())
+                if (_state.value.apiKeyDraft == key) {
+                    _state.value = _state.value.copy(
+                        apiKeyConfigured = true,
+                        apiKeyValidated = true,
+                        validatingKey = false,
+                        apiKeyMessage = "API key verified and saved securely.",
+                        error = null
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                if (_state.value.apiKeyDraft == key) {
+                    val detail = error.message.orEmpty()
+                    val incorrect = detail.contains("Incorrect API key", true) ||
+                        detail.contains("API key invalid", true) ||
+                        detail.contains("API_KEY_INVALID", true)
+                    _state.value = _state.value.copy(
+                        validatingKey = false,
+                        apiKeyValidated = false,
+                        apiKeyMessage = if (incorrect) "Incorrect API key" else detail.ifBlank { "Could not validate API key. Check your internet connection and try again." }
+                    )
+                }
+            }
+        }
+    }
     fun setRatio(ratio: VideoRatio) { viewModelScope.launch { repository.saveRatio(ratio) } }
     fun setFrameRate(value: VideoFrameRate) { viewModelScope.launch { settings.saveVideoFrameRate(value) } }
     fun setVideoQuality(value: VideoQuality) { viewModelScope.launch { settings.saveVideoQuality(value) } }
@@ -111,20 +157,7 @@ class MainViewModel @Inject constructor(
     }
     fun saveDefaultType(type: StoryType) { viewModelScope.launch { repository.saveDefaultType(type) } }
 
-    fun saveApiKey() = viewModelScope.launch {
-        runCatching { repository.saveApiKey(_state.value.apiKeyDraft) }
-            .onSuccess { _state.value = _state.value.copy(apiKeyConfigured = _state.value.apiKeyDraft.isNotBlank(), error = null) }
-            .onFailure { _state.value = _state.value.copy(error = it.message) }
-    }
 
-    fun validateApiKey() = viewModelScope.launch {
-        val key = _state.value.apiKeyDraft.trim()
-        if (key.isBlank()) { _state.value = _state.value.copy(error = "Paste your Gemini API key first."); return@launch }
-        _state.value = _state.value.copy(validatingKey = true, error = null)
-        runCatching { repository.validateApiKey(key) }
-            .onSuccess { _state.value = _state.value.copy(validatingKey = false, apiKeyValidated = true, error = null) }
-            .onFailure { _state.value = _state.value.copy(validatingKey = false, error = it.message) }
-    }
 
     fun generate() = viewModelScope.launch {
         if (_state.value.rendering || _state.value.step in listOf(GenerationStep.WRITING, GenerationStep.SCENES, GenerationStep.IMAGES)) return@launch
