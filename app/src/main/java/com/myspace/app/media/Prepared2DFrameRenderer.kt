@@ -62,9 +62,15 @@ class Prepared2DFrameRenderer {
                 val pivotX = layer.pivot.x * scene.canvasWidth
                 val pivotY = layer.pivot.y * scene.canvasHeight
                 val characterLayer = scene.character.layers.any { it.assetId == layer.assetId }
+                // Segment layers are named for their distal joint (ELBOW = upper
+                // arm, WRIST = forearm, KNEE = thigh, ANKLE = shin), but they
+                // rotate around their proximal attachment. Drive each segment from
+                // that proximal joint's track; the distal track remains in the chain
+                // and drives the next segment.
                 val mappedJoint = if (characterLayer) jointForLayer(layer.layerName) else null
+                val driverJoint = mappedJoint?.let(::segmentDriverJoint)
                 val track = if (characterLayer) {
-                    mappedJoint?.let { joint -> scene.actionTracks.firstOrNull { it.joint == joint } }
+                    driverJoint?.let { joint -> scene.actionTracks.firstOrNull { it.joint == joint } }
                         ?: scene.actionTracks.firstOrNull { it.joint == JointName.ROOT }
                 } else null
 
@@ -214,6 +220,27 @@ class Prepared2DFrameRenderer {
             .replace(Regex("[^A-Z0-9]+"), "_")
             .trim('_')
         return JointName.entries.firstOrNull { it.name == normalized }
+    }
+
+    /**
+     * A visual segment is labeled by its distal joint, while its rotation pivot is
+     * the proximal attachment. Resolve the track that owns that pivot.
+     */
+    internal fun segmentDriverJoint(layer: JointName): JointName = when (layer) {
+        JointName.HEAD -> JointName.NECK
+        JointName.NECK -> JointName.CHEST
+        JointName.CHEST -> JointName.SPINE
+        JointName.SPINE -> JointName.PELVIS
+        JointName.PELVIS -> JointName.ROOT
+        JointName.LEFT_ELBOW -> JointName.LEFT_SHOULDER
+        JointName.LEFT_WRIST -> JointName.LEFT_ELBOW
+        JointName.LEFT_KNEE -> JointName.LEFT_HIP
+        JointName.LEFT_ANKLE -> JointName.LEFT_KNEE
+        JointName.RIGHT_ELBOW -> JointName.RIGHT_SHOULDER
+        JointName.RIGHT_WRIST -> JointName.RIGHT_ELBOW
+        JointName.RIGHT_KNEE -> JointName.RIGHT_HIP
+        JointName.RIGHT_ANKLE -> JointName.RIGHT_KNEE
+        else -> layer
     }
 
     private data class Pose(
