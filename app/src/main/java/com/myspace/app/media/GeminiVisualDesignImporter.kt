@@ -122,13 +122,14 @@ class GeminiVisualDesignImporter(
                 require(requiredHands.all { it in joints && it in characterLayerJoints && tracksByJointPlaceholder(it, tracks) }) {
                     "Scene ${source.id} must include matching LEFT_HAND and RIGHT_HAND character layers and animation tracks."
                 }
-                require(contacts.all { contact ->
+                val contactErrors = validateContactSemantics(contacts) + contacts.filterNot { contact ->
                     contact.characterJoint in joints &&
                         contact.characterJoint in characterLayerJoints &&
                         tracks.any { it.joint == contact.characterJoint } &&
                         props.any { prop -> prop.assetId == contact.objectAssetId }
-                }) {
-                    "Scene ${source.id} has an object contact without a matching animated hand/joint layer or prop asset."
+                }.map { "Contact for ${it.characterJoint} references a missing animated joint layer, track, or prop." }
+                require(contactErrors.isEmpty()) {
+                    "Scene ${source.id} has invalid object contacts: ${contactErrors.distinct().joinToString("; ")}"
                 }
                 require(tracks.map { it.trackId }.distinct().size == tracks.size) {
                     "Scene ${source.id} has duplicate action track IDs."
@@ -662,6 +663,42 @@ class GeminiVisualDesignImporter(
             "Camera keyframes must be in strictly increasing time order."
         }
         return CameraTrackPlan(parsed)
+    }
+
+    /**
+     * Reject contact plans that cannot be performed by the named body part.
+     * Hands may touch, hold, push, pull, or release props; feet may only step
+     * onto supporting props. A single hand cannot contact two different props
+     * at the same instant.
+     */
+    internal fun validateContactSemantics(contacts: List<ObjectContactPlan>): List<String> {
+        val errors = mutableListOf<String>()
+        val hands = setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
+        val feet = setOf(JointName.LEFT_FOOT, JointName.RIGHT_FOOT)
+
+        contacts.forEachIndexed { index, contact ->
+            val validJoint = if (contact.contactType == ContactType.STEP_ON) {
+                contact.characterJoint in feet
+            } else {
+                contact.characterJoint in hands
+            }
+            if (!validJoint) {
+                errors += "Contact ${index + 1}: ${contact.contactType} is not valid for ${contact.characterJoint}."
+            }
+        }
+
+        contacts.groupBy { it.characterJoint to it.objectAssetId }.forEach { (key, events) ->
+            val duplicateTimes = events.groupBy { it.timeMs }.filterValues { it.size > 1 }.keys
+            if (duplicateTimes.isNotEmpty()) {
+                errors += "Contact sequence for ${key.first} and ${key.second} contains duplicate timestamps."
+            }
+        }
+        contacts.groupBy { it.characterJoint to it.timeMs }.forEach { (key, events) ->
+            if (events.map { it.objectAssetId }.distinct().size > 1) {
+                errors += "${key.first} cannot contact multiple props at the same time."
+            }
+        }
+        return errors
     }
 
     /**
