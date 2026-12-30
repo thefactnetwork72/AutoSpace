@@ -626,6 +626,28 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun walkingWeightTransferShiftsTowardTheSupportingSideAndSettlesThePelvis() {
+        val renderer = Prepared2DFrameRenderer()
+        val leftFootLift = renderer.walkingWeightTransferOffset(1f, 1f)
+        val rightFootLift = renderer.walkingWeightTransferOffset(-1f, 1f)
+        assertTrue(leftFootLift.x < 0f)
+        assertTrue(rightFootLift.x > 0f)
+        assertTrue(leftFootLift.y < 0f)
+        assertEquals(leftFootLift.y, rightFootLift.y, 0.0001f)
+    }
+
+    @Test
+    fun walkingWeightTransferReversesWithTravelAndRemainsSubtle() {
+        val renderer = Prepared2DFrameRenderer()
+        val forward = renderer.walkingWeightTransferOffset(1f, 1f)
+        val backward = renderer.walkingWeightTransferOffset(1f, -1f)
+        assertEquals(-forward.x, backward.x, 0.0001f)
+        assertTrue(kotlin.math.abs(forward.x) <= 0.004f)
+        assertTrue(kotlin.math.abs(forward.y) <= 0.0025f)
+        assertEquals(NormalizedPoint(0f, 0f), renderer.walkingWeightTransferOffset(0f, 1f))
+    }
+
+    @Test
     fun previewFallbackTracksCreateVisibleAlternatingLimbMotion() {
         val importer = GeminiVisualDesignImporter()
         val left = importer.previewFallbackTrack(JointName.LEFT_HIP, 6_000L)

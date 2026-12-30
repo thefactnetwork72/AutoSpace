@@ -78,7 +78,11 @@ class Prepared2DFrameRenderer {
                     val legPose = synchronizeLegContact(scene, track, armPose, timeMs)
                     val gaitPose = synchronizeGaitRotation(scene, track, legPose, timeMs)
                     val armSwingPose = synchronizeWalkingArmSwing(scene, track, gaitPose, timeMs)
-                    synchronizeWalkingTorsoFollowThrough(scene, track, armSwingPose, timeMs)
+                    synchronizeWalkingWeightTransfer(
+                        scene, track,
+                        synchronizeWalkingTorsoFollowThrough(scene, track, armSwingPose, timeMs),
+                        timeMs
+                    )
                 } else sampledPose
                 if (pose != null && track != null && characterLayer) {
                     if (track.joint != JointName.ROOT && mappedJoint != null) {
@@ -98,8 +102,12 @@ class Prepared2DFrameRenderer {
                                 val armSwingPose = synchronizeWalkingArmSwing(
                                     scene, parentTrack, gaitPose, timeMs
                                 )
-                                synchronizeWalkingTorsoFollowThrough(
-                                    scene, parentTrack, armSwingPose, timeMs
+                                synchronizeWalkingWeightTransfer(
+                                    scene, parentTrack,
+                                    synchronizeWalkingTorsoFollowThrough(
+                                        scene, parentTrack, armSwingPose, timeMs
+                                    ),
+                                    timeMs
                                 )
                             }
                             if (parentPose != null) {
@@ -635,6 +643,59 @@ class Prepared2DFrameRenderer {
                 footPhase = phase,
                 travelDirection = kotlin.math.sign(travel)
             )
+        )
+    }
+
+    /**
+     * Adds a subtle side-to-side weight shift and vertical body settle to a
+     * translating walk. The pelvis alone receives this correction; stronger
+     * authored pelvis translation is preserved independently on each axis.
+     */
+    private fun synchronizeWalkingWeightTransfer(
+        scene: SceneAnimationPlan,
+        track: JointTrackPlan,
+        pose: Pose,
+        timeMs: Long
+    ): Pose {
+        if (track.joint != JointName.PELVIS) return pose
+        val footTrack = scene.actionTracks.firstOrNull { it.joint == JointName.LEFT_FOOT }
+            ?: return pose
+        val frames = footTrack.keyframes
+        if (frames.size < 3) return pose
+        val minY = frames.minOf { it.position.y }
+        val maxY = frames.maxOf { it.position.y }
+        val range = maxY - minY
+        if (range < 0.004f) return pose
+        val rootTrack = scene.actionTracks.firstOrNull { it.joint == JointName.ROOT }
+            ?: return pose
+        val rootStart = rootTrack.keyframes.minByOrNull { it.timeMs } ?: return pose
+        val rootEnd = rootTrack.keyframes.maxByOrNull { it.timeMs } ?: return pose
+        val travel = rootEnd.position.x - rootStart.position.x
+        if (kotlin.math.abs(travel) < 0.0015f) return pose
+        val foot = sample(frames, timeMs) ?: return pose
+        val midY = (minY + maxY) / 2f
+        val phase = ((midY - foot.position.y) / (range / 2f)).coerceIn(-1f, 1f)
+        val rest = track.keyframes.minByOrNull { it.timeMs } ?: return pose
+        val offset = walkingWeightTransferOffset(phase, kotlin.math.sign(travel))
+        val authoredX = pose.position.x - rest.position.x
+        val authoredY = pose.position.y - rest.position.y
+        return pose.copy(
+            position = NormalizedPoint(
+                rest.position.x + if (kotlin.math.abs(authoredX) >= kotlin.math.abs(offset.x)) authoredX else offset.x,
+                rest.position.y + if (kotlin.math.abs(authoredY) >= kotlin.math.abs(offset.y)) authoredY else offset.y
+            )
+        )
+    }
+
+    internal fun walkingWeightTransferOffset(
+        footPhase: Float,
+        travelDirection: Float
+    ): NormalizedPoint {
+        val phase = footPhase.coerceIn(-1f, 1f)
+        val direction = kotlin.math.sign(travelDirection)
+        return NormalizedPoint(
+            x = -direction * phase * 0.004f,
+            y = -kotlin.math.abs(phase) * 0.0025f
         )
     }
 
