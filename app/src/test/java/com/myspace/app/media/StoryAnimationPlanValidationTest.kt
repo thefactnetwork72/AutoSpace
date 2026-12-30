@@ -590,7 +590,7 @@ class StoryAnimationPlanValidationTest {
         val renderer = Prepared2DFrameRenderer()
         val result = renderer.walkingArmSwingRotationDegrees(
             JointName.RIGHT_ELBOW, 5f, 35f,
-            oppositeFootLift = 1f, travelDirection = 1f
+            oppositeFootPhase = 1f, travelDirection = 1f
         )
         assertEquals(35f, result, 0.001f)
     }
