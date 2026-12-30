@@ -170,6 +170,9 @@ class MainViewModel @Inject constructor(
         _state.value = _state.value.copy(step = GenerationStep.WRITING, error = null, diagnostics = emptyList(), project = null)
         runCatching {
             repository.generate(_state.value.storyType, _state.value.topic, _state.value.audioLanguage) { message ->
+                // Repository emits visual-design validation issues through this progress callback.
+                // Route only issue entries into the session diagnostics list; normal progress stays out.
+                if (DiagnosticLogStore.isIssue(message)) addDiagnostic(message)
                 val next = when (message) {
                     "Writing story" -> GenerationStep.WRITING
                     "Creating scenes" -> GenerationStep.SCENES

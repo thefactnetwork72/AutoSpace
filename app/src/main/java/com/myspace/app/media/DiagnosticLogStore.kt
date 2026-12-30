@@ -14,7 +14,7 @@ object DiagnosticLogStore {
     private const val MAX_ENTRIES = 250
     private val sessionEntries = mutableListOf<String>()
 
-    private fun isIssue(message: String): Boolean {
+    fun isIssue(message: String): Boolean {
         val value = message.lowercase()
         val markers = listOf("[missing]", "[invalid]", "[unsupported]", "[error]", "[failed]", "[skipped]", "[warning]")
         val phrases = listOf("generation error", "render error", "render blocked", "exception:", " failed", "failure:", "missing ", "invalid ", "unsupported ", "skipped ")
