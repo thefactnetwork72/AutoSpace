@@ -76,7 +76,11 @@ class Prepared2DFrameRenderer {
                 val pose = if (sampledPose != null && characterLayer && mappedJoint != null && track != null) {
                     val armPose = synchronizeArmContact(scene, track, sampledPose, timeMs)
                     val legPose = synchronizeLegContact(scene, track, armPose, timeMs)
-                    synchronizeGaitRotation(scene, track, legPose, timeMs)
+                    synchronizeWalkingArmSwing(
+                        scene, track,
+                        synchronizeGaitRotation(scene, track, legPose, timeMs),
+                        timeMs
+                    )
                 } else sampledPose
                 if (pose != null && track != null && characterLayer) {
                     if (track.joint != JointName.ROOT && mappedJoint != null) {
@@ -90,7 +94,11 @@ class Prepared2DFrameRenderer {
                                 val legSynchronized = synchronizeLegContact(
                                     scene, parentTrack, armSynchronized, timeMs
                                 )
-                                synchronizeGaitRotation(scene, parentTrack, legSynchronized, timeMs)
+                                synchronizeWalkingArmSwing(
+                                    scene, parentTrack,
+                                    synchronizeGaitRotation(scene, parentTrack, legSynchronized, timeMs),
+                                    timeMs
+                                )
                             }
                             if (parentPose != null) {
                                 val parentInitial = parentTrack.keyframes.minByOrNull { it.timeMs }
@@ -534,6 +542,73 @@ class Prepared2DFrameRenderer {
      * knee flex is emphasized during swing/landing, while ankle and foot rotations
      * ease toward their authored ground-contact angle as the sole settles.
      */
+    /**
+     * Adds a small counter-swing to the arms during an authored alternating walk.
+     * Hand-contact actions take priority, so reaching/gripping is never overwritten.
+     */
+    private fun synchronizeWalkingArmSwing(
+        scene: SceneAnimationPlan,
+        track: JointTrackPlan,
+        pose: Pose,
+        timeMs: Long
+    ): Pose {
+        val side = when (track.joint) {
+            JointName.LEFT_SHOULDER, JointName.LEFT_ELBOW -> -1f
+            JointName.RIGHT_SHOULDER, JointName.RIGHT_ELBOW -> 1f
+            else -> return pose
+        }
+        val handJoint = if (side < 0f) JointName.LEFT_HAND else JointName.RIGHT_HAND
+        if (scene.contacts.any { it.characterJoint == handJoint }) return pose
+        val oppositeFoot = if (side < 0f) JointName.RIGHT_FOOT else JointName.LEFT_FOOT
+        val footTrack = scene.actionTracks.firstOrNull { it.joint == oppositeFoot } ?: return pose
+        val footFrames = footTrack.keyframes
+        if (footFrames.size < 3) return pose
+        val minY = footFrames.minOf { it.position.y }
+        val maxY = footFrames.maxOf { it.position.y }
+        val range = maxY - minY
+        if (range < 0.004f) return pose
+        val rootTrack = scene.actionTracks.firstOrNull { it.joint == JointName.ROOT } ?: return pose
+        val rootStart = rootTrack.keyframes.minByOrNull { it.timeMs } ?: return pose
+        val rootEnd = rootTrack.keyframes.maxByOrNull { it.timeMs } ?: return pose
+        val rootNow = sample(rootTrack.keyframes, timeMs) ?: return pose
+        val travel = rootEnd.position.x - rootStart.position.x
+        if (kotlin.math.abs(travel) < 0.0015f) return pose
+        val footNow = sample(footFrames, timeMs) ?: return pose
+        val lift = ((maxY - footNow.position.y) / range).coerceIn(0f, 1f)
+        if (lift < 0.08f) return pose
+        val rest = track.keyframes.minByOrNull { it.timeMs } ?: return pose
+        return pose.copy(
+            rotationDegrees = walkingArmSwingRotationDegrees(
+                joint = track.joint,
+                restRotation = rest.rotationDegrees,
+                authoredRotation = pose.rotationDegrees,
+                oppositeFootLift = lift,
+                travelDirection = kotlin.math.sign(travel)
+            )
+        )
+    }
+
+    internal fun walkingArmSwingRotationDegrees(
+        joint: JointName,
+        restRotation: Float,
+        authoredRotation: Float,
+        oppositeFootLift: Float,
+        travelDirection: Float
+    ): Float {
+        require(joint == JointName.LEFT_SHOULDER || joint == JointName.RIGHT_SHOULDER ||
+            joint == JointName.LEFT_ELBOW || joint == JointName.RIGHT_ELBOW
+        ) { "Walking arm swing requires a shoulder or elbow joint." }
+        val side = if (joint == JointName.LEFT_SHOULDER || joint == JointName.LEFT_ELBOW) -1f else 1f
+        val authoredDelta = authoredRotation - restRotation
+        val amplitude = if (joint == JointName.LEFT_ELBOW || joint == JointName.RIGHT_ELBOW) 5f else 12f
+        val counterSwing = -side * kotlin.math.sign(travelDirection) *
+            oppositeFootLift.coerceIn(0f, 1f) * amplitude
+        val delta = if (kotlin.math.abs(authoredDelta) >= kotlin.math.abs(counterSwing)) {
+            authoredDelta
+        } else counterSwing
+        return restRotation + delta
+    }
+
     private fun synchronizeGaitRotation(
         scene: SceneAnimationPlan,
         track: JointTrackPlan,

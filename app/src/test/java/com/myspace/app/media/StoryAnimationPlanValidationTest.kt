@@ -553,6 +553,29 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun walkingArmSwingMovesOppositeToTheSteppingFoot() {
+        val renderer = Prepared2DFrameRenderer()
+        val left = renderer.walkingArmSwingRotationDegrees(
+            JointName.LEFT_SHOULDER, 0f, 0f, oppositeFootLift = 1f, travelDirection = 1f
+        )
+        val right = renderer.walkingArmSwingRotationDegrees(
+            JointName.RIGHT_SHOULDER, 0f, 0f, oppositeFootLift = 1f, travelDirection = 1f
+        )
+        assertTrue(left > 10f)
+        assertTrue(right < -10f)
+    }
+
+    @Test
+    fun walkingArmSwingDoesNotOverrideStrongerAuthoredReachPose() {
+        val renderer = Prepared2DFrameRenderer()
+        val result = renderer.walkingArmSwingRotationDegrees(
+            JointName.RIGHT_ELBOW, 5f, 35f,
+            oppositeFootLift = 1f, travelDirection = 1f
+        )
+        assertEquals(35f, result, 0.001f)
+    }
+
+    @Test
     fun previewFallbackTracksCreateVisibleAlternatingLimbMotion() {
         val importer = GeminiVisualDesignImporter()
         val left = importer.previewFallbackTrack(JointName.LEFT_HIP, 6_000L)
