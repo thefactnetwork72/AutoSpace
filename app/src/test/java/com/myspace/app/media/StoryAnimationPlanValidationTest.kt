@@ -518,6 +518,21 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun acceptsPixelUnitStrokeWidthsForSingleStickFigureSegments() {
+        val chest = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222" stroke-width="10px" fill="none"/></svg>"""
+        val head = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0  0 720 1280"><circle cx="360" cy="300" r="28" fill="#222" stroke="#111" stroke-width="2px"/></svg>"""
+        assertTrue(SafeInlineSvgValidator.isStickFigureLayer(chest, "CHEST"))
+        assertTrue(SafeInlineSvgValidator.isStickFigureLayer(head, "HEAD"))
+    }
+
+    @Test
+    fun rejectsContextDependentStrokeWidthUnitsForStickFigureSegments() {
+        listOf("10em", "10%", "10pt").forEach { width ->
+            val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222" stroke-width="$width" fill="none"/></svg>"""
+            assertFalse(SafeInlineSvgValidator.isStickFigureLayer(svg, "CHEST"))
+        }
+    }
+    @Test
     fun stickFigureHeadMustBeOneRoundPrimitive() {
         val head = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="360" cy="360" r="35" fill="#eeeeee" stroke="#222222"/></svg>"""
         assertTrue(SafeInlineSvgValidator.isStickFigureLayer(head, "HEAD"))

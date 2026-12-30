@@ -73,8 +73,15 @@ object SafeInlineSvgValidator {
                 }
             }
             if (drawableCount != 1) return false
-            val strokeWidth = drawableStrokeWidth?.toFloatOrNull()
-                ?: if (drawableStrokeWidth == null) 1f else return false
+            // SVG lengths commonly include an explicit px suffix (for example,
+            // stroke-width="10px"). Other units remain rejected because their
+            // scale depends on viewport or font context.
+            val strokeWidth = drawableStrokeWidth?.let { raw ->
+                val value = raw.trim()
+                val hasPxUnit = value.endsWith("px", ignoreCase = true)
+                val numeric = if (hasPxUnit) value.dropLast(2).trim() else value
+                if (!hasPxUnit && numeric != value) null else numeric.toFloatOrNull()
+            } ?: if (drawableStrokeWidth == null) 1f else return false
             if (!strokeWidth.isFinite() || strokeWidth !in MIN_STICK_FIGURE_STROKE_WIDTH..MAX_STICK_FIGURE_STROKE_WIDTH) {
                 return false
             }
