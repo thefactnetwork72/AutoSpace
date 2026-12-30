@@ -86,6 +86,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { settings.customLogoPath.collectLatest { _state.value = _state.value.copy(customLogoPath = it) } }
         viewModelScope.launch {
             _state.value = _state.value.copy(
+                apiKeyDraft = settings.getApiKey().orEmpty(),
                 apiKeyConfigured = settings.getApiKey() != null
             )
         }
@@ -167,7 +168,6 @@ class MainViewModel @Inject constructor(
             return@launch
         }
         _state.value = _state.value.copy(step = GenerationStep.WRITING, error = null, diagnostics = emptyList(), project = null)
-        addDiagnostic("Generation started.")
         runCatching {
             repository.generate(_state.value.storyType, _state.value.topic, _state.value.audioLanguage) { message ->
                 val next = when (message) {
@@ -176,7 +176,6 @@ class MainViewModel @Inject constructor(
                     else -> GenerationStep.IMAGES
                 }
                 _state.value = _state.value.copy(step = next, progressMessage = message)
-                addDiagnostic(message)
             }
         }.onSuccess { project ->
             // Scene instructions are ready; render directly into animated frames without still images.
@@ -210,7 +209,6 @@ class MainViewModel @Inject constructor(
         }
         _state.value = _state.value.copy(
             rendering = true,
-            diagnostics = _state.value.diagnostics + "Render started.",
             step = GenerationStep.RENDERING,
             error = null,
             progressMessage = "Rendering saved 2D character, environment and action layers…"
@@ -241,7 +239,6 @@ class MainViewModel @Inject constructor(
                 step = GenerationStep.COMPLETE,
                 progressMessage = "Story-specific 2D animation video ready."
             )
-            addDiagnostic("SUCCESS: MP4 created at " + rendered.absolutePath + " (" + rendered.length() + " bytes).")
         }.onFailure { error ->
             _state.value = _state.value.copy(
                 rendering = false,
@@ -264,6 +261,18 @@ class MainViewModel @Inject constructor(
     }
     fun deleteStory(id: Long) = viewModelScope.launch { repository.delete(id) }
     fun addDiagnostic(message: String) {
+        val issue = message.contains("[MISSING]", true) ||
+            message.contains("[INVALID]", true) ||
+            message.contains("[UNSUPPORTED]", true) ||
+            message.contains("[ERROR]", true) ||
+            message.contains("[FAILED]", true) ||
+            message.contains("[SKIPPED]", true) ||
+            message.contains("GENERATION ERROR", true) ||
+            message.contains("RENDER ERROR", true) ||
+            message.contains("RENDER BLOCKED", true) ||
+            message.contains("exception:", true) ||
+            message.contains(" failed", true)
+        if (!issue) return
         val line = "[" + System.currentTimeMillis() + "] " + message.take(1200)
         _state.value = _state.value.copy(diagnostics = (_state.value.diagnostics + line).takeLast(250))
         DiagnosticLogStore.append(getApplication<Application>(), message)

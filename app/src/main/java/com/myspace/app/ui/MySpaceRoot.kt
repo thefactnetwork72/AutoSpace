@@ -427,11 +427,7 @@ private fun GenerateScreen(
 private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: (String) -> Unit) {
     val context = LocalContext.current
     var showDiagnostics by remember { mutableStateOf(false) }
-    var showVideoReport by remember { mutableStateOf(false) }
-    var reportSceneMenuOpen by remember { mutableStateOf(false) }
-    var selectedReportScene by remember { mutableStateOf("All scenes") }
-    var reportDetails by remember { mutableStateOf("") }
-    val selectedReportIssues = remember { mutableStateListOf<String>() }
+    var showDiagnostics by remember { mutableStateOf(false) }
     val project = state.project
     if (project == null) {
         if (state.step != GenerationStep.IDLE) {
@@ -535,22 +531,6 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                 }
             }
         }
-        project.videoPath?.let {
-            OutlinedButton(
-                onClick = {
-                    selectedReportIssues.clear()
-                    selectedReportScene = "All scenes"
-                    reportDetails = ""
-                    showVideoReport = true
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.Flag, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Report video issues")
-            }
-        }
-    }
     if (showVideoReport && project.videoPath != null) {
         val reportIssueOptions = listOf(
             "Missing character, object or action",
@@ -776,16 +756,23 @@ private fun SettingsScreen(state: MainUiState, viewModel: MainViewModel, onBack:
             visualTransformation = if (showKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
             isError = state.apiKeyMessage == "Incorrect API key",
             trailingIcon = {
-                IconButton(onClick = {
-                    val key = state.apiKeyDraft
-                    if (key.isNotBlank()) {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Gemini API key", key))
-                        showKey = true
-                        Toast.makeText(context, "API key copied", Toast.LENGTH_SHORT).show()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showKey = !showKey }) {
+                        Icon(
+                            if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = if (showKey) "Hide API key" else "Show API key"
+                        )
                     }
-                }) {
-                    Icon(if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Copy and show API key")
+                    IconButton(
+                        enabled = state.apiKeyDraft.isNotBlank(),
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Gemini API key", state.apiKeyDraft))
+                            Toast.makeText(context, "API key copied", Toast.LENGTH_SHORT).show()
+                        }
+                    ) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = "Copy API key")
+                    }
                 }
             }
         )
