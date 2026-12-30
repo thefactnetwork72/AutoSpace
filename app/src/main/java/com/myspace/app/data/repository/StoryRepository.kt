@@ -105,29 +105,35 @@ class StoryRepository @Inject constructor(
                 visualDesigner.design(key, listOf(scene), compactOutput = true)
             } catch (firstError: Exception) {
                 if (firstError is kotlinx.coroutines.CancellationException) throw firstError
-                val failureDetails = generateSequence(firstError as Throwable?) { it.cause }
+                var lastDetails = generateSequence(firstError as Throwable?) { it.cause }
                     .mapNotNull { it.message }
                     .joinToString(" -> ")
                     .take(1800)
-                if (isGeminiCapacityOrQuotaFailure(failureDetails)) {
-                    onStep("[ERROR][UNAVAILABLE] Scene ${scene.id}: Gemini capacity/quota failure remained after automatic retries. No preview assets or invented visuals will be substituted. Reason: ${failureDetails}")
+                if (isGeminiCapacityOrQuotaFailure(lastDetails)) {
+                    onStep("[ERROR][UNAVAILABLE] Scene ${scene.id}: Gemini capacity/quota failure remained after automatic retries. No preview assets or invented visuals will be substituted. Reason: ${lastDetails}")
                     throw IOException("Scene ${scene.id} visual design is unavailable because Gemini is busy, quota-limited, or timed out. Please retry when service is available.", firstError)
                 }
-                onStep("[WARNING][RETRY] Scene ${scene.id}: visual design was rejected; requesting one targeted correction using the validation feedback. Reason: ${failureDetails}")
-                try {
-                    visualDesigner.design(key, listOf(scene), compactOutput = true, repairFeedback = failureDetails)
-                } catch (repairError: Exception) {
-                    if (repairError is kotlinx.coroutines.CancellationException) throw repairError
-                    val repairDetails = generateSequence(repairError as Throwable?) { it.cause }
-                        .mapNotNull { it.message }
-                        .joinToString(" -> ")
-                        .take(1800)
-                    if (isGeminiCapacityOrQuotaFailure(repairDetails)) {
-                        onStep("[ERROR][UNAVAILABLE] Scene ${scene.id}: Gemini became unavailable during the correction request. No preview assets will be substituted. Reason: ${repairDetails}")
-                        throw IOException("Scene ${scene.id} visual design is unavailable because Gemini is busy or quota-limited.", repairError)
+                var correctedResponse: String? = null
+                for (correctionAttempt in 1..3) {
+                    onStep("[WARNING][RETRY] Scene ${scene.id}: targeted SVG correction ${correctionAttempt}/3 using exact validation feedback. Reason: ${lastDetails}")
+                    try {
+                        correctedResponse = visualDesigner.design(key, listOf(scene), compactOutput = true, repairFeedback = lastDetails)
+                        break
+                    } catch (repairError: Exception) {
+                        if (repairError is kotlinx.coroutines.CancellationException) throw repairError
+                        lastDetails = generateSequence(repairError as Throwable?) { it.cause }
+                            .mapNotNull { it.message }
+                            .joinToString(" -> ")
+                            .take(1800)
+                        if (isGeminiCapacityOrQuotaFailure(lastDetails)) {
+                            onStep("[ERROR][UNAVAILABLE] Scene ${scene.id}: Gemini became unavailable during targeted SVG correction. No preview assets will be substituted. Reason: ${lastDetails}")
+                            throw IOException("Scene ${scene.id} visual design is unavailable because Gemini is busy or quota-limited.", repairError)
+                        }
                     }
-                    onStep("[ERROR][INVALID] Scene ${scene.id}: Gemini could not produce a valid scene-specific design after targeted correction. No neutral preview will be generated. Reason: ${repairDetails}")
-                    failedSceneDesigns += "Scene ${scene.id}: ${repairDetails}"
+                }
+                correctedResponse ?: run {
+                    onStep("[ERROR][INVALID] Scene ${scene.id}: Gemini could not produce a valid scene-specific design after three targeted corrections. No neutral preview will be generated. Reason: ${lastDetails}")
+                    failedSceneDesigns += "Scene ${scene.id}: ${lastDetails}"
                     return@forEachIndexed
                 }
             }
