@@ -147,6 +147,46 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun contactAnchorTranslationKeepsPropGripPointOnHandInsteadOfPropCentre() {
+        val renderer = Prepared2DFrameRenderer()
+        val propPivot = NormalizedPoint(0.5f, 0.5f)
+        val gripAnchor = NormalizedPoint(0.68f, 0.52f)
+        val handTarget = NormalizedPoint(0.72f, 0.41f)
+
+        val translation = renderer.contactAnchorTranslation(gripAnchor, handTarget)
+        val movedAnchor = NormalizedPoint(
+            gripAnchor.x + translation.x,
+            gripAnchor.y + translation.y
+        )
+        val movedPivot = NormalizedPoint(
+            propPivot.x + translation.x,
+            propPivot.y + translation.y
+        )
+
+        assertEquals(handTarget.x, movedAnchor.x, 0.0001f)
+        assertEquals(handTarget.y, movedAnchor.y, 0.0001f)
+        assertTrue(movedPivot.x != handTarget.x || movedPivot.y != handTarget.y)
+    }
+
+    @Test
+    fun rejectsNonFiniteOrOutOfCanvasPropContactAnchor() {
+        val scene = validScene().copy(
+            props = listOf(
+                LayerAssetPlan(
+                    "interactive-box",
+                    "/unused/interactive-box.svg",
+                    "BOX",
+                    10,
+                    NormalizedPoint(0.5f, 0.5f),
+                    contactAnchor = NormalizedPoint(1.2f, 0.4f)
+                )
+            )
+        )
+
+        assertTrue(scene.validate().any { it.contains("invalid normalized contact anchor") })
+    }
+
+    @Test
     fun segmentLayersUseTheirProximalJointAsRotationDriver() {
         val renderer = Prepared2DFrameRenderer()
         assertEquals(JointName.LEFT_SHOULDER, renderer.segmentDriverJoint(JointName.LEFT_ELBOW))

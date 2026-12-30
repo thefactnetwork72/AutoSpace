@@ -34,7 +34,9 @@ class StorySpecific2DAssetGenerator {
         val zIndex: Int,
         val pivot: NormalizedPoint,
         /** Complete, self-contained SVG document generated for this story scene. */
-        val svgDocument: String
+        val svgDocument: String,
+        /** Optional scene-space grip/contact point, distinct from the rotation pivot. */
+        val contactAnchor: NormalizedPoint? = null
     )
 
     data class StoryBrief(
@@ -105,7 +107,8 @@ class StorySpecific2DAssetGenerator {
                     localPath = File(sceneDirectory, "${safeSegment(spec.assetId)}.svg").absolutePath,
                     layerName = spec.layerName,
                     zIndex = spec.zIndex,
-                    pivot = spec.pivot
+                    pivot = spec.pivot,
+                    contactAnchor = spec.contactAnchor
                 )
             }
 

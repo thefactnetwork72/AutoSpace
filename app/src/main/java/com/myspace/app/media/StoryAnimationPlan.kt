@@ -72,6 +72,13 @@ data class SceneAnimationPlan(
             ) {
                 add("Layer '${layer.layerName}' has an invalid normalized pivot; pivots must be finite and within the scene canvas.")
             }
+            layer.contactAnchor?.let { anchor ->
+                if (!anchor.x.isFinite() || !anchor.y.isFinite() ||
+                    anchor.x !in 0f..1f || anchor.y !in 0f..1f
+                ) {
+                    add("Layer '${layer.layerName}' has an invalid normalized contact anchor; anchors must be finite and within the scene canvas.")
+                }
+            }
         }
         if (ids.distinct().size != ids.size) add("Layer asset ids must be unique within a scene.")
         if (preparedAssetManifest.any { it.assetId.isBlank() || it.localPath.isBlank() }) {
@@ -300,7 +307,9 @@ data class LayerAssetPlan(
     val layerName: String,
     val zIndex: Int,
     val pivot: NormalizedPoint,
-    val visible: Boolean = true
+    val visible: Boolean = true,
+    /** Scene-space point on a prop that must meet the character's hand or foot. */
+    val contactAnchor: NormalizedPoint? = null
 )
 
 @Serializable

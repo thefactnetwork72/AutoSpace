@@ -141,6 +141,7 @@ class Prepared2DFrameRenderer {
                     val layerTrack = scene.layerTracks.firstOrNull { it.assetId == layer.assetId }
                     var layerOffsetX = 0f
                     var layerOffsetY = 0f
+                    var animatedContactAnchor = layer.contactAnchor ?: layer.pivot
                     if (layerTrack != null) {
                         val layerPose = sample(layerTrack.keyframes, timeMs)
                         if (layerPose != null) {
@@ -156,26 +157,26 @@ class Prepared2DFrameRenderer {
                                 layerOffsetY = (layerPose.position.y - initial.position.y) * scene.canvasHeight
                             }
                             applyTrackDelta(canvas, motionTrack, layerPose, pivotX, pivotY, scene)
+                            animatedContactAnchor = layer.contactAnchor?.let { anchor ->
+                                transformPointByTrackDelta(anchor, motionTrack, layerPose, layer.pivot, scene)
+                            } ?: NormalizedPoint(
+                                layer.pivot.x + layerOffsetX / scene.canvasWidth,
+                                layer.pivot.y + layerOffsetY / scene.canvasHeight
+                            )
                         }
                     }
-                    // Contact is solved against the prop's already-animated position.
-                    // While held, the prop lands exactly on the hand target; on release
-                    // it blends back to its independently animated trajectory.
-                    val animatedPivot = NormalizedPoint(
-                        layer.pivot.x + layerOffsetX / scene.canvasWidth,
-                        layer.pivot.y + layerOffsetY / scene.canvasHeight
-                    )
-                    // STEP_ON anchors describe a supporting surface; the platform
-                    // must remain stationary while the character foot is solved to it.
+                    // Keep the prop's rotation pivot independent from its grip point.
+                    // Contact aligns the authored contactAnchor (or legacy pivot) to the
+                    // hand target, so the visual centre is never forced into the hand.
                     val objectContacts = scene.contacts.filter {
                         it.objectAssetId == layer.assetId && it.contactType != ContactType.STEP_ON
                     }
-                    val objectPosition = applyPropContact(animatedPivot, objectContacts, timeMs)
-                    val targetX = objectPosition.x * scene.canvasWidth
-                    val targetY = objectPosition.y * scene.canvasHeight
-                    val animatedPivotX = animatedPivot.x * scene.canvasWidth
-                    val animatedPivotY = animatedPivot.y * scene.canvasHeight
-                    canvas.translate(targetX - animatedPivotX, targetY - animatedPivotY)
+                    val objectPosition = applyPropContact(animatedContactAnchor, objectContacts, timeMs)
+                    val translation = contactAnchorTranslation(animatedContactAnchor, objectPosition)
+                    canvas.translate(
+                        translation.x * scene.canvasWidth,
+                        translation.y * scene.canvasHeight
+                    )
                 }
 
                 val svg = svgCache[file.canonicalPath] ?: file.inputStream().use { SVG.getFromInputStream(it) }.also {
@@ -212,6 +213,14 @@ class Prepared2DFrameRenderer {
         scene.environment.filter { it.visible }.sortedBy { it.zIndex } +
             scene.character.layers.filter { it.visible }.sortedBy { it.zIndex } +
             scene.props.filter { it.visible }.sortedBy { it.zIndex }
+
+    internal fun contactAnchorTranslation(
+        animatedAnchor: NormalizedPoint,
+        targetAnchor: NormalizedPoint
+    ): NormalizedPoint = NormalizedPoint(
+        targetAnchor.x - animatedAnchor.x,
+        targetAnchor.y - animatedAnchor.y
+    )
 
     internal fun validateAssetBindings(
         scene: SceneAnimationPlan,

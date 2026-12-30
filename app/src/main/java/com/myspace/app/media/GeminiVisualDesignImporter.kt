@@ -327,12 +327,16 @@ class GeminiVisualDesignImporter(
                 }
                 NormalizedPoint(0.5f, 0.5f)
             }
+            val contactAnchor = item.optJSONObject("contactAnchor")?.let {
+                point(it, "layer contactAnchor")
+            }
             StorySpecific2DAssetGenerator.VectorLayerSpec(
                 assetId = assetId,
                 layerName = layerName,
                 zIndex = item.optInt("zIndex", index),
                 pivot = pivot,
-                svgDocument = safeSvg
+                svgDocument = safeSvg,
+                contactAnchor = contactAnchor
             )
         }
 
