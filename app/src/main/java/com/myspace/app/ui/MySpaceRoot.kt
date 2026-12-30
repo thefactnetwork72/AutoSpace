@@ -427,7 +427,6 @@ private fun GenerateScreen(
 private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: (String) -> Unit) {
     val context = LocalContext.current
     var showDiagnostics by remember { mutableStateOf(false) }
-    var showDiagnostics by remember { mutableStateOf(false) }
     val project = state.project
     if (project == null) {
         if (state.step != GenerationStep.IDLE) {
@@ -531,6 +530,7 @@ private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: 
                 }
             }
         }
+    }
     if (showDiagnostics) {
         AlertDialog(
             onDismissRequest = { showDiagnostics = false },
