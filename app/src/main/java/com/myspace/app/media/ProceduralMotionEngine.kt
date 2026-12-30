@@ -91,8 +91,8 @@ internal object ProceduralMotionEngine {
         if (preferredElbowX == null || preferredElbowY == null ||
             !preferredElbowX.isFinite() || !preferredElbowY.isFinite()
         ) return fallbackX to fallbackY
-        val preferredUpper = kotlin.math.hypot(preferredElbowX - shoulderX, preferredElbowY - shoulderY)
-        val preferredLower = kotlin.math.hypot(wristX - preferredElbowX, wristY - preferredElbowY)
+        val preferredUpper = kotlin.math.sqrt((preferredElbowX - shoulderX) * (preferredElbowX - shoulderX) + (preferredElbowY - shoulderY) * (preferredElbowY - shoulderY))
+        val preferredLower = kotlin.math.sqrt((wristX - preferredElbowX) * (wristX - preferredElbowX) + (wristY - preferredElbowY) * (wristY - preferredElbowY))
         val upperValid = preferredUpper in (upper * 0.62f)..(upper * 1.38f)
         val lowerValid = preferredLower in (lower * 0.62f)..(lower * 1.38f)
         return if (upperValid && lowerValid) preferredElbowX to preferredElbowY
