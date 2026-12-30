@@ -43,6 +43,22 @@ class NarrationActionClassifierTest {
     }
 
     @Test
+    fun pushAndPullPropMotionFollowsExplicitNarratedDirection() {
+        assertEquals(-1f, NarrationActionClassifier.propTravelDirection(
+            "She pushes the cart to the left.", 33
+        ), 0.001f)
+        assertEquals(1f, NarrationActionClassifier.propTravelDirection(
+            "She pulls the cart toward the right.", 34
+        ), 0.001f)
+        assertEquals(1f, NarrationActionClassifier.propTravelDirection(
+            "She pushes the cart forward.", 33
+        ), 0.001f)
+        assertEquals(-1f, NarrationActionClassifier.propTravelDirection(
+            "She pulls the cart toward herself.", 34
+        ), 0.001f)
+    }
+
+    @Test
     fun preparedMotionMovesInTheNarratedDirectionRatherThanActionIdParity() {
         val forward = ProceduralMotionEngine.evaluate(
             1, 0.75f, 1f, travelDirection = 1f, travelDistanceOverride = 82f

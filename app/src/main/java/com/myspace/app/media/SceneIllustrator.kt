@@ -547,11 +547,12 @@ class SceneIllustrator {
                 else -> 1f
             }
             // Compile push/pull travel into the saved timeline; rendering only interpolates it.
-            val propTravelX = when (actionId) {
-                33 -> progress * 88f
-                34 -> -progress * 88f
-                else -> 0f
-            }
+            val propDirection = NarrationActionClassifier.propTravelDirection(
+                objectText, actionId
+            )
+            val propTravelX = if (actionId in setOf(33, 34)) {
+                progress * 88f * propDirection
+            } else 0f
             val pickup = smooth((progress - 0.30f) / 0.22f)
             val placement = smooth((progress - 0.70f) / 0.20f)
             val reach = smooth((progress - 0.08f) / 0.22f)

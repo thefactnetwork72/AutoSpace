@@ -48,6 +48,30 @@ internal object NarrationActionClassifier {
         }
     }
 
+
+    /**
+     * Resolve the screen-space direction of a pushed or pulled prop.
+     * Explicit left/right wording wins; otherwise preserve the action's
+     * conventional direction (push right, pull left).
+     */
+    fun propTravelDirection(text: String, actionId: Int): Float {
+        if (actionId !in setOf(33, 34)) return 0f
+        val value = text.lowercase()
+        return when {
+            listOf(
+                "to the left", "toward the left", "towards the left", "moves left",
+                "moving left", "leftward", "on the left", "बाईं ओर", "बाईं तरफ",
+                "बाएं तरफ", "बायीं ओर", "बायीं तरफ"
+            ).any(value::contains) -> -1f
+            listOf(
+                "to the right", "toward the right", "towards the right", "moves right",
+                "moving right", "rightward", "on the right", "दाईं ओर", "दाईं तरफ",
+                "दाएं तरफ", "दायीं ओर", "दायीं तरफ"
+            ).any(value::contains) -> 1f
+            else -> if (actionId == 33) 1f else -1f
+        }
+    }
+
     fun travelDirection(text: String, actionId: Int): Float {
         if (actionId !in setOf(1, 2)) return 0f
         val value = text.lowercase()
