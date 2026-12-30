@@ -334,6 +334,56 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun ancestorPivotResolutionStaysOnTheCurrentArmOrLegBranch() {
+        val renderer = Prepared2DFrameRenderer()
+        val base = validScene()
+        val distinctLayers = base.character.layers.mapIndexed { index, layer ->
+            layer.copy(pivot = NormalizedPoint((index + 1) / 30f, (index + 1) / 30f))
+        }
+        val scene = base.copy(character = base.character.copy(layers = distinctLayers))
+
+        val leftShoulder = scene.character.layers.first { it.layerName == "LEFT_SHOULDER" }
+        val rightShoulder = scene.character.layers.first { it.layerName == "RIGHT_SHOULDER" }
+        val leftHip = scene.character.layers.first { it.layerName == "LEFT_HIP" }
+        val rightHip = scene.character.layers.first { it.layerName == "RIGHT_HIP" }
+
+        assertEquals(leftShoulder, renderer.layerForAncestorTrack(
+            scene, JointName.LEFT_SHOULDER, JointName.CHEST
+        ))
+        assertEquals(rightShoulder, renderer.layerForAncestorTrack(
+            scene, JointName.RIGHT_SHOULDER, JointName.CHEST
+        ))
+        assertEquals(leftHip, renderer.layerForAncestorTrack(
+            scene, JointName.LEFT_HIP, JointName.PELVIS
+        ))
+        assertEquals(rightHip, renderer.layerForAncestorTrack(
+            scene, JointName.RIGHT_HIP, JointName.PELVIS
+        ))
+    }
+
+    @Test
+    fun ancestorPivotResolutionUsesEachIntermediateJointOnTheSameChain() {
+        val renderer = Prepared2DFrameRenderer()
+        val scene = validScene()
+        assertEquals(
+            "LEFT_SHOULDER",
+            renderer.layerForAncestorTrack(scene, JointName.LEFT_ELBOW, JointName.CHEST)?.layerName
+        )
+        assertEquals(
+            "LEFT_ELBOW",
+            renderer.layerForAncestorTrack(scene, JointName.LEFT_HAND, JointName.LEFT_SHOULDER)?.layerName
+        )
+        assertEquals(
+            "RIGHT_KNEE",
+            renderer.layerForAncestorTrack(scene, JointName.RIGHT_FOOT, JointName.RIGHT_HIP)?.layerName
+        )
+        assertEquals(
+            "CHEST",
+            renderer.layerForAncestorTrack(scene, JointName.HEAD, JointName.SPINE)?.layerName
+        )
+    }
+
+    @Test
     fun acceptsSingleStrokeForStickFigureLimb() {
         val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222222" stroke-width="10" stroke-linecap="round" fill="none"/></svg>"""
         assertTrue(SafeInlineSvgValidator.isSafe(svg))

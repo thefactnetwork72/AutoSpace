@@ -117,7 +117,12 @@ class Prepared2DFrameRenderer {
                                     // attachment pivot, not the animated offset stored in
                                     // its first keyframe. Using the offset as a pivot causes
                                     // elbows, knees, neck and shoulders to drift apart.
-                                    val parentLayer = layerForDriverJoint(scene, parentTrack.joint)
+                                    // Resolve the immediate child on THIS limb's ancestry.
+                                    // A global lookup can select the neck or opposite shoulder
+                                    // for both arms, rotating a branch around the wrong attachment.
+                                    val parentLayer = layerForAncestorTrack(
+                                        scene, driverJoint, parentTrack.joint
+                                    )
                                     val parentPivotX = parentLayer?.pivot?.x?.times(scene.canvasWidth)
                                         ?: parentInitial.position.x * scene.canvasWidth
                                     val parentPivotY = parentLayer?.pivot?.y?.times(scene.canvasHeight)
@@ -307,6 +312,29 @@ class Prepared2DFrameRenderer {
                 segmentDriverJoint(layerJoint) == driver
         } ?: scene.character.layers.firstOrNull { layer ->
             jointForLayer(layer.layerName) == driver
+        }
+    }
+
+    /**
+     * Resolve an ancestor pivot using the immediate child on the current segment's
+     * own joint path. This is branch-sensitive: LEFT_SHOULDER and RIGHT_SHOULDER
+     * attach to different points on the chest, so one global CHEST pivot cannot
+     * correctly drive both arms (the same applies to the two hip branches).
+     */
+    internal fun layerForAncestorTrack(
+        scene: SceneAnimationPlan,
+        descendantJoint: JointName,
+        ancestorJoint: JointName
+    ): LayerAssetPlan? {
+        var child = descendantJoint
+        val visited = mutableSetOf(child)
+        while (true) {
+            val parent = child.expectedParent ?: return null
+            if (parent == ancestorJoint) {
+                return scene.character.layers.firstOrNull { jointForLayer(it.layerName) == child }
+            }
+            if (!visited.add(parent)) return null
+            child = parent
         }
     }
 
