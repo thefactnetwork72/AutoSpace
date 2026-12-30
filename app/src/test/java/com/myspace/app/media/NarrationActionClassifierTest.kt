@@ -12,6 +12,34 @@ class NarrationActionClassifierTest {
     }
 
     @Test
+    fun spokenNarrationOverridesConflictingActionDescriptionAndVisualPrompt() {
+        assertEquals(
+            1,
+            NarrationActionClassifier.classifySceneAction(
+                "The boy walks through the forest.",
+                "The boy pushes a cart.",
+                "A character is running."
+            )
+        )
+        assertEquals(
+            33,
+            NarrationActionClassifier.classifySceneAction(
+                "The boy is beside the cart.",
+                "The boy pushes the cart.",
+                "The character is climbing."
+            )
+        )
+        assertEquals(
+            28,
+            NarrationActionClassifier.classifySceneAction(
+                "The boy is in the mountains.",
+                "",
+                "The boy is climbing a mountain."
+            )
+        )
+    }
+
+    @Test
     fun distinguishesWalkingRunningAndOtherLocomotionActions() {
         assertEquals(1, NarrationActionClassifier.classify("A boy is walking through the forest."))
         assertEquals(2, NarrationActionClassifier.classify("A boy is running across the field."))

@@ -260,17 +260,15 @@ object AnimationPreparation {
                 "Scene ${scene.id} has an invalid duration."
             }
 
-            val actionText = listOf(
-                scene.narration,
-                scene.actionDescription,
-                scene.visualPrompt
-            ).filter(String::isNotBlank).joinToString(" ")
-
-            // Compile the narration's verb into the same action ID consumed by the renderer.
-            // A neutral ID here used to bypass every prepared action and render generic motion.
-            val actionId = NarrationActionClassifier.classify(actionText)
+            // Spoken narration owns the action. Scene descriptions and visual prompts
+            // may fill a missing action, but must never replace or reorder narrated intent.
+            val actionId = NarrationActionClassifier.classifySceneAction(
+                scene.narration, scene.actionDescription, scene.visualPrompt
+            )
+            val motionText = listOf(scene.narration, scene.actionDescription)
+                .filter(String::isNotBlank).joinToString(" ")
             val storyMotionPlan = compileStoryMotionPlan(
-                actionText, scene.characterSeed xor scene.id, actionId
+                motionText, scene.characterSeed xor scene.id, actionId
             )
             val actionName = storyMotionPlan.intent
             val contact = 0.5f
