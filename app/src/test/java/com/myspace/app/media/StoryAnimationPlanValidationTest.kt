@@ -334,6 +334,30 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun missingIntermediateJointTrackDoesNotInjectRootAcrossBrokenLimbChain() {
+        val renderer = Prepared2DFrameRenderer()
+        val scene = validScene()
+        val withoutLeftShoulder = scene.copy(
+            actionTracks = scene.actionTracks.filter { it.joint != JointName.LEFT_SHOULDER }
+        )
+        val elbowTrack = withoutLeftShoulder.actionTracks.first { it.joint == JointName.LEFT_ELBOW }
+
+        assertTrue(renderer.ancestorTracks(withoutLeftShoulder, elbowTrack).isEmpty())
+    }
+
+    @Test
+    fun completeJointChainKeepsRootAsTheFinalAncestorExactlyOnce() {
+        val renderer = Prepared2DFrameRenderer()
+        val scene = validScene()
+        val elbowTrack = scene.actionTracks.first { it.joint == JointName.LEFT_ELBOW }
+
+        assertEquals(
+            listOf(JointName.ROOT, JointName.PELVIS, JointName.SPINE, JointName.CHEST, JointName.LEFT_SHOULDER),
+            renderer.ancestorTracks(scene, elbowTrack).map { it.joint }
+        )
+    }
+
+    @Test
     fun ancestorPivotResolutionStaysOnTheCurrentArmOrLegBranch() {
         val renderer = Prepared2DFrameRenderer()
         val base = validScene()

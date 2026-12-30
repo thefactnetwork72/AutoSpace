@@ -378,19 +378,32 @@ class Prepared2DFrameRenderer {
 
     private fun JointKeyframePlan.toPose() = Pose(position, rotationDegrees, scaleX, scaleY)
 
-    private fun ancestorTracks(scene: SceneAnimationPlan, track: JointTrackPlan): List<JointTrackPlan> {
+    internal fun ancestorTracks(scene: SceneAnimationPlan, track: JointTrackPlan): List<JointTrackPlan> {
         val tracksByJoint = scene.actionTracks.associateBy { it.joint }
         val ancestors = mutableListOf<JointTrackPlan>()
         val visited = mutableSetOf(track.joint)
         var parent = track.parent
-        while (parent != null && visited.add(parent)) {
-            val parentTrack = tracksByJoint[parent] ?: break
+        var hierarchyComplete = true
+        while (parent != null) {
+            if (!visited.add(parent)) {
+                hierarchyComplete = false
+                break
+            }
+            val parentTrack = tracksByJoint[parent]
+            if (parentTrack == null) {
+                // Do not jump across a missing shoulder/hip/spine track and then
+                // inject ROOT as if it were the direct parent. That changes the
+                // limb's transform chain and can separate adjoining segments.
+                hierarchyComplete = false
+                break
+            }
             ancestors += parentTrack
             parent = parentTrack.parent
         }
-        // ROOT motion is global even when a designer omitted an explicit ROOT parent.
+        // ROOT remains global only when the declared ancestry is intact but omits
+        // an explicit ROOT parent. Never bridge a broken or cyclic chain.
         val root = tracksByJoint[JointName.ROOT]
-        if (root != null && root.joint !in visited) ancestors += root
+        if (hierarchyComplete && root != null && root.joint !in visited) ancestors += root
         return ancestors.asReversed()
     }
 
