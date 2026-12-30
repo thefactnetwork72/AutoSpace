@@ -458,29 +458,18 @@ class GeminiVisualDesignImporter(
     }
 
     internal fun previewFallbackTrack(joint: JointName, duration: Long): JointTrackPlan {
+        // Missing model-authored tracks must never create inferred or generic motion.
+        // Keep the joint at rest; only explicit narration-grounded tracks may animate it.
         val times = listOf(0L, duration / 2L, duration).distinct()
-        val swing = when (joint) {
-            JointName.LEFT_SHOULDER, JointName.LEFT_ELBOW -> -18f
-            JointName.RIGHT_SHOULDER, JointName.RIGHT_ELBOW -> 18f
-            JointName.LEFT_HIP, JointName.LEFT_KNEE, JointName.LEFT_ANKLE, JointName.LEFT_FOOT -> 24f
-            JointName.RIGHT_HIP, JointName.RIGHT_KNEE, JointName.RIGHT_ANKLE, JointName.RIGHT_FOOT -> -24f
-            else -> 0f
-        }
-        val phase = listOf(-1f, 1f, -1f)
         return JointTrackPlan(
-            trackId = "preview-fallback-${joint.name.lowercase()}",
+            trackId = "preview-neutral-${joint.name.lowercase()}",
             joint = joint,
             parent = joint.expectedParent,
-            keyframes = times.mapIndexed { index, time ->
-                val rootPosition = if (joint == JointName.ROOT) {
-                    NormalizedPoint(if (index == 1) 0.54f else 0.46f, 0.72f)
-                } else {
-                    NormalizedPoint(0f, 0f)
-                }
+            keyframes = times.map { time ->
                 JointKeyframePlan(
                     timeMs = time,
-                    position = rootPosition,
-                    rotationDegrees = swing * phase[index]
+                    position = NormalizedPoint(0f, 0f),
+                    rotationDegrees = 0f
                 )
             }
         )
