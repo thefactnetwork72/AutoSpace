@@ -14,6 +14,7 @@ object SafeInlineSvgValidator {
     // Scene SVGs use a 720x1280 canvas. Wider strokes become blobs/wedges
     // when independently rotated as articulated stick-figure segments.
     private const val MAX_STICK_FIGURE_STROKE_WIDTH = 24f
+    private const val MAX_HAND_MARK_RADIUS = 18f
 
     private val allowedElements = setOf("svg", "g", "path", "rect", "circle", "ellipse", "polygon", "line")
     private val allowedAttributes = setOf(
@@ -43,6 +44,8 @@ object SafeInlineSvgValidator {
                 setInput(StringReader(normalized))
             }
             val isHead = layerName.equals("HEAD", ignoreCase = true)
+            val isHand = layerName.equals("LEFT_HAND", ignoreCase = true) ||
+                layerName.equals("RIGHT_HAND", ignoreCase = true)
             var drawableCount = 0
             var drawableName = ""
             var drawableFill: String? = null
@@ -77,6 +80,21 @@ object SafeInlineSvgValidator {
             }
             if (isHead) {
                 drawableName == "circle" || drawableName == "ellipse"
+            } else if (isHand && (drawableName == "circle" || drawableName == "ellipse")) {
+                // A tiny filled dot/mitten is a valid minimalist hand. Keep it
+                // deliberately small so it cannot become a detached joint blob.
+                val geometry = Regex("""(?i)<(?:circle|ellipse)\b[^>]*>""")
+                    .find(normalized)?.value.orEmpty()
+                fun geometryValue(name: String): Float? =
+                    Regex("""(?i)\b$name\s*=\s*["']\s*([-+0-9.eE]+)""")
+                        .find(geometry)?.groupValues?.getOrNull(1)?.toFloatOrNull()
+                val radiusX = geometryValue(if (drawableName == "circle") "r" else "rx")
+                val radiusY = if (drawableName == "circle") radiusX else geometryValue("ry")
+                radiusX != null && radiusY != null &&
+                    radiusX in 0.5f..MAX_HAND_MARK_RADIUS &&
+                    radiusY in 0.5f..MAX_HAND_MARK_RADIUS &&
+                    ((!drawableFill.isNullOrBlank() && !drawableFill.equals("none", true)) ||
+                        (!drawableStroke.isNullOrBlank() && !drawableStroke.equals("none", true)))
             } else {
                 // Pivot extraction supports only a true two-point M/L segment.
                 // H/V and curve commands have different endpoint semantics; accepting

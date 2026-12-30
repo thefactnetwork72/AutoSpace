@@ -341,6 +341,24 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun acceptsOnlyTinySinglePrimitiveDotHandsAndRejectsOversizedJointBlobs() {
+        val tinyHand = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="320" cy="500" r="10" fill="#222222"/></svg>"""
+        val oversizedHand = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="320" cy="500" r="42" fill="#222222"/></svg>"""
+        assertTrue(SafeInlineSvgValidator.isStickFigureLayer(tinyHand, "LEFT_HAND"))
+        assertFalse(SafeInlineSvgValidator.isStickFigureLayer(oversizedHand, "LEFT_HAND"))
+        assertFalse(SafeInlineSvgValidator.isStickFigureLayer(tinyHand, "CHEST"))
+    }
+
+    @Test
+    fun derivesDotHandPivotAndContactAnchorFromItsVisibleCentre() {
+        val importer = GeminiVisualDesignImporter()
+        val hand = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="320" cy="500" r="10" fill="#222222"/></svg>"""
+        val expected = NormalizedPoint(320f / 720f, 500f / 1280f)
+        assertEquals(expected, importer.deriveStickFigurePivot(hand, "LEFT_HAND"))
+        assertEquals(expected, importer.deriveStickFigureContactAnchor(hand, "LEFT_HAND"))
+    }
+
+    @Test
     fun derivesLimbPivotFromProximalSvgEndpointInsteadOfCanvasCentre() {
         val importer = GeminiVisualDesignImporter()
         val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 200 720 1280"><line x1="400" y1="520" x2="480" y2="700" stroke="#222222" stroke-width="10" fill="none"/></svg>"""

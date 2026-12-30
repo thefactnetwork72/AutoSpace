@@ -428,6 +428,14 @@ class GeminiVisualDesignImporter(
             require(radius > 0f) { "HEAD circle must have a positive radius." }
             // The neck attaches at the bottom edge of the head, not its centre.
             cx to (cy + radius)
+        } else if (normalizedName == "LEFT_HAND" || normalizedName == "RIGHT_HAND") {
+            // A dot/mitten hand rotates around its centre; line hands use x1/y1.
+            val hasHandShape = Regex("""(?is)<(?:circle|ellipse)""").containsMatchIn(svg)
+            if (hasHandShape) {
+                (attribute("cx") ?: return null) to (attribute("cy") ?: return null)
+            } else {
+                (attribute("x1") ?: return null) to (attribute("y1") ?: return null)
+            }
         } else {
             val torsoAttachmentUsesDistalEndpoint = normalizedName in setOf(
                 "NECK", "CHEST", "SPINE", "PELVIS"
@@ -482,7 +490,13 @@ class GeminiVisualDesignImporter(
             Regex("""(?i)\b$name\s*=\s*["']\s*([-+0-9.eE]+)""")
                 .find(svg)?.groupValues?.getOrNull(1)?.toFloatOrNull()
 
-        val endpoint = attribute("x2")?.let { x ->
+        val handCenter = if (normalizedName == "LEFT_HAND" || normalizedName == "RIGHT_HAND") {
+            val hasHandShape = Regex("""(?is)<(?:circle|ellipse)""").containsMatchIn(svg)
+            if (hasHandShape) {
+                attribute("cx")?.let { x -> attribute("cy")?.let { y -> x to y } }
+            } else null
+        } else null
+        val endpoint = handCenter ?: attribute("x2")?.let { x ->
             attribute("y2")?.let { y -> x to y }
         } ?: run {
             val path = Regex("""(?is)<path\b[^>]*\bd\s*=\s*["']([^"']+)["']""")
