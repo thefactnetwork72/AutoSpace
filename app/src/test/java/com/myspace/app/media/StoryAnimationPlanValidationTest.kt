@@ -191,12 +191,16 @@ class StoryAnimationPlanValidationTest {
         val renderer = Prepared2DFrameRenderer()
         assertEquals(JointName.LEFT_SHOULDER, renderer.segmentDriverJoint(JointName.LEFT_ELBOW))
         assertEquals(JointName.LEFT_ELBOW, renderer.segmentDriverJoint(JointName.LEFT_WRIST))
+        assertEquals(JointName.LEFT_WRIST, renderer.segmentDriverJoint(JointName.LEFT_HAND))
         assertEquals(JointName.LEFT_HIP, renderer.segmentDriverJoint(JointName.LEFT_KNEE))
         assertEquals(JointName.LEFT_KNEE, renderer.segmentDriverJoint(JointName.LEFT_ANKLE))
+        assertEquals(JointName.LEFT_ANKLE, renderer.segmentDriverJoint(JointName.LEFT_FOOT))
         assertEquals(JointName.RIGHT_SHOULDER, renderer.segmentDriverJoint(JointName.RIGHT_ELBOW))
         assertEquals(JointName.RIGHT_ELBOW, renderer.segmentDriverJoint(JointName.RIGHT_WRIST))
+        assertEquals(JointName.RIGHT_WRIST, renderer.segmentDriverJoint(JointName.RIGHT_HAND))
         assertEquals(JointName.RIGHT_HIP, renderer.segmentDriverJoint(JointName.RIGHT_KNEE))
         assertEquals(JointName.RIGHT_KNEE, renderer.segmentDriverJoint(JointName.RIGHT_ANKLE))
+        assertEquals(JointName.RIGHT_ANKLE, renderer.segmentDriverJoint(JointName.RIGHT_FOOT))
     }
 
     @Test
@@ -223,12 +227,16 @@ class StoryAnimationPlanValidationTest {
         assertEquals("PELVIS", layerFor(JointName.ROOT))
         assertEquals("LEFT_ELBOW", layerFor(JointName.LEFT_SHOULDER))
         assertEquals("LEFT_WRIST", layerFor(JointName.LEFT_ELBOW))
+        assertEquals("LEFT_HAND", layerFor(JointName.LEFT_WRIST))
         assertEquals("LEFT_KNEE", layerFor(JointName.LEFT_HIP))
         assertEquals("LEFT_ANKLE", layerFor(JointName.LEFT_KNEE))
+        assertEquals("LEFT_FOOT", layerFor(JointName.LEFT_ANKLE))
         assertEquals("RIGHT_ELBOW", layerFor(JointName.RIGHT_SHOULDER))
         assertEquals("RIGHT_WRIST", layerFor(JointName.RIGHT_ELBOW))
+        assertEquals("RIGHT_HAND", layerFor(JointName.RIGHT_WRIST))
         assertEquals("RIGHT_KNEE", layerFor(JointName.RIGHT_HIP))
         assertEquals("RIGHT_ANKLE", layerFor(JointName.RIGHT_KNEE))
+        assertEquals("RIGHT_FOOT", layerFor(JointName.RIGHT_ANKLE))
     }
 
     @Test

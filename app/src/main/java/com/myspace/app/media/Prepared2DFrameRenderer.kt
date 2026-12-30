@@ -265,12 +265,16 @@ class Prepared2DFrameRenderer {
         JointName.PELVIS -> JointName.ROOT
         JointName.LEFT_ELBOW -> JointName.LEFT_SHOULDER
         JointName.LEFT_WRIST -> JointName.LEFT_ELBOW
+        JointName.LEFT_HAND -> JointName.LEFT_WRIST
         JointName.LEFT_KNEE -> JointName.LEFT_HIP
         JointName.LEFT_ANKLE -> JointName.LEFT_KNEE
+        JointName.LEFT_FOOT -> JointName.LEFT_ANKLE
         JointName.RIGHT_ELBOW -> JointName.RIGHT_SHOULDER
         JointName.RIGHT_WRIST -> JointName.RIGHT_ELBOW
+        JointName.RIGHT_HAND -> JointName.RIGHT_WRIST
         JointName.RIGHT_KNEE -> JointName.RIGHT_HIP
         JointName.RIGHT_ANKLE -> JointName.RIGHT_KNEE
+        JointName.RIGHT_FOOT -> JointName.RIGHT_ANKLE
         else -> layer
     }
 
