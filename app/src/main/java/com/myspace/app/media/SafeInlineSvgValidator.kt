@@ -83,8 +83,8 @@ object SafeInlineSvgValidator {
                 // them here would make deriveStickFigurePivot select a control point
                 // or the wrong coordinate and detach the articulated limb.
                 val simplePath = pathData?.let { data ->
-                    val number = """[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?"""
-                    Regex("""^\\s*[Mm]\\s*$number[\\s,]+$number\\s*[Ll]\\s*$number[\\s,]+$number\\s*$""")
+                    val number = """[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"""
+                    Regex("""^\s*[Mm]\s*$number[\s,]+$number\s*[Ll]\s*$number[\s,]+$number\s*$""")
                         .matches(data)
                 } == true
                 val simpleSegment = drawableName == "line" ||
