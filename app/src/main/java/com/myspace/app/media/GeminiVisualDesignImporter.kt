@@ -161,16 +161,25 @@ class GeminiVisualDesignImporter(
                         )
                     }.getOrNull()
                 }.toSet()
-                val requiredHands = setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
-                require(requiredHands.all { it in joints && it in characterLayerJoints && tracksByJointPlaceholder(it, tracks) }) {
-                    "Scene ${source.id} must include matching LEFT_HAND and RIGHT_HAND character layers and animation tracks."
+                val missingHandLayers = setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND) - characterLayerJoints
+                if (missingHandLayers.isNotEmpty()) {
+                    onDiagnostic(
+                        "[MISSING][WARNING] Scene ${source.id}: optional hand layers are unavailable: ${missingHandLayers.map { it.name }.sorted().joinToString()}; remaining character layers will render."
+                    )
                 }
-                val contactErrors = validateContactSemantics(contacts) + contacts.filterNot { contact ->
+                val validContacts = contacts.filter { contact ->
                     contact.characterJoint in joints &&
                         contact.characterJoint in characterLayerJoints &&
                         tracks.any { it.joint == contact.characterJoint } &&
                         props.any { prop -> prop.assetId == contact.objectAssetId }
-                }.map { "Contact for ${it.characterJoint} references a missing animated joint layer, track, or prop." }
+                }
+                val skippedContacts = contacts.size - validContacts.size
+                if (skippedContacts > 0) {
+                    onDiagnostic(
+                        "[SKIPPED][WARNING] Scene ${source.id}: skipped ${skippedContacts} object-contact records because a referenced joint layer, track, or prop is unavailable."
+                    )
+                }
+                val contactErrors = validateContactSemantics(validContacts)
                 require(contactErrors.isEmpty()) {
                     "Scene ${source.id} has invalid object contacts: ${contactErrors.distinct().joinToString("; ")}"
                 }
