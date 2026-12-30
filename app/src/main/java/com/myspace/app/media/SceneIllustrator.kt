@@ -1140,19 +1140,20 @@ class SceneIllustrator {
             // Two-bone inverse kinematics keeps upper arm and forearm
             // connected with stable proportions while the wrist follows
             // the animated target. This avoids a sliding, stretched elbow.
-            val upperLength = targetLength * 0.54f * upperArmLengthScale
-            val lowerLength = targetLength * 0.46f * forearmLengthScale
-            val maxReach = upperLength + lowerLength - 0.5f * scale
-            val minReach = abs(upperLength - lowerLength) + 0.5f * scale
-            val solvedLength = targetLength.coerceIn(minReach, maxReach.coerceAtLeast(minReach + 0.1f))
-            val ux = dx / targetLength
-            val uy = dy / targetLength
-            val along = ((upperLength * upperLength - lowerLength * lowerLength +
-                solvedLength * solvedLength) / (2f * solvedLength)).coerceIn(0f, upperLength)
-            val perpendicular = kotlin.math.sqrt((upperLength * upperLength - along * along).coerceAtLeast(0f))
             val bendSide = side * elbowBendScale * (1f + liftStrain * 0.12f)
-            val elbowX = preparedElbow?.first ?: (sx + ux * along - uy * perpendicular * bendSide)
-            val elbowY = preparedElbow?.second ?: (sy + uy * along + ux * perpendicular * bendSide)
+            val elbow = ProceduralMotionEngine.constrainedElbow(
+                shoulderX = sx,
+                shoulderY = sy,
+                wristX = ex,
+                wristY = ey,
+                preferredElbowX = preparedElbow?.first,
+                preferredElbowY = preparedElbow?.second,
+                upperLengthScale = upperArmLengthScale,
+                forearmLengthScale = forearmLengthScale,
+                bendSide = bendSide
+            )
+            val elbowX = elbow.first
+            val elbowY = elbow.second
             paint.strokeCap = Paint.Cap.ROUND
             paint.strokeWidth = (18f + 1.8f * liftStrain) * scale * limbScale
             canvas.drawLine(sx, sy, elbowX, elbowY, paint)
