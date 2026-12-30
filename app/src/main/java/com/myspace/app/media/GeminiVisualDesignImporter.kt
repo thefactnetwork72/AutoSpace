@@ -704,7 +704,7 @@ class GeminiVisualDesignImporter(
             )
             }.getOrElse { error ->
                 if (allowPartialAnimation) {
-                    onDiagnostic("[INVALID][WARNING] Scene $sceneId action track '$trackId' was skipped: ${error.message ?: error.javaClass.simpleName}")
+                    onDiagnostic("[INVALID][WARNING] Scene $sceneId action track at index $index was skipped: ${error.message ?: error.javaClass.simpleName}")
                     null
                 } else throw error
             }
