@@ -234,10 +234,13 @@ data class SceneAnimationPlan(
             if (contact.characterJoint !in tracksByJoint) {
                 add("Object contact joint '${contact.characterJoint}' has no matching animation track.")
             }
-            val validContactJoints = if (contact.contactType == ContactType.STEP_ON) {
-                setOf(JointName.LEFT_FOOT, JointName.RIGHT_FOOT)
-            } else {
-                setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
+            val validContactJoints = when (contact.contactType) {
+                ContactType.STEP_ON -> setOf(JointName.LEFT_FOOT, JointName.RIGHT_FOOT)
+                ContactType.RELEASE -> setOf(
+                    JointName.LEFT_HAND, JointName.RIGHT_HAND,
+                    JointName.LEFT_FOOT, JointName.RIGHT_FOOT
+                )
+                else -> setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
             }
             if (contact.characterJoint !in validContactJoints) {
                 add(if (contact.contactType == ContactType.STEP_ON) {

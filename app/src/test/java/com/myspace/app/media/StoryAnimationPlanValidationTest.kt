@@ -77,6 +77,43 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun scenePlanValidationAllowsFootReleaseButRejectsFootGrip() {
+        val scene = validScene()
+        val ledge = LayerAssetPlan(
+            "ledge", "/unused/ledge.svg", "LEDGE", 1, NormalizedPoint(0.5f, 0.5f)
+        )
+        val ledgeManifest = PreparedAssetRef(
+            ledge.assetId, ledge.localPath, "0".repeat(64), PreparedMediaType.VECTOR_2D
+        )
+        val platformContacts = listOf(
+            ObjectContactPlan(
+                JointName.RIGHT_FOOT, ledge.assetId, 100L,
+                NormalizedPoint(0.6f, 0.8f), ContactType.STEP_ON
+            ),
+            ObjectContactPlan(
+                JointName.RIGHT_FOOT, ledge.assetId, 500L,
+                NormalizedPoint(0.6f, 0.8f), ContactType.RELEASE
+            )
+        )
+        val valid = scene.copy(
+            props = listOf(ledge),
+            contacts = platformContacts,
+            preparedAssetManifest = scene.preparedAssetManifest + ledgeManifest
+        )
+        assertFalse(valid.validate().any { it.contains("Hand-object contact") })
+
+        val invalidGrip = valid.copy(
+            contacts = listOf(
+                ObjectContactPlan(
+                    JointName.RIGHT_FOOT, ledge.assetId, 100L,
+                    NormalizedPoint(0.6f, 0.8f), ContactType.HOLD
+                )
+            )
+        )
+        assertTrue(invalidGrip.validate().any { it.contains("Hand-object contact") })
+    }
+
+    @Test
     fun contactSequenceRejectsDuplicateTimestampsForTheSameProp() {
         val importer = GeminiVisualDesignImporter()
         val duplicate = listOf(
