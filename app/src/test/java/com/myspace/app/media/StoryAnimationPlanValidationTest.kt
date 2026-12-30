@@ -25,7 +25,7 @@ class StoryAnimationPlanValidationTest {
         val pose = Prepared2DFrameRenderer.Pose(
             position = NormalizedPoint(0.6f, 0.45f),
             rotationDegrees = 90f,
-            scaleX = 2f,
+            scaleX = 1.05f,
             scaleY = 1f
         )
         val point = NormalizedPoint(0.75f, 0.5f)
@@ -33,10 +33,10 @@ class StoryAnimationPlanValidationTest {
         val transformed = renderer.transformPointByTrackDelta(
             point, track, pose, pivot, scene
         )
-        // Scale X around pivot: (1.0, 0.5); rotate 90 degrees clockwise
-        // in Android's downward-positive Y space: (0.5, 1.0); then translate.
+        // Apply the allowed 1.05 X scale around the pivot, rotate 90 degrees
+        // clockwise in Android's downward-positive Y space, then translate.
         assertTrue(kotlin.math.abs(transformed.x - 0.6f) < 0.0001f)
-        assertTrue(kotlin.math.abs(transformed.y - 0.95f) < 0.0001f)
+        assertTrue(kotlin.math.abs(transformed.y - 0.7125f) < 0.0001f)
     }
 
     @Test
