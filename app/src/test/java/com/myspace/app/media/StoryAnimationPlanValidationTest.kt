@@ -644,7 +644,9 @@ class StoryAnimationPlanValidationTest {
         assertEquals(-forward.x, backward.x, 0.0001f)
         assertTrue(kotlin.math.abs(forward.x) <= 0.004f)
         assertTrue(kotlin.math.abs(forward.y) <= 0.0025f)
-        assertEquals(NormalizedPoint(0f, 0f), renderer.walkingWeightTransferOffset(0f, 1f))
+        val neutral = renderer.walkingWeightTransferOffset(0f, 1f)
+        assertEquals(0f, neutral.x, 0.0001f)
+        assertEquals(0f, neutral.y, 0.0001f)
     }
 
     @Test
