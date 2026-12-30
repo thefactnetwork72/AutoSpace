@@ -126,10 +126,9 @@ class GeminiVisualDesignImporter(
                 }.toSet()
                 val missingVisibleTracks = visibleCharacterJoints - tracksByJointInput.keys
                 if (missingVisibleTracks.isNotEmpty()) {
-                    onDiagnostic("[MISSING][${if (allowPartialAnimation) "WARNING" else "ERROR"}] Scene ${source.id}: visible character layers have no matching explicit action tracks: ${missingVisibleTracks.map { it.name }.sorted().joinToString()}.")
-                }
-                require(allowPartialAnimation || missingVisibleTracks.isEmpty()) {
-                    "Scene ${source.id} is missing explicit animation tracks for visible character joints: ${missingVisibleTracks.map { it.name }.sorted().joinToString()}."
+                    onDiagnostic(
+                        "[MISSING][WARNING] Scene ${source.id}: visible character joints have no authored action tracks: ${missingVisibleTracks.map { it.name }.sorted().joinToString()}; these joints will remain in neutral pose while available scene content continues rendering."
+                    )
                 }
                 val neutralTimes = listOf(0L, duration / 2L, duration).distinct()
                 val tracks = JointName.entries.map { joint ->
