@@ -652,6 +652,45 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun walkingSupportBalanceShiftsTowardTheGroundedRightFootWhenLeftFootIsLifted() {
+        val offset = Prepared2DFrameRenderer().walkingSupportBalanceOffset(
+            leftFootLift = 1f, rightFootLift = 0f
+        )
+        assertTrue(offset.x > 0f)
+        assertTrue(offset.y > 0f)
+    }
+
+    @Test
+    fun walkingSupportBalanceShiftsTowardTheGroundedLeftFootWhenRightFootIsLifted() {
+        val offset = Prepared2DFrameRenderer().walkingSupportBalanceOffset(
+            leftFootLift = 0f, rightFootLift = 1f
+        )
+        assertTrue(offset.x < 0f)
+        assertTrue(offset.y > 0f)
+    }
+
+    @Test
+    fun walkingSupportBalanceIsCenteredDuringEqualDoubleSupport() {
+        val offset = Prepared2DFrameRenderer().walkingSupportBalanceOffset(
+            leftFootLift = 0f, rightFootLift = 0f
+        )
+        assertEquals(0f, offset.x, 0.0001f)
+        assertTrue(offset.y > 0f)
+    }
+
+    @Test
+    fun walkingSupportBalanceClampsInvalidLiftValues() {
+        val clamped = Prepared2DFrameRenderer().walkingSupportBalanceOffset(
+            leftFootLift = -2f, rightFootLift = 4f
+        )
+        val expected = Prepared2DFrameRenderer().walkingSupportBalanceOffset(
+            leftFootLift = 0f, rightFootLift = 1f
+        )
+        assertEquals(expected.x, clamped.x, 0.0001f)
+        assertEquals(expected.y, clamped.y, 0.0001f)
+    }
+
+    @Test
     fun walkingWeightTransferShiftsTowardTheSupportingSideAndSettlesThePelvis() {
         val renderer = Prepared2DFrameRenderer()
         val leftFootLift = renderer.walkingWeightTransferOffset(1f, 1f)
