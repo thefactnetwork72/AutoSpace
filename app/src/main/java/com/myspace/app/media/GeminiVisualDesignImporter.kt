@@ -430,7 +430,7 @@ class GeminiVisualDesignImporter(
             cx to (cy + radius)
         } else if (normalizedName == "LEFT_HAND" || normalizedName == "RIGHT_HAND") {
             // A dot/mitten hand rotates around its centre; line hands use x1/y1.
-            val hasHandShape = Regex("""(?is)<(?:circle|ellipse)""").containsMatchIn(svg)
+            val hasHandShape = Regex("""(?is)<(?:circle|ellipse)\b""").containsMatchIn(svg)
             if (hasHandShape) {
                 (attribute("cx") ?: return null) to (attribute("cy") ?: return null)
             } else {
@@ -491,7 +491,7 @@ class GeminiVisualDesignImporter(
                 .find(svg)?.groupValues?.getOrNull(1)?.toFloatOrNull()
 
         val handCenter = if (normalizedName == "LEFT_HAND" || normalizedName == "RIGHT_HAND") {
-            val hasHandShape = Regex("""(?is)<(?:circle|ellipse)""").containsMatchIn(svg)
+            val hasHandShape = Regex("""(?is)<(?:circle|ellipse)\b""").containsMatchIn(svg)
             if (hasHandShape) {
                 attribute("cx")?.let { x -> attribute("cy")?.let { y -> x to y } }
             } else null
