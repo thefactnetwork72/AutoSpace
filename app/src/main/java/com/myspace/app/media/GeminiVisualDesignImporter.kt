@@ -674,6 +674,51 @@ class GeminiVisualDesignImporter(
         return """<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 720 1280" width="720" height="1280">$geometry</svg>"""
     }
 
+    /**
+     * Gemini occasionally omits timeMs on one or more ordered keyframes. Preserve
+     * supplied timestamps and interpolate only missing timestamps between the
+     * nearest known anchors (scene start/end anchor missing endpoints). This does
+     * not add or alter authored poses; it only restores their timeline positions.
+     */
+    internal fun resolveKeyframeTimes(
+        frames: JSONArray,
+        duration: Long,
+        context: String
+    ): List<Long> {
+        require(frames.length() >= 2) { "$context needs at least two keyframes." }
+        require(duration >= frames.length() - 1L) { "$context has too many keyframes for its duration." }
+        val times = MutableList<Long?>(frames.length()) { index ->
+            val frame = frames.optJSONObject(index)
+                ?: throw IllegalArgumentException("$context keyframe $index is not a JSON object.")
+            if (!frame.has("timeMs") || frame.isNull("timeMs")) null
+            else frame.optLong("timeMs", Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
+                ?: throw IllegalArgumentException("$context keyframe $index has an invalid timeMs value.")
+        }
+        if (times.first() == null) times[0] = 0L
+        if (times.last() == null) times[times.lastIndex] = duration
+        val anchors = times.indices.filter { times[it] != null }
+        anchors.zipWithNext().forEach { (left, right) ->
+            val start = times[left]!!
+            val end = times[right]!!
+            require(end > start) { "$context keyframe timestamps must be strictly increasing." }
+            val missingCount = right - left - 1
+            require(end - start > missingCount) {
+                "$context has insufficient time between keyframes $left and $right to interpolate missing timeMs values."
+            }
+            for (index in (left + 1) until right) {
+                times[index] = start + ((end - start) * (index - left)) / (right - left)
+            }
+        }
+        return times.mapIndexed { index, time ->
+            time ?: throw IllegalArgumentException("$context keyframe $index is missing timeMs and could not be interpolated.")
+        }.also { resolved ->
+            require(resolved.all { it in 0L..duration }) { "$context keyframe is outside the scene." }
+            require(resolved.zipWithNext().all { (first, second) -> second > first }) {
+                "$context keyframe timestamps must be in strictly increasing time order."
+            }
+        }
+    }
+
     private fun tracks(
         array: JSONArray,
         duration: Long,
@@ -698,10 +743,10 @@ class GeminiVisualDesignImporter(
             val frames = item.optJSONArray("keyframes")
                 ?: throw IllegalArgumentException("Action track '$trackId' ($joint) is missing its keyframes array.")
             require(frames.length() >= 3) { "Action track $trackId ($joint) needs start, action/contact, and end keyframes." }
+            val frameTimes = resolveKeyframeTimes(frames, duration, "Action track '$trackId' ($joint)")
             val parsedFrames = (0 until frames.length()).map { frameIndex ->
                 val frame = frames.getJSONObject(frameIndex)
-                val time = frame.getLong("timeMs")
-                require(time in 0L..duration) { "Action keyframe is outside the scene." }
+                val time = frameTimes[frameIndex]
                 val rotation = frame.getDouble("rotationDegrees").toFloat()
                 val scaleX = frame.optDouble("scaleX", 1.0).toFloat()
                 val scaleY = frame.optDouble("scaleY", 1.0).toFloat()
@@ -763,10 +808,10 @@ class GeminiVisualDesignImporter(
                 require(frames.length() >= 3) {
                     "Layer motion track '$assetId' needs at least three keyframes."
                 }
+                val frameTimes = resolveKeyframeTimes(frames, duration, "Layer motion track '$assetId'")
                 val parsedFrames = (0 until frames.length()).map { frameIndex ->
                     val frame = frames.getJSONObject(frameIndex)
-                    val time = frame.getLong("timeMs")
-                    require(time in 0L..duration) { "Layer motion keyframe is outside the scene." }
+                    val time = frameTimes[frameIndex]
                     val rotation = frame.optDouble("rotationDegrees", 0.0).toFloat()
                     val scaleX = frame.optDouble("scaleX", 1.0).toFloat()
                     val scaleY = frame.optDouble("scaleY", 1.0).toFloat()
@@ -808,10 +853,10 @@ class GeminiVisualDesignImporter(
     private fun camera(item: JSONObject, duration: Long): CameraTrackPlan {
         val frames = item.getJSONArray("keyframes")
         require(frames.length() >= 2) { "Camera needs at least two keyframes." }
+        val frameTimes = resolveKeyframeTimes(frames, duration, "Camera track")
         val parsed = (0 until frames.length()).map { index ->
             val frame = frames.getJSONObject(index)
-            val time = frame.getLong("timeMs")
-            require(time in 0L..duration) { "Camera keyframe is outside its scene." }
+            val time = frameTimes[index]
             val zoom = frame.getDouble("zoom").toFloat()
             val rotation = frame.optDouble("rotationDegrees", 0.0).toFloat()
             require(zoom.isFinite() && zoom in 0.25f..4f && rotation.isFinite()) {

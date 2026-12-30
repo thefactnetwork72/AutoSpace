@@ -48,6 +48,40 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun missingActionKeyframeTimesAreInterpolatedWithoutChangingAuthoredPoses() {
+        val importer = GeminiVisualDesignImporter()
+        val frames = JSONArray().apply {
+            put(JSONObject().put("timeMs", 0))
+            put(JSONObject())
+            put(JSONObject().put("timeMs", 1_000))
+        }
+        assertEquals(listOf(0L, 500L, 1_000L), importer.resolveKeyframeTimes(frames, 1_000L, "test action"))
+    }
+
+    @Test
+    fun missingCameraAndLayerKeyframeTimesUseTheSameOrderedInterpolation() {
+        val importer = GeminiVisualDesignImporter()
+        val frames = JSONArray().apply {
+            put(JSONObject())
+            put(JSONObject().put("timeMs", 600))
+            put(JSONObject())
+        }
+        assertEquals(listOf(0L, 600L, 1_000L), importer.resolveKeyframeTimes(frames, 1_000L, "test layer"))
+    }
+
+    @Test
+    fun invalidExplicitKeyframeTimesAreNotSilentlyRewritten() {
+        val importer = GeminiVisualDesignImporter()
+        val frames = JSONArray().apply {
+            put(JSONObject().put("timeMs", 700))
+            put(JSONObject())
+            put(JSONObject().put("timeMs", 300))
+        }
+        val error = runCatching { importer.resolveKeyframeTimes(frames, 1_000L, "test action") }.exceptionOrNull()
+        assertTrue(error?.message.orEmpty().contains("strictly increasing"))
+    }
+
+    @Test
     fun geminiCapacityFailuresAreNotRetriedAsInvalidVisualDesigns() {
         assertTrue(isGeminiCapacityOrQuotaFailure("Gemini is under high demand after retries"))
         assertTrue(isGeminiCapacityOrQuotaFailure("Gemini error (503): overloaded"))
