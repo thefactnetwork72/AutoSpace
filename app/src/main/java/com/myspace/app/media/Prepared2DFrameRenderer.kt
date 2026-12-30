@@ -616,11 +616,18 @@ class Prepared2DFrameRenderer {
                 next.position.y > previous.position.y
             val landingFlex = if (descending) groundAmount else 0f
             val initial = track.keyframes.minByOrNull { it.timeMs } ?: return pose
-            val authoredBend = interpolateAngle(initial.rotationDegrees, pose.rotationDegrees, 1f) -
-                initial.rotationDegrees
-            val amplification = 1f + 0.16f * lift + 0.18f * landingFlex
+            val initialFoot = frames.minByOrNull { it.timeMs } ?: return pose
+            val authoredRotation = interpolateAngle(initial.rotationDegrees, pose.rotationDegrees, 1f)
+            val forwardDelta = footPose.position.x - initialFoot.position.x
             return pose.copy(
-                rotationDegrees = initial.rotationDegrees + authoredBend * amplification
+                rotationDegrees = gaitKneeRotationDegrees(
+                    joint = track.joint,
+                    restRotation = initial.rotationDegrees,
+                    authoredRotation = authoredRotation,
+                    lift = lift,
+                    landingFlex = landingFlex,
+                    forwardDelta = forwardDelta
+                )
             )
         }
 
@@ -639,6 +646,43 @@ class Prepared2DFrameRenderer {
             )
         }
         return pose
+    }
+
+    /**
+     * Preserve authored knee motion, but do not let a missing/zero knee rotation
+     * turn a clearly lifted walking foot into a straight, rigid leg. Derive a
+     * restrained bend from the foot's swing height and direction while keeping
+     * the SVG segment at its original length (rotation only, never scaling).
+     */
+    internal fun gaitKneeRotationDegrees(
+        joint: JointName,
+        restRotation: Float,
+        authoredRotation: Float,
+        lift: Float,
+        landingFlex: Float,
+        forwardDelta: Float
+    ): Float {
+        require(joint == JointName.LEFT_KNEE || joint == JointName.RIGHT_KNEE) {
+            "Gait knee rotation requires a left or right knee joint."
+        }
+        val authoredBend = interpolateAngle(restRotation, authoredRotation, 1f) - restRotation
+        val direction = when {
+            kotlin.math.abs(authoredBend) > 0.5f -> kotlin.math.sign(authoredBend)
+            kotlin.math.abs(forwardDelta) > 0.001f -> kotlin.math.sign(forwardDelta)
+            joint == JointName.LEFT_KNEE -> 1f
+            else -> -1f
+        }
+        val swingFlex = (lift.coerceIn(0f, 1f) * 18f +
+            landingFlex.coerceIn(0f, 1f) * 7f).coerceIn(0f, 22f)
+        val amplifiedAuthored = authoredBend *
+            (1f + 0.16f * lift.coerceIn(0f, 1f) +
+                0.18f * landingFlex.coerceIn(0f, 1f))
+        val bend = if (kotlin.math.abs(amplifiedAuthored) >= swingFlex) {
+            amplifiedAuthored
+        } else {
+            direction * swingFlex
+        }
+        return restRotation + bend
     }
 
     private fun applyJointContact(

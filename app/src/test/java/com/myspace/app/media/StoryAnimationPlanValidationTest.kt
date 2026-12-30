@@ -527,6 +527,32 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun walkingKneeFlexIsAddedWhenGeminiLeavesKneeRotationStraight() {
+        val renderer = Prepared2DFrameRenderer()
+        val left = renderer.gaitKneeRotationDegrees(
+            JointName.LEFT_KNEE, 0f, 0f, lift = 0.8f, landingFlex = 0f, forwardDelta = 0.12f
+        )
+        val right = renderer.gaitKneeRotationDegrees(
+            JointName.RIGHT_KNEE, 0f, 0f, lift = 0.8f, landingFlex = 0f, forwardDelta = -0.12f
+        )
+        assertTrue(left > 10f)
+        assertTrue(right < -10f)
+    }
+
+    @Test
+    fun walkingKneeFlexPreservesStrongerAuthoredBendAndAddsLandingAbsorption() {
+        val renderer = Prepared2DFrameRenderer()
+        val authored = renderer.gaitKneeRotationDegrees(
+            JointName.LEFT_KNEE, 4f, 24f, lift = 0.5f, landingFlex = 0f, forwardDelta = 0.1f
+        )
+        val landing = renderer.gaitKneeRotationDegrees(
+            JointName.LEFT_KNEE, 4f, 4f, lift = 0f, landingFlex = 1f, forwardDelta = 0.1f
+        )
+        assertTrue(authored > 24f)
+        assertTrue(landing > 10f)
+    }
+
+    @Test
     fun previewFallbackTracksCreateVisibleAlternatingLimbMotion() {
         val importer = GeminiVisualDesignImporter()
         val left = importer.previewFallbackTrack(JointName.LEFT_HIP, 6_000L)
