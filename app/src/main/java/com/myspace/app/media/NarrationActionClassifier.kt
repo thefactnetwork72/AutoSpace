@@ -24,7 +24,7 @@ internal object NarrationActionClassifier {
             has("throwing", "throw", "फेंक") -> 35
             has("catching", "catch", "पकड़") -> 36
             has("kicking", "kick", "लात मार") -> 37
-            has("picking up", "pick up", "उठाकर", "उठा रहा", "उठा रही", "उठाता", "उठाती") -> 70
+            has("picking up", "picks up", "pick up", "उठाकर", "उठा रहा", "उठा रही", "उठाता", "उठाती") -> 70
             has("putting down", "put down", "lowering", "नीचे रख", "नीचे उतार") -> 71
             has("carrying a box", "carrying a bag", "carrying luggage", "बक्सा लेकर", "डिब्बा लेकर", "सामान लेकर") -> 26
             has("walking", "walk ", "stroll", "टहल", "चल रहा", "चल रही", "चलते हुए", "चलकर", "चल पड़ा", "चल पड़ी", "आगे बढ़ रहा", "आगे बढ़ रही") -> 1
