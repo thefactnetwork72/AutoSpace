@@ -957,14 +957,14 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
-    fun previewFallbackTracksCreateVisibleAlternatingLimbMotion() {
+    fun missingActionTracksRemainNeutralAndDoNotInventMotion() {
         val importer = GeminiVisualDesignImporter()
-        val left = importer.previewFallbackTrack(JointName.LEFT_HIP, 6_000L)
-        val right = importer.previewFallbackTrack(JointName.RIGHT_HIP, 6_000L)
-        assertEquals(3, left.keyframes.size)
-        assertEquals(3, right.keyframes.size)
-        assertTrue(left.keyframes[0].rotationDegrees != left.keyframes[1].rotationDegrees)
-        assertTrue(left.keyframes[0].rotationDegrees == right.keyframes[0].rotationDegrees * -1f)
+        for (joint in JointName.entries) {
+            val track = importer.previewFallbackTrack(joint, 6_000L)
+            assertEquals(3, track.keyframes.size)
+            assertTrue(track.keyframes.all { it.rotationDegrees == 0f })
+            assertTrue(track.keyframes.all { it.position.x == 0f && it.position.y == 0f })
+        }
     }
 
     private fun rendererFixture(source: SceneAnimationPlan): Pair<SceneAnimationPlan, Map<String, File>> {
