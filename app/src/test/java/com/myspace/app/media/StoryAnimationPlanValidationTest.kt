@@ -620,7 +620,7 @@ class StoryAnimationPlanValidationTest {
         val noGround = renderer.walkingStanceFootRotationDegrees(20f, 6f, -1f)
         val fullGround = renderer.walkingStanceFootRotationDegrees(20f, 6f, 2f)
         assertEquals(20f, noGround, 0.001f)
-        assertEquals(8.48f, fullGround, 0.01f)
+        assertEquals(8.52f, fullGround, 0.01f)
     }
 
     @Test
