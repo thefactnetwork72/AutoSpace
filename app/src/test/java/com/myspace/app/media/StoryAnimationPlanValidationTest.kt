@@ -748,8 +748,8 @@ class StoryAnimationPlanValidationTest {
             preferredElbowX = 4_000f, preferredElbowY = 4_000f,
             bendSide = 1f
         )
-        val upper = kotlin.math.hypot(elbow.first, elbow.second)
-        val lower = kotlin.math.hypot(100f - elbow.first, -elbow.second)
+        val upper = kotlin.math.sqrt(elbow.first * elbow.first + elbow.second * elbow.second)
+        val lower = kotlin.math.sqrt((100f - elbow.first) * (100f - elbow.first) + elbow.second * elbow.second)
         assertTrue(upper in 30f..75f)
         assertTrue(lower in 25f..70f)
     }
