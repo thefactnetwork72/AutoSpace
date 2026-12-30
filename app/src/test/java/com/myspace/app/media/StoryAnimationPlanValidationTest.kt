@@ -21,6 +21,33 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun optionalLayerMotionTrackWithoutAssetIdIsSkippedInsteadOfFailingVisualImport() {
+        val importer = GeminiVisualDesignImporter()
+        val frames = JSONArray().apply {
+            put(JSONObject().put("timeMs", 0).put("position", JSONObject().put("x", 0.5).put("y", 0.5)))
+            put(JSONObject().put("timeMs", 500).put("position", JSONObject().put("x", 0.51).put("y", 0.5)))
+            put(JSONObject().put("timeMs", 1_000).put("position", JSONObject().put("x", 0.5).put("y", 0.5)))
+        }
+        val input = JSONArray().apply {
+            put(JSONObject().put("keyframes", frames))
+            put(JSONObject().put("assetId", "unknown-layer").put("keyframes", frames))
+            put(JSONObject().put("assetId", "tree-canopy").put("keyframes", frames))
+        }
+        val diagnostics = mutableListOf<String>()
+
+        val parsed = importer.layerTracks(
+            input,
+            duration = 1_000L,
+            availableAssetIds = setOf("tree-canopy"),
+            onDiagnostic = diagnostics::add
+        )
+
+        assertEquals(listOf("tree-canopy"), parsed.map { it.assetId })
+        assertTrue(diagnostics.any { it.contains("no assetId") })
+        assertTrue(diagnostics.any { it.contains("unknown assetId") })
+    }
+
+    @Test
     fun geminiCapacityFailuresAreNotRetriedAsInvalidVisualDesigns() {
         assertTrue(isGeminiCapacityOrQuotaFailure("Gemini is under high demand after retries"))
         assertTrue(isGeminiCapacityOrQuotaFailure("Gemini error (503): overloaded"))
