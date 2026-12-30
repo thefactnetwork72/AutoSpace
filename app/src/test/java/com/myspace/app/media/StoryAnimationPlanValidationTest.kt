@@ -986,6 +986,21 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun rejectsTextAndOtherUnsupportedSvgElementsWithSpecificReason() {
+        val unsupported = SafeInlineSvgValidator.failureReason(
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="5" y="20">EXIT</text></svg>"""
+        )
+        assertTrue(unsupported.orEmpty().contains("Unsupported SVG element <text>"))
+    }
+
+    @Test
+    fun acceptsSignboardShapesWithoutTextAsSafeSvg() {
+        assertTrue(SafeInlineSvgValidator.isSafe(
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="40" fill="#ffffff" stroke="#222222"/><line x1="50" y1="50" x2="50" y2="90" stroke="#222222"/></svg>"""
+        ))
+    }
+
+    @Test
     fun reportsExactReasonForRejectedSvgLayer() {
         val reason = SafeInlineSvgValidator.failureReason(
             """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect style="fill:red" width="2" height="2"/></svg>"""
