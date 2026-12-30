@@ -209,7 +209,7 @@ data class SceneAnimationPlan(
         }.toSet()
         val missingVisibleJoints = JointName.entries.toSet() - visibleCharacterLayerJoints
         if (missingVisibleJoints.isNotEmpty()) {
-            add("Character rig must have a visible visual layer for every supported joint; missing: \${missingVisibleJoints.sortedBy { it.name }.joinToString()}.")
+            add("Character rig must have a visible visual layer for every supported joint; missing: ${missingVisibleJoints.sortedBy { it.name }.joinToString()}.")
         }
         val requiredHands = setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
         requiredHands.forEach { hand ->
