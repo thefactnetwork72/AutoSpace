@@ -362,7 +362,9 @@ class Prepared2DFrameRenderer {
         val scaledX = pivot.x + (point.x - pivot.x) * scaleX
         val scaledY = pivot.y + (point.y - pivot.y) * scaleY
         val radians = Math.toRadians(
-            (pose.rotationDegrees - initial.rotationDegrees).toDouble()
+            constrainedJointRotationDeltaDegrees(
+                track.joint, initial.rotationDegrees, pose.rotationDegrees
+            ).toDouble()
         )
         val cos = kotlin.math.cos(radians).toFloat()
         val sin = kotlin.math.sin(radians).toFloat()
@@ -374,6 +376,31 @@ class Prepared2DFrameRenderer {
             pivot.y + offsetX * sin + offsetY * cos +
                 pose.position.y - initial.position.y
         )
+    }
+
+    /** Keep authored joint rotations inside anatomical limits so malformed poses cannot flip or fold the stick rig. */
+    internal fun constrainedJointRotationDeltaDegrees(
+        joint: JointName,
+        restRotationDegrees: Float,
+        authoredRotationDegrees: Float
+    ): Float {
+        val limit = when (joint) {
+            JointName.ROOT -> 45f
+            JointName.PELVIS -> 28f
+            JointName.SPINE -> 32f
+            JointName.CHEST -> 38f
+            JointName.NECK -> 38f
+            JointName.HEAD -> 48f
+            JointName.LEFT_SHOULDER, JointName.RIGHT_SHOULDER -> 125f
+            JointName.LEFT_ELBOW, JointName.RIGHT_ELBOW -> 150f
+            JointName.LEFT_WRIST, JointName.RIGHT_WRIST -> 95f
+            JointName.LEFT_HAND, JointName.RIGHT_HAND -> 65f
+            JointName.LEFT_HIP, JointName.RIGHT_HIP -> 85f
+            JointName.LEFT_KNEE, JointName.RIGHT_KNEE -> 150f
+            JointName.LEFT_ANKLE, JointName.RIGHT_ANKLE -> 65f
+            JointName.LEFT_FOOT, JointName.RIGHT_FOOT -> 50f
+        }
+        return (authoredRotationDegrees - restRotationDegrees).coerceIn(-limit, limit)
     }
 
     private fun applyTrackDelta(
@@ -388,7 +415,13 @@ class Prepared2DFrameRenderer {
         val dx = (pose.position.x - initial.position.x) * scene.canvasWidth
         val dy = (pose.position.y - initial.position.y) * scene.canvasHeight
         canvas.translate(dx, dy)
-        canvas.rotate(pose.rotationDegrees - initial.rotationDegrees, pivotX, pivotY)
+        canvas.rotate(
+            constrainedJointRotationDeltaDegrees(
+                track.joint, initial.rotationDegrees, pose.rotationDegrees
+            ),
+            pivotX,
+            pivotY
+        )
         canvas.scale(
             pose.scaleX / initial.scaleX.coerceAtLeast(0.001f),
             pose.scaleY / initial.scaleY.coerceAtLeast(0.001f),

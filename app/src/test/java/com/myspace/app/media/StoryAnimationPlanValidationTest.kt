@@ -652,6 +652,31 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun anatomicalJointRotationLimitsPreventExtremeLimbFlips() {
+        val renderer = Prepared2DFrameRenderer()
+        assertEquals(150f, renderer.constrainedJointRotationDeltaDegrees(
+            JointName.LEFT_ELBOW, 0f, 240f
+        ), 0.001f)
+        assertEquals(-150f, renderer.constrainedJointRotationDeltaDegrees(
+            JointName.RIGHT_KNEE, 0f, -220f
+        ), 0.001f)
+        assertEquals(48f, renderer.constrainedJointRotationDeltaDegrees(
+            JointName.HEAD, 10f, 100f
+        ), 0.001f)
+    }
+
+    @Test
+    fun anatomicalJointRotationLimitsPreserveNormalAuthoredMovement() {
+        val renderer = Prepared2DFrameRenderer()
+        assertEquals(42f, renderer.constrainedJointRotationDeltaDegrees(
+            JointName.LEFT_SHOULDER, 5f, 47f
+        ), 0.001f)
+        assertEquals(-72f, renderer.constrainedJointRotationDeltaDegrees(
+            JointName.RIGHT_WRIST, 8f, -64f
+        ), 0.001f)
+    }
+
+    @Test
     fun walkingSupportBalanceShiftsTowardTheGroundedRightFootWhenLeftFootIsLifted() {
         val offset = Prepared2DFrameRenderer().walkingSupportBalanceOffset(
             leftFootLift = 1f, rightFootLift = 0f
