@@ -556,13 +556,33 @@ class StoryAnimationPlanValidationTest {
     fun walkingArmSwingMovesOppositeToTheSteppingFoot() {
         val renderer = Prepared2DFrameRenderer()
         val left = renderer.walkingArmSwingRotationDegrees(
-            JointName.LEFT_SHOULDER, 0f, 0f, oppositeFootLift = 1f, travelDirection = 1f
+            JointName.LEFT_SHOULDER, 0f, 0f, oppositeFootPhase = 1f, travelDirection = 1f
         )
         val right = renderer.walkingArmSwingRotationDegrees(
-            JointName.RIGHT_SHOULDER, 0f, 0f, oppositeFootLift = 1f, travelDirection = 1f
+            JointName.RIGHT_SHOULDER, 0f, 0f, oppositeFootPhase = 1f, travelDirection = 1f
         )
         assertTrue(left > 10f)
         assertTrue(right < -10f)
+    }
+
+    @Test
+    fun walkingArmSwingReversesAcrossTheFullFootLiftAndPlantCycle() {
+        val renderer = Prepared2DFrameRenderer()
+        val forward = renderer.walkingArmSwingRotationDegrees(
+            JointName.LEFT_SHOULDER, 0f, 0f,
+            oppositeFootPhase = 1f, travelDirection = 1f
+        )
+        val backward = renderer.walkingArmSwingRotationDegrees(
+            JointName.LEFT_SHOULDER, 0f, 0f,
+            oppositeFootPhase = -1f, travelDirection = 1f
+        )
+        val neutral = renderer.walkingArmSwingRotationDegrees(
+            JointName.LEFT_SHOULDER, 0f, 0f,
+            oppositeFootPhase = 0f, travelDirection = 1f
+        )
+        assertTrue(forward > 10f)
+        assertTrue(backward < -10f)
+        assertEquals(0f, neutral, 0.001f)
     }
 
     @Test

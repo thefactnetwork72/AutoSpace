@@ -574,15 +574,19 @@ class Prepared2DFrameRenderer {
         val travel = rootEnd.position.x - rootStart.position.x
         if (kotlin.math.abs(travel) < 0.0015f) return pose
         val footNow = sample(footFrames, timeMs) ?: return pose
-        val lift = ((maxY - footNow.position.y) / range).coerceIn(0f, 1f)
-        if (lift < 0.08f) return pose
+        // Use the foot's signed position around the middle of its lift/plant range.
+        // This drives the arm forward and backward across the complete gait cycle,
+        // instead of adding a one-way swing only while the foot is raised.
+        val midY = (minY + maxY) / 2f
+        val signedFootPhase = ((midY - footNow.position.y) / (range / 2f))
+            .coerceIn(-1f, 1f)
         val rest = track.keyframes.minByOrNull { it.timeMs } ?: return pose
         return pose.copy(
             rotationDegrees = walkingArmSwingRotationDegrees(
                 joint = track.joint,
                 restRotation = rest.rotationDegrees,
                 authoredRotation = pose.rotationDegrees,
-                oppositeFootLift = lift,
+                oppositeFootPhase = signedFootPhase,
                 travelDirection = kotlin.math.sign(travel)
             )
         )
@@ -592,7 +596,7 @@ class Prepared2DFrameRenderer {
         joint: JointName,
         restRotation: Float,
         authoredRotation: Float,
-        oppositeFootLift: Float,
+        oppositeFootPhase: Float,
         travelDirection: Float
     ): Float {
         require(joint == JointName.LEFT_SHOULDER || joint == JointName.RIGHT_SHOULDER ||
@@ -602,7 +606,7 @@ class Prepared2DFrameRenderer {
         val authoredDelta = authoredRotation - restRotation
         val amplitude = if (joint == JointName.LEFT_ELBOW || joint == JointName.RIGHT_ELBOW) 5f else 12f
         val counterSwing = -side * kotlin.math.sign(travelDirection) *
-            oppositeFootLift.coerceIn(0f, 1f) * amplitude
+            oppositeFootPhase.coerceIn(-1f, 1f) * amplitude
         val delta = if (kotlin.math.abs(authoredDelta) >= kotlin.math.abs(counterSwing)) {
             authoredDelta
         } else counterSwing
