@@ -76,11 +76,9 @@ class Prepared2DFrameRenderer {
                 val pose = if (sampledPose != null && characterLayer && mappedJoint != null && track != null) {
                     val armPose = synchronizeArmContact(scene, track, sampledPose, timeMs)
                     val legPose = synchronizeLegContact(scene, track, armPose, timeMs)
-                    synchronizeWalkingArmSwing(
-                        scene, track,
-                        synchronizeGaitRotation(scene, track, legPose, timeMs),
-                        timeMs
-                    )
+                    val gaitPose = synchronizeGaitRotation(scene, track, legPose, timeMs)
+                    val armSwingPose = synchronizeWalkingArmSwing(scene, track, gaitPose, timeMs)
+                    synchronizeWalkingTorsoFollowThrough(scene, track, armSwingPose, timeMs)
                 } else sampledPose
                 if (pose != null && track != null && characterLayer) {
                     if (track.joint != JointName.ROOT && mappedJoint != null) {
@@ -94,10 +92,14 @@ class Prepared2DFrameRenderer {
                                 val legSynchronized = synchronizeLegContact(
                                     scene, parentTrack, armSynchronized, timeMs
                                 )
-                                synchronizeWalkingArmSwing(
-                                    scene, parentTrack,
-                                    synchronizeGaitRotation(scene, parentTrack, legSynchronized, timeMs),
-                                    timeMs
+                                val gaitPose = synchronizeGaitRotation(
+                                    scene, parentTrack, legSynchronized, timeMs
+                                )
+                                val armSwingPose = synchronizeWalkingArmSwing(
+                                    scene, parentTrack, gaitPose, timeMs
+                                )
+                                synchronizeWalkingTorsoFollowThrough(
+                                    scene, parentTrack, armSwingPose, timeMs
                                 )
                             }
                             if (parentPose != null) {
@@ -590,6 +592,77 @@ class Prepared2DFrameRenderer {
                 travelDirection = kotlin.math.sign(travel)
             )
         )
+    }
+
+    /**
+     * Adds restrained torso follow-through to an authored horizontal walk.
+     * The spine/chest rotate with the alternating step while the neck counters
+     * that motion slightly to keep the head from looking rigidly attached.
+     */
+    private fun synchronizeWalkingTorsoFollowThrough(
+        scene: SceneAnimationPlan,
+        track: JointTrackPlan,
+        pose: Pose,
+        timeMs: Long
+    ): Pose {
+        if (track.joint !in setOf(
+                JointName.PELVIS, JointName.SPINE, JointName.CHEST, JointName.NECK
+            )
+        ) return pose
+        val footTrack = scene.actionTracks.firstOrNull { it.joint == JointName.LEFT_FOOT }
+            ?: return pose
+        val footFrames = footTrack.keyframes
+        if (footFrames.size < 3) return pose
+        val minY = footFrames.minOf { it.position.y }
+        val maxY = footFrames.maxOf { it.position.y }
+        val range = maxY - minY
+        if (range < 0.004f) return pose
+        val rootTrack = scene.actionTracks.firstOrNull { it.joint == JointName.ROOT }
+            ?: return pose
+        val rootStart = rootTrack.keyframes.minByOrNull { it.timeMs } ?: return pose
+        val rootEnd = rootTrack.keyframes.maxByOrNull { it.timeMs } ?: return pose
+        val travel = rootEnd.position.x - rootStart.position.x
+        if (kotlin.math.abs(travel) < 0.0015f) return pose
+        val footNow = sample(footFrames, timeMs) ?: return pose
+        val midY = (minY + maxY) / 2f
+        val phase = ((midY - footNow.position.y) / (range / 2f)).coerceIn(-1f, 1f)
+        val rest = track.keyframes.minByOrNull { it.timeMs } ?: return pose
+        return pose.copy(
+            rotationDegrees = walkingTorsoFollowThroughRotationDegrees(
+                joint = track.joint,
+                restRotation = rest.rotationDegrees,
+                authoredRotation = pose.rotationDegrees,
+                footPhase = phase,
+                travelDirection = kotlin.math.sign(travel)
+            )
+        )
+    }
+
+    internal fun walkingTorsoFollowThroughRotationDegrees(
+        joint: JointName,
+        restRotation: Float,
+        authoredRotation: Float,
+        footPhase: Float,
+        travelDirection: Float
+    ): Float {
+        val amplitude = when (joint) {
+            JointName.PELVIS -> 0.8f
+            JointName.SPINE -> 2.8f
+            JointName.CHEST -> 1.8f
+            JointName.NECK -> -1.2f
+            else -> throw IllegalArgumentException(
+                "Walking torso follow-through requires a pelvis, spine, chest, or neck joint."
+            )
+        }
+        val authoredDelta = authoredRotation - restRotation
+        val sway = kotlin.math.sign(travelDirection) *
+            footPhase.coerceIn(-1f, 1f) * amplitude
+        val delta = if (kotlin.math.abs(authoredDelta) >= kotlin.math.abs(sway)) {
+            authoredDelta
+        } else {
+            sway
+        }
+        return restRotation + delta
     }
 
     internal fun walkingArmSwingRotationDegrees(

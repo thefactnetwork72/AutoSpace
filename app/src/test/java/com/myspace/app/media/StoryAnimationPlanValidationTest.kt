@@ -596,6 +596,36 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun walkingTorsoFollowThroughAlternatesAndStabilizesTheHead() {
+        val renderer = Prepared2DFrameRenderer()
+        val spineForward = renderer.walkingTorsoFollowThroughRotationDegrees(
+            JointName.SPINE, 0f, 0f, footPhase = 1f, travelDirection = 1f
+        )
+        val spineBackward = renderer.walkingTorsoFollowThroughRotationDegrees(
+            JointName.SPINE, 0f, 0f, footPhase = -1f, travelDirection = 1f
+        )
+        val neckForward = renderer.walkingTorsoFollowThroughRotationDegrees(
+            JointName.NECK, 0f, 0f, footPhase = 1f, travelDirection = 1f
+        )
+        assertTrue(spineForward > 2f)
+        assertTrue(spineBackward < -2f)
+        assertTrue(neckForward < 0f)
+    }
+
+    @Test
+    fun walkingTorsoFollowThroughPreservesStrongerAuthoredMotion() {
+        val renderer = Prepared2DFrameRenderer()
+        val authored = renderer.walkingTorsoFollowThroughRotationDegrees(
+            JointName.CHEST, 0f, 12f, footPhase = 1f, travelDirection = 1f
+        )
+        val reverseTravel = renderer.walkingTorsoFollowThroughRotationDegrees(
+            JointName.SPINE, 0f, 0f, footPhase = 1f, travelDirection = -1f
+        )
+        assertEquals(12f, authored, 0.001f)
+        assertTrue(reverseTravel < -2f)
+    }
+
+    @Test
     fun previewFallbackTracksCreateVisibleAlternatingLimbMotion() {
         val importer = GeminiVisualDesignImporter()
         val left = importer.previewFallbackTrack(JointName.LEFT_HIP, 6_000L)
