@@ -17,6 +17,34 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 
+
+/**
+ * Reject incomplete or multi-primitive character rigs before they can be
+ * downgraded to neutral preview placeholders by the importer.
+ */
+internal fun geminiCharacterLayerError(sceneId: String, layers: JSONArray): String? {
+    val required = setOf(
+        "HEAD", "CHEST", "LEFT_WRIST", "LEFT_HAND",
+        "RIGHT_WRIST", "RIGHT_HAND", "LEFT_FOOT", "RIGHT_FOOT"
+    )
+    val names = mutableListOf<String>()
+    for (index in 0 until layers.length()) {
+        val layer = layers.optJSONObject(index)
+            ?: return "Scene $sceneId character layer $index is not a JSON object."
+        val name = layer.optString("layerName").trim().uppercase()
+        if (name.isBlank()) return "Scene $sceneId character layer $index has no layerName."
+        if (name in names) return "Scene $sceneId has duplicate character layer '$name'."
+        names += name
+        val svg = layer.optString("svg")
+        if (!SafeInlineSvgValidator.isStickFigureLayer(svg, name)) {
+            return "Scene $sceneId character layer '$name' is not one valid stick-figure segment."
+        }
+    }
+    val missing = required - names.toSet()
+    return if (missing.isEmpty()) null
+    else "Scene $sceneId is missing required stick-figure layers: ${missing.sorted().joinToString()}."
+}
+
 /**
  * Requests a story-specific, editable 2D vector scene package from Gemini.
  * The response is data only: it is validated here and must be converted to a
@@ -157,6 +185,10 @@ COMPACT RULES:
                     scene.optJSONArray("actionTracks").isNullOrEmpty() ||
                     scene.optJSONObject("camera")?.optJSONArray("keyframes").isNullOrEmpty()
                 ) throw IOException("Scene ${scene.optString("sceneId")} is missing character, environment, movement, or camera assets.")
+                geminiCharacterLayerError(
+                    scene.optString("sceneId"),
+                    scene.optJSONArray("characterLayers") ?: JSONArray()
+                )?.let { throw IOException(it) }
                 val allLayers = JSONArray().apply {
                     listOf("characterLayers", "environmentLayers", "props").forEach { key ->
                         val layers = scene.optJSONArray(key) ?: JSONArray()

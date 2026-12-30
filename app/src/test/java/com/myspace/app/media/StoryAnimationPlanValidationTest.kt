@@ -1,11 +1,14 @@
 package com.myspace.app.media
 
+import com.myspace.app.data.remote.geminiCharacterLayerError
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.kxml2.io.KXmlParser
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
@@ -14,6 +17,52 @@ class StoryAnimationPlanValidationTest {
     @Before
     fun useJvmXmlParserForUnitTests() {
         SafeInlineSvgValidator.parserFactory = { KXmlParser() }
+    }
+
+    @Test
+    fun geminiCharacterPreflightAcceptsCompleteSingleSegmentStickFigureRig() {
+        val layers = JSONArray()
+        val names = listOf("HEAD", "CHEST", "LEFT_WRIST", "LEFT_HAND", "RIGHT_WRIST", "RIGHT_HAND", "LEFT_FOOT", "RIGHT_FOOT")
+        names.forEach { name ->
+            val svg = when {
+                name == "HEAD" -> """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="360" cy="200" r="28" fill="#222"/></svg>"""
+                name.endsWith("HAND") -> """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="320" cy="500" r="10" fill="#222"/></svg>"""
+                else -> """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222" stroke-width="10" fill="none"/></svg>"""
+            }
+            layers.put(JSONObject().put("layerName", name).put("svg", svg))
+        }
+        assertEquals(null, geminiCharacterLayerError("1", layers))
+    }
+
+    @Test
+    fun geminiCharacterPreflightRejectsMissingRequiredRigLayer() {
+        val layers = JSONArray().put(
+            JSONObject().put("layerName", "HEAD").put(
+                "svg",
+                """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="360" cy="200" r="28" fill="#222"/></svg>"""
+            )
+        )
+        val error = geminiCharacterLayerError("2", layers)
+        assertTrue(error.orEmpty().contains("missing required stick-figure layers"))
+        assertTrue(error.orEmpty().contains("LEFT_HAND"))
+    }
+
+    @Test
+    fun geminiCharacterPreflightRejectsMultiPrimitiveCharacterLayer() {
+        val layers = JSONArray()
+        val names = listOf("HEAD", "CHEST", "LEFT_WRIST", "LEFT_HAND", "RIGHT_WRIST", "RIGHT_HAND", "LEFT_FOOT", "RIGHT_FOOT")
+        names.forEach { name ->
+            val svg = when {
+                name == "HEAD" || name.endsWith("HAND") ->
+                    """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="320" cy="500" r="10" fill="#222"/></svg>"""
+                name == "CHEST" ->
+                    """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222" stroke-width="10" fill="none"/><line x1="300" y1="400" x2="380" y2="470" stroke="#222" stroke-width="10" fill="none"/></svg>"""
+                else ->
+                    """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222" stroke-width="10" fill="none"/></svg>"""
+            }
+            layers.put(JSONObject().put("layerName", name).put("svg", svg))
+        }
+        assertTrue(geminiCharacterLayerError("3", layers).orEmpty().contains("CHEST"))
     }
 
     @Test
