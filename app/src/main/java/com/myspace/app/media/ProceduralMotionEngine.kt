@@ -61,6 +61,44 @@ internal object ProceduralMotionEngine {
         Key(1f, .08f, .24f, .08f, .06f)
     )
 
+    /** Solve a two-bone arm while rejecting authored elbows that break segment proportions. */
+    internal fun constrainedElbow(
+        shoulderX: Float,
+        shoulderY: Float,
+        wristX: Float,
+        wristY: Float,
+        preferredElbowX: Float?,
+        preferredElbowY: Float?,
+        upperLengthScale: Float = 1f,
+        forearmLengthScale: Float = 1f,
+        bendSide: Float = 1f
+    ): Pair<Float, Float> {
+        val dx = wristX - shoulderX
+        val dy = wristY - shoulderY
+        val distance = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+        val upper = distance * 0.54f * upperLengthScale.coerceIn(0.75f, 1.25f)
+        val lower = distance * 0.46f * forearmLengthScale.coerceIn(0.75f, 1.25f)
+        val maxReach = (upper + lower - 0.5f).coerceAtLeast(0.5f)
+        val minReach = kotlin.math.abs(upper - lower) + 0.5f
+        val solved = distance.coerceIn(minReach, maxReach.coerceAtLeast(minReach + 0.1f))
+        val ux = dx / distance
+        val uy = dy / distance
+        val along = ((upper * upper - lower * lower + solved * solved) /
+            (2f * solved)).coerceIn(0f, upper)
+        val perpendicular = kotlin.math.sqrt((upper * upper - along * along).coerceAtLeast(0f))
+        val fallbackX = shoulderX + ux * along - uy * perpendicular * bendSide
+        val fallbackY = shoulderY + uy * along + ux * perpendicular * bendSide
+        if (preferredElbowX == null || preferredElbowY == null ||
+            !preferredElbowX.isFinite() || !preferredElbowY.isFinite()
+        ) return fallbackX to fallbackY
+        val preferredUpper = kotlin.math.hypot(preferredElbowX - shoulderX, preferredElbowY - shoulderY)
+        val preferredLower = kotlin.math.hypot(wristX - preferredElbowX, wristY - preferredElbowY)
+        val upperValid = preferredUpper in (upper * 0.62f)..(upper * 1.38f)
+        val lowerValid = preferredLower in (lower * 0.62f)..(lower * 1.38f)
+        return if (upperValid && lowerValid) preferredElbowX to preferredElbowY
+        else fallbackX to fallbackY
+    }
+
     fun evaluate(
         action: Int,
         progress: Float,
