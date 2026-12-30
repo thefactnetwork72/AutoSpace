@@ -652,6 +652,31 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun jointScaleLimitsPreserveLimbProportionsUnderExtremeAuthoredValues() {
+        val renderer = Prepared2DFrameRenderer()
+        assertEquals(1.08f, renderer.constrainedJointScaleFactor(
+            JointName.LEFT_ELBOW, 1f, 2f
+        ), 0.001f)
+        assertEquals(1f / 1.08f, renderer.constrainedJointScaleFactor(
+            JointName.RIGHT_KNEE, 1f, 0.1f
+        ), 0.001f)
+        assertEquals(1.10f, renderer.constrainedJointScaleFactor(
+            JointName.CHEST, 1f, 1.8f
+        ), 0.001f)
+    }
+
+    @Test
+    fun jointScaleLimitsLeaveNormalAuthoredProportionsUnchanged() {
+        val renderer = Prepared2DFrameRenderer()
+        assertEquals(1.04f, renderer.constrainedJointScaleFactor(
+            JointName.LEFT_WRIST, 1f, 1.04f
+        ), 0.001f)
+        assertEquals(0.96f, renderer.constrainedJointScaleFactor(
+            JointName.RIGHT_HIP, 1f, 0.96f
+        ), 0.001f)
+    }
+
+    @Test
     fun anatomicalJointRotationLimitsPreventExtremeLimbFlips() {
         val renderer = Prepared2DFrameRenderer()
         assertEquals(150f, renderer.constrainedJointRotationDeltaDegrees(

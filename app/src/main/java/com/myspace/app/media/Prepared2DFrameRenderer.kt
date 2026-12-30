@@ -357,8 +357,8 @@ class Prepared2DFrameRenderer {
         scene: SceneAnimationPlan
     ): NormalizedPoint {
         val initial = track.keyframes.minByOrNull { it.timeMs } ?: return point
-        val scaleX = pose.scaleX / initial.scaleX.coerceAtLeast(0.001f)
-        val scaleY = pose.scaleY / initial.scaleY.coerceAtLeast(0.001f)
+        val scaleX = constrainedJointScaleFactor(track.joint, initial.scaleX, pose.scaleX)
+        val scaleY = constrainedJointScaleFactor(track.joint, initial.scaleY, pose.scaleY)
         val scaledX = pivot.x + (point.x - pivot.x) * scaleX
         val scaledY = pivot.y + (point.y - pivot.y) * scaleY
         val radians = Math.toRadians(
@@ -376,6 +376,22 @@ class Prepared2DFrameRenderer {
             pivot.y + offsetX * sin + offsetY * cos +
                 pose.position.y - initial.position.y
         )
+    }
+
+    /** Prevent joint-local scaling from stretching limb segments or changing stick-figure proportions. */
+    internal fun constrainedJointScaleFactor(
+        joint: JointName,
+        restScale: Float,
+        authoredScale: Float
+    ): Float {
+        val limit = when (joint) {
+            JointName.ROOT -> 1.15f
+            JointName.PELVIS, JointName.SPINE, JointName.CHEST, JointName.NECK, JointName.HEAD -> 1.10f
+            else -> 1.08f
+        }
+        val safeRest = restScale.takeIf { it.isFinite() && it > 0.001f } ?: 1f
+        val safeAuthored = authoredScale.takeIf { it.isFinite() } ?: safeRest
+        return (safeAuthored / safeRest).coerceIn(1f / limit, limit)
     }
 
     /** Keep authored joint rotations inside anatomical limits so malformed poses cannot flip or fold the stick rig. */
@@ -423,8 +439,8 @@ class Prepared2DFrameRenderer {
             pivotY
         )
         canvas.scale(
-            pose.scaleX / initial.scaleX.coerceAtLeast(0.001f),
-            pose.scaleY / initial.scaleY.coerceAtLeast(0.001f),
+            constrainedJointScaleFactor(track.joint, initial.scaleX, pose.scaleX),
+            constrainedJointScaleFactor(track.joint, initial.scaleY, pose.scaleY),
             pivotX,
             pivotY
         )
