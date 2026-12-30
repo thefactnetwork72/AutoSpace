@@ -23,7 +23,7 @@ object DiagnosticLogStore {
                 file.renameTo(previous)
             }
             val line = "[${System.currentTimeMillis()}] ${message.take(1600)}"
-            file.appendText(line + "\\n", Charsets.UTF_8)
+            file.appendText(line + "\n", Charsets.UTF_8)
             when {
                 message.contains("[ERROR]", true) || message.contains("[INVALID]", true) -> Log.e(TAG, message)
                 message.contains("[WARNING]", true) || message.contains("[MISSING]", true) ||
@@ -32,6 +32,4 @@ object DiagnosticLogStore {
             }
         }
     }
-
-    fun file(context: Context): File = File(context.filesDir, "diagnostics/autospace-diagnostics.log")
 }
