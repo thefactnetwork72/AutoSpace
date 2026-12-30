@@ -6,19 +6,6 @@ package com.myspace.app.media
  * preview and final rendering cannot silently choose different actions.
  */
 internal object NarrationActionClassifier {
-    /**
-     * Narration is authoritative. Descriptive metadata is only a fallback when
-     * the spoken line contains no recognized action; visual prompts must never
-     * override an action actually spoken by the narrator.
-     */
-    fun classifySceneAction(narration: String, actionDescription: String, visualPrompt: String): Int {
-        val narratedAction = classify(narration)
-        if (narratedAction != 0) return narratedAction
-        val describedAction = classify(actionDescription)
-        if (describedAction != 0) return describedAction
-        return classify(visualPrompt)
-    }
-
     fun classify(text: String): Int {
         val value = text.lowercase()
         fun has(vararg phrases: String) = phrases.any(value::contains)

@@ -12,31 +12,29 @@ class NarrationActionClassifierTest {
     }
 
     @Test
-    fun spokenNarrationOverridesConflictingActionDescriptionAndVisualPrompt() {
-        assertEquals(
-            1,
-            NarrationActionClassifier.classifySceneAction(
-                "The boy walks through the forest.",
-                "The boy pushes a cart.",
-                "A character is running."
-            )
-        )
-        assertEquals(
-            33,
-            NarrationActionClassifier.classifySceneAction(
-                "The boy is beside the cart.",
-                "The boy pushes the cart.",
-                "The character is climbing."
-            )
-        )
-        assertEquals(
-            28,
-            NarrationActionClassifier.classifySceneAction(
-                "The boy is in the mountains.",
-                "",
-                "The boy is climbing a mountain."
-            )
-        )
+    fun unsupportedNarrationDoesNotBorrowAnActionFromSceneMetadata() {
+        assertEquals(0, NarrationActionClassifier.classify("The boy is beside a cart."))
+        assertEquals(0, NarrationActionClassifier.classify("The boy looks at the forest."))
+    }
+
+    @Test
+    fun narratedActionWinsBecauseOnlyNarrationIsClassified() {
+        assertEquals(1, NarrationActionClassifier.classify("The boy walks through the forest."))
+        assertEquals(33, NarrationActionClassifier.classify("The boy pushes the cart."))
+    }
+
+    @Test
+    fun unsupportedActionProducesNoProceduralCharacterMotion() {
+        val start = ProceduralMotionEngine.evaluate(0, 0f, 1f)
+        val middle = ProceduralMotionEngine.evaluate(0, 0.5f, 1f)
+        val end = ProceduralMotionEngine.evaluate(0, 1f, 1f)
+        assertEquals(0f, start.rootX, 0f)
+        assertEquals(0f, middle.bodyBob, 0f)
+        assertEquals(0f, middle.torsoLean, 0f)
+        assertEquals(0f, middle.stride, 0f)
+        assertEquals(0f, end.leftFootLift, 0f)
+        assertEquals(0f, end.rightFootLift, 0f)
+        assertEquals(0f, middle.armReach, 0f)
     }
 
     @Test

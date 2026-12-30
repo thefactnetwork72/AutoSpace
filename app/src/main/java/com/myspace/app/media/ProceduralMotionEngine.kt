@@ -106,6 +106,25 @@ internal object ProceduralMotionEngine {
         travelDirection: Float = 1f,
         travelDistanceOverride: Float? = null
     ): MotionFrame {
+        if (action == 0) {
+            return MotionFrame(
+                family = Family.NEUTRAL,
+                rootX = 0f,
+                rootY = 0f,
+                torsoLean = 0f,
+                bodyBob = 0f,
+                stride = 0f,
+                workBend = 0f,
+                armReach = 0f,
+                armLift = 0f,
+                alternating = 0f,
+                footLift = 0f,
+                leftFootOffset = 0f,
+                rightFootOffset = 0f,
+                leftFootLift = 0f,
+                rightFootLift = 0f
+            )
+        }
         val t = progress.coerceIn(0f, 1f)
         val family = familyFor(action)
         // Match movement cadence to the action instead of giving every activity

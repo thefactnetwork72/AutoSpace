@@ -211,6 +211,7 @@ object AnimationPreparation {
             else -> 1f
         }
         val intent = when (actionId) {
+            0 -> "none"
             1 -> "walk"
             2 -> "run"
             28, 61 -> "climb"
@@ -223,6 +224,7 @@ object AnimationPreparation {
         }
         val seedVariation = (Math.floorMod(seed, 7) - 3) * 0.012f
         val lean = when (intent) {
+            "none" -> 0f
             "run", "climb" -> 0.12f
             "push", "pull", "lift" -> 0.16f
             else -> 0.035f
@@ -260,13 +262,10 @@ object AnimationPreparation {
                 "Scene ${scene.id} has an invalid duration."
             }
 
-            // Spoken narration owns the action. Scene descriptions and visual prompts
-            // may fill a missing action, but must never replace or reorder narrated intent.
-            val actionId = NarrationActionClassifier.classifySceneAction(
-                scene.narration, scene.actionDescription, scene.visualPrompt
-            )
-            val motionText = listOf(scene.narration, scene.actionDescription)
-                .filter(String::isNotBlank).joinToString(" ")
+            // Only the spoken narration may select an action or influence its motion.
+            // Unsupported narration intentionally maps to actionId 0; the scene still renders.
+            val actionId = NarrationActionClassifier.classify(scene.narration)
+            val motionText = scene.narration
             val storyMotionPlan = compileStoryMotionPlan(
                 motionText, scene.characterSeed xor scene.id, actionId
             )
