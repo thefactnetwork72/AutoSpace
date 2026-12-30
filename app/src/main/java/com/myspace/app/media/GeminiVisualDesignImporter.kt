@@ -50,7 +50,7 @@ class GeminiVisualDesignImporter(
                     throw IllegalArgumentException("Visual design missing for scene ${source.id}.")
                 }
                 val duration = source.durationSec.toLong().coerceAtLeast(1L) * 1000L
-                val parsedCharacterLayers = layers(design.optJSONArray("characterLayers") ?: JSONArray(), source.id.toString(), "character", allowPartialAnimation)
+                val parsedCharacterLayers = layers(design.optJSONArray("characterLayers") ?: JSONArray(), source.id.toString(), "character", allowPartialAnimation, onDiagnostic)
                 if (parsedCharacterLayers.isEmpty()) {
                     onDiagnostic("[MISSING][WARNING] Scene ${source.id}: character layers are missing; preview stick-figure layers will be generated.")
                 } else if (parsedCharacterLayers.size < JointName.entries.size) {
@@ -60,13 +60,13 @@ class GeminiVisualDesignImporter(
                 // Gemini can repeat zIndex values across body-part layers. Preserve its
                 // requested depth order, then canonicalize to unique stable indices.
                 val characterLayers = normalizeCharacterLayerDepth(completedCharacterLayers)
-                val parsedEnvironmentLayers = layers(design.optJSONArray("environmentLayers") ?: JSONArray(), source.id.toString(), "environment", allowPartialAnimation)
+                val parsedEnvironmentLayers = layers(design.optJSONArray("environmentLayers") ?: JSONArray(), source.id.toString(), "environment", allowPartialAnimation, onDiagnostic)
                 val environmentLayers = if (allowPartialAnimation && parsedEnvironmentLayers.isEmpty()) {
                     onDiagnostic("[MISSING][WARNING] Scene ${source.id}: environment layers are missing; a neutral preview background will be substituted.")
                     listOf(previewLayer("BACKGROUND", "environment", source.id.toString(), 0))
                 } else parsedEnvironmentLayers
-                val props = layers(design.optJSONArray("props") ?: JSONArray(), source.id.toString(), "prop", allowPartialAnimation)
-                if (props.isEmpty()) onDiagnostic("[MISSING][INFO] Scene ${source.id}: no prop layers supplied; no props will be rendered for this scene.")
+                val props = layers(design.optJSONArray("props") ?: JSONArray(), source.id.toString(), "prop", allowPartialAnimation, onDiagnostic)
+                if (props.isEmpty()) onDiagnostic("[INFO][OPTIONAL] Scene ${source.id}: no prop layers were declared; no prop overlay is required by the supplied visual design.")
                 val parsedTracks = tracks(design.optJSONArray("actionTracks") ?: JSONArray(), duration, allowPartialAnimation)
                 if (parsedTracks.size < JointName.entries.size) {
                     onDiagnostic("[MISSING][WARNING] Scene ${source.id}: ${JointName.entries.size - parsedTracks.size} joint action tracks are absent; neutral tracks will be inserted, not animated actions.")
@@ -321,16 +321,19 @@ class GeminiVisualDesignImporter(
         array: JSONArray,
         sceneId: String,
         category: String,
-        allowPartialAnimation: Boolean
+        allowPartialAnimation: Boolean,
+        onDiagnostic: (String) -> Unit = {}
     ): List<StorySpecific2DAssetGenerator.VectorLayerSpec> =
         (0 until array.length()).mapNotNull { index ->
             val item = array.optJSONObject(index)
             if (item == null) {
+                onDiagnostic("[INVALID][${if (allowPartialAnimation) "WARNING" else "ERROR"}] Scene $sceneId $category layer $index is not a JSON object.")
                 require(allowPartialAnimation) { "Scene $sceneId $category layer $index is not a JSON object." }
                 return@mapNotNull null
             }
             val layerName = item.optString("layerName").trim()
             if (layerName.isBlank()) {
+                onDiagnostic("[MISSING][${if (allowPartialAnimation) "WARNING" else "ERROR"}] Scene $sceneId $category layer $index has no layerName and was skipped.")
                 require(allowPartialAnimation) { "Scene $sceneId $category layer $index is missing layerName." }
                 return@mapNotNull null
             }
@@ -342,6 +345,7 @@ class GeminiVisualDesignImporter(
                 .trim('-')
                 .ifBlank { "layer" }
             val assetId = suppliedAssetId.ifBlank {
+                onDiagnostic("[MISSING][INFO] Scene $sceneId $category layer '$layerName' has no assetId; assigned a deterministic scene-local ID.")
                 "scene-$sceneId-$category-$index-$safeLayerName"
             }
             val svg = item.optString("svg")
@@ -349,6 +353,8 @@ class GeminiVisualDesignImporter(
             val stickFigureValid = category != "character" ||
                 runCatching { SafeInlineSvgValidator.isStickFigureLayer(svg, layerName) }.getOrDefault(false)
             val safeSvg = if (safeSvgValid && stickFigureValid) svg else {
+                val reason = if (!safeSvgValid) "SVG failed safety validation" else "character SVG is not one simple stick-figure segment"
+                onDiagnostic("[INVALID][${if (allowPartialAnimation) "WARNING" else "ERROR"}] Scene $sceneId $category layer '$layerName' was rejected: $reason.")
                 require(allowPartialAnimation) {
                     if (!safeSvgValid) {
                         "Scene $sceneId $category layer '$layerName' contains invalid SVG."
@@ -356,6 +362,7 @@ class GeminiVisualDesignImporter(
                         "Scene $sceneId character layer '$layerName' must contain exactly one simple stick-figure segment."
                     }
                 }
+                onDiagnostic("[SKIPPED][WARNING] Scene $sceneId $category layer '$layerName' SVG was skipped and replaced with a neutral preview placeholder.")
                 previewPlaceholderSvg(layerName, category)
             }
             // Derive character pivots from the SVG's actual proximal geometry.
@@ -368,9 +375,11 @@ class GeminiVisualDesignImporter(
                 deriveStickFigurePivot(safeSvg, layerName)
             } else null
             val pivot = geometryPivot ?: suppliedPivot ?: run {
+                onDiagnostic("[MISSING][${if (allowPartialAnimation) "WARNING" else "ERROR"}] Scene $sceneId $category layer '$layerName' has no usable attachment pivot.")
                 require(allowPartialAnimation) {
                     "Scene $sceneId $category layer '$layerName' has no usable attachment pivot."
                 }
+                onDiagnostic("[SKIPPED][WARNING] Scene $sceneId $category layer '$layerName' geometry pivot could not be derived; preview centre pivot was substituted.")
                 NormalizedPoint(0.5f, 0.5f)
             }
             val contactAnchor = item.optJSONObject("contactAnchor")?.let {

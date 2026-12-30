@@ -13,6 +13,7 @@ import com.myspace.app.domain.VideoRatio
 import com.myspace.app.data.settings.UserSettings
 import com.myspace.app.media.GalleryExporter
 import com.myspace.app.media.GeminiVisualDesignImporter
+import com.myspace.app.media.NarrationActionClassifier
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -75,6 +76,9 @@ class StoryRepository @Inject constructor(
         // storyboard/package scene-count mismatch.
         val designedScenes = JSONArray()
         scenes.forEachIndexed { index, scene ->
+            if (NarrationActionClassifier.classify(scene.narration) == 0) {
+                onStep("[UNSUPPORTED][WARNING] Scene ${scene.id}: narration contains no supported character action; no default or metadata-based action will be inferred.")
+            }
             onStep("Designing 2D scene ${index + 1} of ${scenes.size}")
             val sceneDesign = runCatching {
                 val firstAttempt = try {
