@@ -362,6 +362,27 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun missingBranchAttachmentDoesNotBorrowTheOppositeLimbPivot() {
+        val renderer = Prepared2DFrameRenderer()
+        val base = validScene()
+        val withoutLeftShoulder = base.copy(
+            character = base.character.copy(
+                layers = base.character.layers.filterNot { it.layerName == "LEFT_SHOULDER" }
+            )
+        )
+        assertEquals(
+            null,
+            renderer.ancestorPivot(
+                withoutLeftShoulder, JointName.LEFT_ELBOW, JointName.CHEST
+            )
+        )
+        assertEquals(
+            base.character.layers.first { it.layerName == "RIGHT_SHOULDER" }.pivot,
+            renderer.ancestorPivot(base, JointName.RIGHT_ELBOW, JointName.CHEST)
+        )
+    }
+
+    @Test
     fun ancestorPivotResolutionUsesEachIntermediateJointOnTheSameChain() {
         val renderer = Prepared2DFrameRenderer()
         val scene = validScene()

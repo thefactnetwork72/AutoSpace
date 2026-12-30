@@ -111,28 +111,19 @@ class Prepared2DFrameRenderer {
                                 )
                             }
                             if (parentPose != null) {
-                                val parentInitial = parentTrack.keyframes.minByOrNull { it.timeMs }
-                                if (parentInitial != null) {
-                                    // Rotate each ancestor around its actual anatomical
-                                    // attachment pivot, not the animated offset stored in
-                                    // its first keyframe. Using the offset as a pivot causes
-                                    // elbows, knees, neck and shoulders to drift apart.
-                                    // Resolve the immediate child on THIS limb's ancestry.
-                                    // A global lookup can select the neck or opposite shoulder
-                                    // for both arms, rotating a branch around the wrong attachment.
-                                    val parentLayer = layerForAncestorTrack(
-                                        scene, driverJoint ?: mappedJoint, parentTrack.joint
-                                    )
-                                    val parentPivotX = parentLayer?.pivot?.x?.times(scene.canvasWidth)
-                                        ?: parentInitial.position.x * scene.canvasWidth
-                                    val parentPivotY = parentLayer?.pivot?.y?.times(scene.canvasHeight)
-                                        ?: parentInitial.position.y * scene.canvasHeight
+                                // Never substitute a keyframe's animated offset for an
+                                // anatomical pivot. If the exact child attachment is absent,
+                                // skip this ancestor delta rather than detaching the limb.
+                                val parentPivot = ancestorPivot(
+                                    scene, driverJoint ?: mappedJoint, parentTrack.joint
+                                )
+                                if (parentPivot != null) {
                                     applyTrackDelta(
                                         canvas,
                                         parentTrack,
                                         parentPose,
-                                        parentPivotX,
-                                        parentPivotY,
+                                        parentPivot.x * scene.canvasWidth,
+                                        parentPivot.y * scene.canvasHeight,
                                         scene
                                     )
                                 }
@@ -321,6 +312,14 @@ class Prepared2DFrameRenderer {
      * attach to different points on the chest, so one global CHEST pivot cannot
      * correctly drive both arms (the same applies to the two hip branches).
      */
+    internal fun ancestorPivot(
+        scene: SceneAnimationPlan,
+        descendantJoint: JointName,
+        ancestorJoint: JointName
+    ): NormalizedPoint? = layerForAncestorTrack(
+        scene, descendantJoint, ancestorJoint
+    )?.pivot
+
     internal fun layerForAncestorTrack(
         scene: SceneAnimationPlan,
         descendantJoint: JointName,
