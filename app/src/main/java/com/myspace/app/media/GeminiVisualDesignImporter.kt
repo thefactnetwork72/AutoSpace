@@ -475,7 +475,7 @@ class GeminiVisualDesignImporter(
             )
         ) return null
         val viewBox = Regex(
-            """(?i)\\bviewBox\\s*=\\s*["']\\s*([-+0-9.eE]+)[,\\s]+([-+0-9.eE]+)[,\\s]+([-+0-9.eE]+)[,\\s]+([-+0-9.eE]+)"""
+            """(?i)\bviewBox\s*=\s*["']\s*([-+0-9.eE]+)[,\s]+([-+0-9.eE]+)[,\s]+([-+0-9.eE]+)[,\s]+([-+0-9.eE]+)"""
         ).find(svg)?.groupValues?.drop(1)?.mapNotNull { it.toFloatOrNull() }
             ?: return null
         if (viewBox.size != 4) return null
@@ -485,16 +485,16 @@ class GeminiVisualDesignImporter(
         ) return null
 
         fun attribute(name: String): Float? =
-            Regex("""(?i)\\b$name\\s*=\\s*["']\\s*([-+0-9.eE]+)""")
+            Regex("""(?i)\b$name\s*=\s*["']\s*([-+0-9.eE]+)""")
                 .find(svg)?.groupValues?.getOrNull(1)?.toFloatOrNull()
 
         val endpoint = attribute("x2")?.let { x ->
             attribute("y2")?.let { y -> x to y }
         } ?: run {
-            val path = Regex("""(?is)<path\\b[^>]*\\bd\\s*=\\s*["']([^"']+)["']""")
+            val path = Regex("""(?is)<path\b[^>]*\bd\s*=\s*["']([^"']+)["']""")
                 .find(svg)?.groupValues?.getOrNull(1) ?: return null
             val pairPattern = Regex(
-                """([-+]?(?:\\d*\\.)?\\d+(?:[eE][-+]?\\d+)?)\\s*[ ,]+([-+]?(?:\\d*\\.)?\\d+(?:[eE][-+]?\\d+)?)"""
+                """([-+]?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?)\s*[ ,]+([-+]?(?:\d*\.)?\d+(?:[eE][-+]?\d+)?)"""
             )
             val last = pairPattern.findAll(path).lastOrNull() ?: return null
             val x = last.groupValues[1].toFloatOrNull() ?: return null
