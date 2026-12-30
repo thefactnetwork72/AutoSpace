@@ -75,7 +75,6 @@ class MainViewModel @Inject constructor(
     val state: StateFlow<MainUiState> = _state.asStateFlow()
 
     init {
-        _state.value = _state.value.copy(diagnostics = DiagnosticLogStore.read(getApplication<Application>(), 250))
         viewModelScope.launch {
             repository.savedStories.collectLatest { _state.value = _state.value.copy(saved = it) }
         }
@@ -262,12 +261,9 @@ class MainViewModel @Inject constructor(
     }
     fun deleteStory(id: Long) = viewModelScope.launch { repository.delete(id) }
     fun addDiagnostic(message: String) {
-        val before = DiagnosticLogStore.read(getApplication<Application>(), 250)
-        DiagnosticLogStore.append(getApplication<Application>(), message)
-        val after = DiagnosticLogStore.read(getApplication<Application>(), 250)
-        if (after.size > before.size || after.lastOrNull()?.contains(message.take(80)) == true) {
-            _state.value = _state.value.copy(diagnostics = after)
-        }
+        val app = getApplication<Application>()
+        DiagnosticLogStore.append(app, message)
+        _state.value = _state.value.copy(diagnostics = DiagnosticLogStore.read(app, 250))
     }
 
     private fun diagnosticMessage(error: Throwable): String = generateSequence(error) { it.cause }
