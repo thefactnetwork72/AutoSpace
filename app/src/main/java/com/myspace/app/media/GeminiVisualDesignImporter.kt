@@ -52,25 +52,29 @@ class GeminiVisualDesignImporter(
                 val duration = source.durationSec.toLong().coerceAtLeast(1L) * 1000L
                 val parsedCharacterLayers = layers(design.optJSONArray("characterLayers") ?: JSONArray(), source.id.toString(), "character", allowPartialAnimation, onDiagnostic)
                 if (parsedCharacterLayers.isEmpty()) {
-                    onDiagnostic("[MISSING][WARNING] Scene ${source.id}: character layers are missing; preview stick-figure layers will be generated.")
-                } else if (parsedCharacterLayers.size < JointName.entries.size) {
-                    onDiagnostic("[MISSING][WARNING] Scene ${source.id}: only ${parsedCharacterLayers.size} character layers were supplied; missing rig layers will be filled for preview.")
+                    val severity = if (allowPartialAnimation) "WARNING" else "ERROR"
+                    val consequence = if (allowPartialAnimation) "preview stick-figure layers will be generated" else "generation cannot continue and no fallback character will be generated"
+                    onDiagnostic("[MISSING][$severity] Scene ${source.id}: character layers are missing; $consequence.")
+                } else if (allowPartialAnimation && parsedCharacterLayers.size < JointName.entries.size) {
+                    onDiagnostic("[MISSING][WARNING] Scene ${source.id}: only ${parsedCharacterLayers.size} character layers were supplied; preview-only rig layers will be filled.")
                 }
                 val completedCharacterLayers = if (allowPartialAnimation) completePreviewCharacterLayers(parsedCharacterLayers, source.id.toString()) else parsedCharacterLayers
                 // Gemini can repeat zIndex values across body-part layers. Preserve its
                 // requested depth order, then canonicalize to unique stable indices.
                 val characterLayers = normalizeCharacterLayerDepth(completedCharacterLayers)
                 val parsedEnvironmentLayers = layers(design.optJSONArray("environmentLayers") ?: JSONArray(), source.id.toString(), "environment", allowPartialAnimation, onDiagnostic)
-                val environmentLayers = if (allowPartialAnimation && parsedEnvironmentLayers.isEmpty()) {
+                val environmentLayers = if (parsedEnvironmentLayers.isEmpty() && allowPartialAnimation) {
                     onDiagnostic("[MISSING][WARNING] Scene ${source.id}: environment layers are missing; a neutral preview background will be substituted.")
                     listOf(previewLayer("BACKGROUND", "environment", source.id.toString(), 0))
-                } else parsedEnvironmentLayers
+                } else {
+                    if (parsedEnvironmentLayers.isEmpty()) {
+                        onDiagnostic("[MISSING][ERROR] Scene ${source.id}: environment layers are missing; generation cannot continue and no fallback background will be generated.")
+                    }
+                    parsedEnvironmentLayers
+                }
                 val props = layers(design.optJSONArray("props") ?: JSONArray(), source.id.toString(), "prop", allowPartialAnimation, onDiagnostic)
                 if (props.isEmpty()) onDiagnostic("[INFO][OPTIONAL] Scene ${source.id}: no prop layers were declared; no prop overlay is required by the supplied visual design.")
                 val parsedTracks = tracks(design.optJSONArray("actionTracks") ?: JSONArray(), duration, allowPartialAnimation)
-                if (parsedTracks.size < JointName.entries.size) {
-                    onDiagnostic("[MISSING][WARNING] Scene ${source.id}: ${JointName.entries.size - parsedTracks.size} joint action tracks are absent; neutral tracks will be inserted, not animated actions.")
-                }
                 val layerTracks = runCatching { layerTracks(design.optJSONArray("layerTracks") ?: JSONArray(), duration) }
                     .getOrElse {
                         if (allowPartialAnimation) {
@@ -115,6 +119,18 @@ class GeminiVisualDesignImporter(
                 val tracksByJointInput = normalizedParsedTracks.associateBy { it.joint }
                 require(tracksByJointInput.size == normalizedParsedTracks.size) {
                     "Scene ${source.id} has more than one action track for the same joint."
+                }
+                val visibleCharacterJoints = characterLayers.mapNotNull { layer ->
+                    runCatching {
+                        enumValue<JointName>(layer.layerName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_'))
+                    }.getOrNull()
+                }.toSet()
+                val missingVisibleTracks = visibleCharacterJoints - tracksByJointInput.keys
+                if (missingVisibleTracks.isNotEmpty()) {
+                    onDiagnostic("[MISSING][${if (allowPartialAnimation) "WARNING" else "ERROR"}] Scene ${source.id}: visible character layers have no matching explicit action tracks: ${missingVisibleTracks.map { it.name }.sorted().joinToString()}.")
+                }
+                require(allowPartialAnimation || missingVisibleTracks.isEmpty()) {
+                    "Scene ${source.id} is missing explicit animation tracks for visible character joints: ${missingVisibleTracks.map { it.name }.sorted().joinToString()}."
                 }
                 val neutralTimes = listOf(0L, duration / 2L, duration).distinct()
                 val tracks = JointName.entries.map { joint ->
@@ -212,7 +228,10 @@ class GeminiVisualDesignImporter(
                     if (allowPartialAnimation) {
                         onDiagnostic("[MISSING][WARNING] Scene ${source.id}: camera track is missing or invalid; static preview framing will be used. Reason: ${it.message ?: it.javaClass.simpleName}")
                         previewCamera(duration)
-                    } else throw it
+                    } else {
+                        onDiagnostic("[MISSING][ERROR] Scene ${source.id}: camera track is missing or invalid; generation cannot continue. Reason: ${it.message ?: it.javaClass.simpleName}")
+                        throw it
+                    }
                 }
                 val parsedCues = runCatching {
                     narrationCues(design.optJSONArray("narrationCues") ?: JSONArray(), duration)

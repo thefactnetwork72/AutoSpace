@@ -1,6 +1,7 @@
 package com.myspace.app.media
 
 import com.myspace.app.data.remote.geminiCharacterLayerError
+import com.myspace.app.data.remote.isGeminiCapacityOrQuotaFailure
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
@@ -17,6 +18,15 @@ class StoryAnimationPlanValidationTest {
     @Before
     fun useJvmXmlParserForUnitTests() {
         SafeInlineSvgValidator.parserFactory = { KXmlParser() }
+    }
+
+    @Test
+    fun geminiCapacityFailuresAreNotRetriedAsInvalidVisualDesigns() {
+        assertTrue(isGeminiCapacityOrQuotaFailure("Gemini is under high demand after retries"))
+        assertTrue(isGeminiCapacityOrQuotaFailure("Gemini error (503): overloaded"))
+        assertTrue(isGeminiCapacityOrQuotaFailure("Gemini quota/rate limit reached"))
+        assertTrue(isGeminiCapacityOrQuotaFailure("2D visual design generation timed out after 5 attempts"))
+        assertFalse(isGeminiCapacityOrQuotaFailure("Scene 1 character layer 'CHEST' must contain one line."))
     }
 
     @Test
@@ -45,6 +55,21 @@ class StoryAnimationPlanValidationTest {
         val error = geminiCharacterLayerError("2", layers)
         assertTrue(error.orEmpty().contains("missing required stick-figure layers"))
         assertTrue(error.orEmpty().contains("LEFT_HAND"))
+    }
+
+    @Test
+    fun geminiCharacterPreflightRejectsHeadWithExtraFaceGeometry() {
+        val layers = JSONArray()
+        val names = listOf("HEAD", "CHEST", "LEFT_WRIST", "LEFT_HAND", "RIGHT_WRIST", "RIGHT_HAND", "LEFT_FOOT", "RIGHT_FOOT")
+        names.forEach { name ->
+            val svg = when {
+                name == "HEAD" -> """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="360" cy="200" r="28" fill="#222"/><circle cx="350" cy="195" r="2" fill="#fff"/></svg>"""
+                name.endsWith("HAND") -> """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="320" cy="500" r="10" fill="#222"/></svg>"""
+                else -> """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222" stroke-width="10" fill="none"/></svg>"""
+            }
+            layers.put(JSONObject().put("layerName", name).put("svg", svg))
+        }
+        assertTrue(geminiCharacterLayerError("head-extra", layers).orEmpty().contains("HEAD"))
     }
 
     @Test

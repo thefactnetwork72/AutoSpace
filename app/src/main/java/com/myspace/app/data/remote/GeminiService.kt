@@ -144,13 +144,13 @@ Do not include markdown fences or text outside the JSON object.
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
-        for (attempt in 0..3) {
+        for (attempt in 0..4) {
             val response = try {
                 client.newCall(request).execute()
             } catch (error: java.net.UnknownHostException) {
                 throw IOException("No internet connection. Connect to the internet and try again.", error)
             } catch (error: java.net.SocketTimeoutException) {
-                if (attempt == 3) throw IOException("Gemini took too long to respond after 4 attempts. Please try again.", error)
+                if (attempt == 4) throw IOException("Gemini took too long to respond after 5 attempts. Please try again.", error)
                 delay(1_500L * (1L shl attempt))
                 continue
             }
@@ -166,7 +166,7 @@ Do not include markdown fences or text outside the JSON object.
                      message.contains("high demand", true) || message.contains("overloaded", true))
                 val retryable = result.code in setOf(500, 502, 503, 504) || rateLimited
 
-                if (retryable && attempt < 3) {
+                if (retryable && attempt < 4) {
                     val retryAfterMs = result.header("Retry-After")?.toLongOrNull()?.times(1_000L)
                     delay((retryAfterMs ?: (1_500L * (1L shl attempt))).coerceIn(1_000L, 20_000L))
                     return@use
@@ -174,11 +174,11 @@ Do not include markdown fences or text outside the JSON object.
                 when (result.code) {
                     400, 401, 403 -> throw IOException("Incorrect API key")
                     429 -> throw IOException("Gemini quota/rate limit reached: $message")
-                    503 -> throw IOException("Gemini is under high demand. Automatic retries were attempted; please wait briefly and try again. $message")
+                    503 -> throw IOException("Gemini is under high demand. Automatic retries were attempted across 5 attempts; please wait briefly and try again. $message")
                     else -> throw IOException("Gemini error (${result.code}): $message")
                 }
             }
-            if (attempt == 3) break
+            if (attempt == 4) break
         }
         throw IOException("Gemini is temporarily busy. Please try again in a moment.")
     }

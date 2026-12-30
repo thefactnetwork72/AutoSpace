@@ -37,12 +37,27 @@ internal fun geminiCharacterLayerError(sceneId: String, layers: JSONArray): Stri
         names += name
         val svg = layer.optString("svg")
         if (!SafeInlineSvgValidator.isStickFigureLayer(svg, name)) {
-            return "Scene $sceneId character layer '$name' is not one valid stick-figure segment."
+            val expectedGeometry = when {
+                name == "HEAD" -> "must contain exactly one circle or ellipse and no extra drawable geometry"
+                name.endsWith("_HAND") -> "must contain exactly one tiny hand primitive or one short stroked line"
+                else -> "must contain exactly one visible stroked line or one simple M/L path, with no extra drawable geometry"
+            }
+            return "Scene $sceneId character layer '$name' $expectedGeometry."
         }
     }
     val missing = required - names.toSet()
     return if (missing.isEmpty()) null
     else "Scene $sceneId is missing required stick-figure layers: ${missing.sorted().joinToString()}."
+}
+
+/** Returns true when the model service is saturated, quota-limited, or unavailable. */
+internal fun isGeminiCapacityOrQuotaFailure(message: String): Boolean {
+    val value = message.lowercase()
+    return listOf(
+        "high demand", "temporarily busy", "overloaded", "service unavailable",
+        "quota/rate limit", "quota exceeded", "rate limit", "too many requests",
+        "resource exhausted", "timed out", "timeout", "internet connection", "no internet", "unknownhost", "connection refused", "429", "503"
+    ).any { value.contains(it) }
 }
 
 /**
@@ -58,7 +73,12 @@ class Gemini2DVisualDesigner @Inject constructor() {
         .callTimeout(240, TimeUnit.SECONDS)
         .build()
 
-    suspend fun design(apiKey: String, scenes: List<Scene>, compactOutput: Boolean = false): String = withContext(Dispatchers.IO) {
+    suspend fun design(
+        apiKey: String,
+        scenes: List<Scene>,
+        compactOutput: Boolean = false,
+        repairFeedback: String? = null
+    ): String = withContext(Dispatchers.IO) {
         require(apiKey.isNotBlank()) { "Gemini API key is missing." }
         require(scenes.isNotEmpty()) { "There are no scenes to design." }
 
@@ -101,7 +121,7 @@ You design one original, story-specific 2D animated scene. Input contains exactl
 COMPACT RULES:
 1. Create only this scene; use its exact sceneId, narration, subject, physicalAction, objects and environment. Show the narrated physical event, not a generic pose. Every named action-critical subject/object must be visible and used correctly. Do not invent props or actions.
 2. Every character is a minimalist 2D stick figure:
-2A. CHARACTER SVG SEGMENT LOCK: each character layer SVG draws ONLY its named body part, never the whole character or multiple limbs. Upper-arm layer = one rounded stroke from shoulder to elbow; forearm = one rounded stroke from elbow to wrist; thigh = one rounded stroke from hip to knee; shin = one rounded stroke from knee to ankle; hand = one tiny filled circle/ellipse (radius/rx/ry at most 18px) or one short rounded line; foot = one short rounded line. All other articulated parts use one uniform 8-12px rounded stroke with round caps/joins and 12-16px hidden overlap at joints. Never use wedges, fans, spokes, radial bursts, wheel/spiral shapes, thick filled polygons, oversized joint circles, decorative motion lines, gradients, hatching or multiple outlines. Each segment pivot is its proximal attachment point and its SVG contains no geometry belonging to another joint. If unsure, draw a simple rounded line rather than a complex shape. At 360x640, the assembled silhouette must read clearly as a clean stick figure. simple round head, clean rounded line/capsule torso and limbs, tiny mitten hands, small feet, few flat colors. No realistic anatomy, detailed cartoon, gradients or textures. Keep recurring character identity, proportions, clothing-color cues and SVG fill palette consistent.
+2A. CHARACTER SVG SEGMENT LOCK: each character layer SVG draws ONLY its named body part, never the whole character or multiple limbs. HEAD MUST be exactly one <circle> or <ellipse> only: do not add eyes, mouth, hair, highlights, or any second drawable. CHEST, SPINE, PELVIS and NECK MUST each be exactly one <line> or one simple M/L <path> only. Upper-arm layer = one rounded stroke from shoulder to elbow; forearm = one rounded stroke from elbow to wrist; thigh = one rounded stroke from hip to knee; shin = one rounded stroke from knee to ankle; hand = one tiny filled circle/ellipse (radius/rx/ry at most 18px) or one short rounded line; foot = one short rounded line. All other articulated parts use one uniform 8-12px rounded stroke with round caps/joins and 12-16px hidden overlap at joints. Never use wedges, fans, spokes, radial bursts, wheel/spiral shapes, thick filled polygons, oversized joint circles, decorative motion lines, gradients, hatching or multiple outlines. Each segment pivot is its proximal attachment point and its SVG contains no geometry belonging to another joint. If unsure, draw a simple rounded line rather than a complex shape. At 360x640, the assembled silhouette must read clearly as a clean stick figure. simple round head, clean rounded line/capsule torso and limbs, tiny mitten hands, small feet, few flat colors. No realistic anatomy, detailed cartoon, gradients or textures. Keep recurring character identity, proportions, clothing-color cues and SVG fill palette consistent.
 3. Use separate SVG layers for visible animated body parts and all action-critical props. Always include HEAD, CHEST, LEFT_WRIST, LEFT_HAND, RIGHT_WRIST, RIGHT_HAND, LEFT_FOOT, RIGHT_FOOT; add shoulders/elbows/hips/knees/ankles as needed for the action. Each visible character layer has exactly matching actionTrack. Declare all 22 joints. Use only listed joint names and exact parents: ROOT=null; PELVIS=ROOT; SPINE=PELVIS; CHEST=SPINE; NECK=CHEST; HEAD=NECK; shoulders=CHEST; elbows=their shoulder; wrists=their elbow; hands=their wrist; hips=PELVIS; knees=their hip; ankles=their knee; feet=their ankle. Hidden/nonmoving joints may be omitted from tracks; app fills neutral tracks.
 4. Every actionTracks array item MUST contain a non-empty "joint" string whose value is exactly one of the declared JointName enum values; never omit "joint", never use null, and never put the joint name only in trackId. Each action track has at least 3 ordered keyframes (start, action/contact, end), times within scene duration and finite values. ROOT position is an absolute normalized canvas point x/y 0..1. Every non-ROOT joint position is a signed local offset from its rest pose, x/y each within -1..1 (negative values are valid); do NOT force child-joint offsets into 0..1. Match movement to the narrated action. Walking/climbing must show actual alternating foot lift/plant, knee bend, pelvis weight transfer and ROOT travel; never fake walking with ROOT alone. Keep limb lengths constant; rotate/bend joints, do not scale limbs. Free arms counter-swing opposite legs only during walking; suppress it during hand contact.
 5. For every hand/foot interaction, add accurate chronological TOUCH/HOLD/PUSH/PULL/RELEASE/STEP_ON contacts, referencing an existing hand/foot track and visible prop. Prop pivot must be the real grip/contact anchor. During HOLD/PUSH/PULL, hand target and prop anchor move together smoothly; animate the prop with layerTracks. STEP_ON only uses a foot. Do not omit the actual contacted object.
@@ -113,7 +133,15 @@ COMPACT RULES:
         val effectivePrompt = if (compactOutput) compactSystemPrompt else systemPrompt
         val body = JSONObject().apply {
             put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", effectivePrompt))))
-            put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", "Create the complete story-specific 2D vector animation design for these chronological scenes. Return one JSON object only.\n" + sceneInput)))))
+            val requestText = buildString {
+                append("Create the complete story-specific 2D vector animation design for these chronological scenes. Return one JSON object only.\n")
+                append(sceneInput)
+                repairFeedback?.takeIf { it.isNotBlank() }?.let { feedback ->
+                    append("\n\nREPAIR THE PREVIOUS INVALID RESPONSE. Preserve the exact narration, subjects, props, setting and event. Correct every listed validation issue. HEAD must be exactly one <circle> or <ellipse> drawable with no extra eyes, mouth, hair or joint shapes. CHEST, SPINE, PELVIS, NECK and limb segments must each be exactly one <line> or one simple M/L <path>, with no extra drawable geometry. Use numeric stroke-width from 4 to 24 (optional px suffix only), round line caps and fill=\"none\". Keep all complete SVG roots, layers, tracks, props, environment and camera data. Validation feedback: ")
+                    append(feedback.take(1800))
+                }
+            }
+            put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", requestText)))))
             put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", if (compactOutput) 0.2 else 0.25).put("maxOutputTokens", if (compactOutput) 16384 else 65536))
         }
         val request = Request.Builder()
@@ -215,13 +243,13 @@ COMPACT RULES:
      * Retry transient server overloads with bounded exponential backoff.
      */
     private suspend fun executeWithRetry(request: Request): Response {
-        for (attempt in 0..3) {
+        for (attempt in 0..4) {
             val response = try {
                 client.newCall(request).execute()
             } catch (error: java.net.UnknownHostException) {
                 throw IOException("Internet connection is required to prepare 2D animation assets.", error)
             } catch (error: java.net.SocketTimeoutException) {
-                if (attempt == 3) throw IOException("2D visual design generation timed out after 4 attempts. Please retry.", error)
+                if (attempt == 4) throw IOException("2D visual design generation timed out after 5 attempts. Please retry.", error)
                 delay(1_500L * (1L shl attempt))
                 continue
             }
@@ -235,7 +263,7 @@ COMPACT RULES:
                  message.contains("high demand", true) || message.contains("overloaded", true))
             val retryable = response.code in setOf(500, 502, 503, 504) || rateLimited
 
-            if (retryable && attempt < 3) {
+            if (retryable && attempt < 4) {
                 val retryAfterMs = response.header("Retry-After")?.toLongOrNull()?.times(1_000L)
                 val waitMs = (retryAfterMs ?: (1_500L * (1L shl attempt))).coerceIn(1_000L, 20_000L)
                 response.close()
@@ -244,7 +272,7 @@ COMPACT RULES:
             }
             if (response.code == 503) {
                 response.close()
-                throw IOException("Gemini is under high demand. Automatic retries were attempted; please wait briefly and try again. $message")
+                throw IOException("Gemini is under high demand. Automatic retries were attempted across 5 attempts; please wait briefly and try again. $message")
             }
             return response
         }

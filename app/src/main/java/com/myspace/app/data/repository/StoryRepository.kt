@@ -5,6 +5,7 @@ import com.myspace.app.data.local.StoryDao
 import com.myspace.app.data.local.StoryEntity
 import com.myspace.app.data.remote.GeminiService
 import com.myspace.app.data.remote.Gemini2DVisualDesigner
+import com.myspace.app.data.remote.isGeminiCapacityOrQuotaFailure
 import com.myspace.app.domain.Scene
 import com.myspace.app.domain.AudioLanguage
 import com.myspace.app.domain.StoryProject
@@ -23,6 +24,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
@@ -41,7 +43,17 @@ class StoryRepository @Inject constructor(
     suspend fun generate(type: StoryType, topic: String, language: AudioLanguage, onStep: suspend (String) -> Unit): StoryProject {
         val key = settings.getApiKey() ?: throw IllegalStateException("Gemini API key missing. Open Settings and add your key.")
         onStep("Writing story")
-        val story = gemini.writeStory(key, type, topic, language)
+        val story = try {
+            gemini.writeStory(key, type, topic, language)
+        } catch (error: IOException) {
+            val details = generateSequence(error as Throwable?) { it.cause }
+                .mapNotNull { it.message }
+                .joinToString(" -> ")
+            if (isGeminiCapacityOrQuotaFailure(details)) {
+                onStep("[ERROR][UNAVAILABLE] Story generation: Gemini remained unavailable after automatic retries. This is an external capacity/quota failure. Reason: ${details.take(1200)}")
+            }
+            throw error
+        }
         onStep("Creating scenes")
         val (title, draftScenes) = try {
             gemini.createScenes(key, story, language)
@@ -58,6 +70,14 @@ class StoryRepository @Inject constructor(
                 "Correct this storyboard. It must contain 8, 9, or 10 chronological scenes. Every scene must have a unique positive integer ID; never reuse an ID. $narrationRule Every scene must have concise narration that fits naturally in about 6 seconds; set durationSec to 6. Keep 8–10 scenes, preferably 8, for a video near one minute; transitions are separate 2-second clips. Every scene must also include non-empty subject, action, and environment fields plus an objects array (empty only when no object is involved). The action must describe visible body movement and object contact. Preserve character identity, relationships, clothing details, location continuity, and object state across scenes. Each scene must advance the plot with a distinct physical action and match its narration exactly; include a clear start pose, contact/action moment, and end state. Match facial emotion and body language to the story beat. Scene descriptions must remain concise English. Return corrected JSON only. Original story:\n$story\nValidation error: ${error.message}",
                 language
             )
+        } catch (error: IOException) {
+            val details = generateSequence(error as Throwable?) { it.cause }
+                .mapNotNull { it.message }
+                .joinToString(" -> ")
+            if (isGeminiCapacityOrQuotaFailure(details)) {
+                onStep("[ERROR][UNAVAILABLE] Storyboard generation: Gemini remained unavailable after automatic retries. This is an external capacity/quota failure. Reason: ${details.take(1200)}")
+            }
+            throw error
         }
 
         onStep("Preparing story-specific 2D visual assets")
@@ -75,35 +95,63 @@ class StoryRepository @Inject constructor(
         // exceed the model response budget and arrive truncated, causing a false
         // storyboard/package scene-count mismatch.
         val designedScenes = JSONArray()
+        val failedSceneDesigns = mutableListOf<String>()
         scenes.forEachIndexed { index, scene ->
             if (NarrationActionClassifier.classify(scene.narration) == 0) {
                 onStep("[UNSUPPORTED][WARNING] Scene ${scene.id}: narration contains no supported character action; no default or metadata-based action will be inferred.")
             }
             onStep("Designing 2D scene ${index + 1} of ${scenes.size}")
-            val sceneDesign = runCatching {
-                val firstAttempt = try {
-                    visualDesigner.design(key, listOf(scene), compactOutput = true)
-                } catch (firstError: Exception) {
-                    if (firstError is kotlinx.coroutines.CancellationException) throw firstError
-                    onStep("[WARNING][RETRY] Scene ${scene.id}: first visual-design request failed; retrying. Reason: ${firstError.message ?: firstError.javaClass.simpleName}")
-                    visualDesigner.design(key, listOf(scene), compactOutput = true)
+            val firstResponse = try {
+                visualDesigner.design(key, listOf(scene), compactOutput = true)
+            } catch (firstError: Exception) {
+                if (firstError is kotlinx.coroutines.CancellationException) throw firstError
+                val failureDetails = generateSequence(firstError as Throwable?) { it.cause }
+                    .mapNotNull { it.message }
+                    .joinToString(" -> ")
+                    .take(1800)
+                if (isGeminiCapacityOrQuotaFailure(failureDetails)) {
+                    onStep("[ERROR][UNAVAILABLE] Scene ${scene.id}: Gemini capacity/quota failure remained after automatic retries. No preview assets or invented visuals will be substituted. Reason: ${failureDetails}")
+                    throw IOException("Scene ${scene.id} visual design is unavailable because Gemini is busy, quota-limited, or timed out. Please retry when service is available.", firstError)
                 }
-                val sceneResponse = JSONObject(firstAttempt)
+                onStep("[WARNING][RETRY] Scene ${scene.id}: visual design was rejected; requesting one targeted correction using the validation feedback. Reason: ${failureDetails}")
+                try {
+                    visualDesigner.design(key, listOf(scene), compactOutput = true, repairFeedback = failureDetails)
+                } catch (repairError: Exception) {
+                    if (repairError is kotlinx.coroutines.CancellationException) throw repairError
+                    val repairDetails = generateSequence(repairError as Throwable?) { it.cause }
+                        .mapNotNull { it.message }
+                        .joinToString(" -> ")
+                        .take(1800)
+                    if (isGeminiCapacityOrQuotaFailure(repairDetails)) {
+                        onStep("[ERROR][UNAVAILABLE] Scene ${scene.id}: Gemini became unavailable during the correction request. No preview assets will be substituted. Reason: ${repairDetails}")
+                        throw IOException("Scene ${scene.id} visual design is unavailable because Gemini is busy or quota-limited.", repairError)
+                    }
+                    onStep("[ERROR][INVALID] Scene ${scene.id}: Gemini could not produce a valid scene-specific design after targeted correction. No neutral preview will be generated. Reason: ${repairDetails}")
+                    failedSceneDesigns += "Scene ${scene.id}: ${repairDetails}"
+                    return@forEachIndexed
+                }
+            }
+            val sceneDesign = try {
+                val sceneResponse = JSONObject(firstResponse)
                 val sceneDesigns = sceneResponse.optJSONArray("scenes")
                     ?: throw IllegalStateException("Gemini returned no visual design for scene ${scene.id}.")
                 require(sceneDesigns.length() == 1 &&
                     sceneDesigns.optJSONObject(0)?.optString("sceneId") == scene.id.toString()
                 ) { "Gemini visual design did not match storyboard scene ${scene.id}." }
                 sceneDesigns.getJSONObject(0)
-            }.getOrElse { error ->
+            } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
-                // A missing or malformed Gemini design must not stop diagnostic
-                // rendering. The importer builds a complete neutral stick-figure
-                // scene for this ID and marks the resulting geometry as preview fallback.
-                onStep("[MISSING][WARNING] Scene ${scene.id}: Gemini visual design unavailable or invalid; scene-specific design was skipped and a neutral preview scene will be used. Reason: ${error.message ?: error.javaClass.simpleName}")
-                JSONObject().put("sceneId", scene.id.toString())
+                val reason = error.message ?: error.javaClass.simpleName
+                onStep("[ERROR][INVALID] Scene ${scene.id}: validated Gemini response could not be read. No neutral preview will be generated. Reason: ${reason}")
+                failedSceneDesigns += "Scene ${scene.id}: ${reason}"
+                return@forEachIndexed
             }
             designedScenes.put(sceneDesign)
+        }
+        if (failedSceneDesigns.isNotEmpty()) {
+            val summary = failedSceneDesigns.joinToString("; ").take(2400)
+            onStep("[ERROR][MISSING] Story-specific visual design is incomplete for ${failedSceneDesigns.size} scene(s): ${summary}. Generation stopped; no neutral preview scenes were substituted.")
+            throw IOException("Could not create valid story-specific visual designs for all scenes: ${summary}")
         }
         val visualDesignJson = JSONObject().put("scenes", designedScenes).toString()
         val importDiagnostics = mutableListOf<String>()
@@ -117,9 +165,8 @@ class StoryRepository @Inject constructor(
                     storyId = storyId,
                     scenes = scenes,
                     outputDirectory = directory,
-                    // Preview rendering may proceed with valid visual layers and neutral
-                    // fallback tracks when Gemini omits or corrupts individual joint tracks.
-                    allowPartialAnimation = true,
+                    // Require genuine scene-specific artwork; never substitute preview assets.
+                    allowPartialAnimation = false,
                     onDiagnostic = { importDiagnostics += it }
                 )
             }
