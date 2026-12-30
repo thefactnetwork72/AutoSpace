@@ -69,4 +69,26 @@ class NarrationActionClassifierTest {
         assertTrue(forward.rootX > 0f)
         assertTrue(reverse.rootX < 0f)
     }
+
+    @Test
+    fun defaultTravelDirectionIsConsistentAcrossOddAndEvenActionIds() {
+        val walking = ProceduralMotionEngine.evaluate(1, 0.75f, 1f, travelDistanceOverride = 82f)
+        val running = ProceduralMotionEngine.evaluate(2, 0.75f, 1f, travelDistanceOverride = 82f)
+        assertTrue(walking.rootX > 0f)
+        assertTrue(running.rootX > 0f)
+    }
+
+    @Test
+    fun zeroDirectionFallbackUsesTheSameDirectionForRootAndFootPlanting() {
+        val movingRight = ProceduralMotionEngine.evaluate(
+            1, 0.75f, 1f, travelDirection = 0f, travelDistanceOverride = 82f
+        )
+        val movingLeft = ProceduralMotionEngine.evaluate(
+            1, 0.75f, 1f, travelDirection = -1f, travelDistanceOverride = 82f
+        )
+        assertTrue(movingRight.rootX > 0f)
+        assertTrue(movingLeft.rootX < 0f)
+        assertTrue(movingRight.leftFootOffset.isFinite())
+        assertTrue(movingLeft.leftFootOffset.isFinite())
+    }
 }

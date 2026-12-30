@@ -65,7 +65,7 @@ internal object ProceduralMotionEngine {
         action: Int,
         progress: Float,
         scale: Float,
-        travelDirection: Float = if (action % 2 == 0) 1f else -1f,
+        travelDirection: Float = 1f,
         travelDistanceOverride: Float? = null
     ): MotionFrame {
         val t = progress.coerceIn(0f, 1f)
@@ -109,7 +109,7 @@ internal object ProceduralMotionEngine {
         val resolvedTravelDirection = if (abs(travelDirection) > 0.001f) {
             if (travelDirection < 0f) -1f else 1f
         } else {
-            if (action % 2 == 0) 1f else -1f
+            1f
         }
         val travel = travelDistanceOverride ?: when (action) {
             2, 27, 62 -> 300f
@@ -170,7 +170,7 @@ internal object ProceduralMotionEngine {
                 return footPose(offset).first * scale * gaitDirection
             }
             val stanceStartProgress = t - (cycle - swingFraction) / cycles
-            val rootAtTouchdown = (stanceStartProgress - .5f) * travel * travelDirection
+            val rootAtTouchdown = (stanceStartProgress - .5f) * travel * resolvedTravelDirection
             return 30f * scale * gaitDirection - (rootX - rootAtTouchdown)
         }
         val leftFoot = if (family == Family.TRAVEL || family == Family.SPORT) footPose(0f) else 0f to 0f

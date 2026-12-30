@@ -748,7 +748,8 @@ class SceneIllustrator {
         val ground = if (indoor) height * 0.88f else height * 0.91f
         val scale = (if (indoor) 0.88f else 1f) * floatArrayOf(0.94f, 1.00f, 1.07f, 1.03f, 1.03f)[composition]
         // The hybrid motion engine evaluates deterministic action keyframes for each exported frame.
-        val liveMotion = ProceduralMotionEngine.evaluate(action, t, scale)
+        val travelDirection = NarrationActionClassifier.travelDirection(prompt, action)
+        val liveMotion = ProceduralMotionEngine.evaluate(action, t, scale, travelDirection = travelDirection)
         val motion = samplePreparedMotion(liveMotion, preparedMotionFrames, t, scale)
         val movementPhase = t * (Math.PI * 2.0).toFloat()
         val isClimbing = motion.family == ProceduralMotionEngine.Family.CLIMB
@@ -3181,7 +3182,9 @@ class SceneIllustrator {
 
     private fun interactionHandAnchor(scene: Scene, action: Int, t: Float, centerBetweenHands: Boolean = false, preparedMotionFrames: List<PreparedCharacterMotionFrame> = emptyList()): Pair<Float, Float>? {
         if (action !in setOf(8, 9, 13, 14, 15, 16, 19, 20, 22, 23, 24, 25, 26, 33, 34, 35, 36, 37, 42, 48, 49, 50, 51, 52, 65, 66, 67, 70, 71, 72, 73, 74)) return null
-        val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.environmentDescription).lowercase()
+        val prompt = (scene.visualPrompt + " " + scene.narration + " " + scene.actionDescription + " " +
+            scene.objectDescriptions.joinToString(" ") + " " + scene.environmentDescription).lowercase()
+        val travelDirection = NarrationActionClassifier.travelDirection(prompt, action)
         val indoor = listOf("room", "house", "home", "office", "classroom", "inside", "interior", "stage", "concert", "music venue", "studio", "कमरा", "घर", "रसोई", "मंच").any(prompt::contains)
         val city = listOf("city", "town", "street", "market", "शहर", "सड़क", "बाजार").any(prompt::contains)
         val compositionSeed = (scene.visualPrompt + scene.actionDescription + scene.environmentDescription).hashCode()
@@ -3190,7 +3193,7 @@ class SceneIllustrator {
         val cx = 720f * centerRatio + if (city) 12f else 0f
         val ground = if (indoor) 1280f * 0.88f else 1280f * 0.91f
         val scale = (if (indoor) .88f else 1f) * floatArrayOf(0.94f, 1.00f, 1.07f, 1.03f, 1.03f)[composition]
-        val liveMotion = ProceduralMotionEngine.evaluate(action, t, scale)
+        val liveMotion = ProceduralMotionEngine.evaluate(action, t, scale, travelDirection = travelDirection)
         val motion = samplePreparedMotion(liveMotion, preparedMotionFrames, t, scale)
         val hip = ground - 92f * scale
         val bodyTop = hip - 158f * scale
