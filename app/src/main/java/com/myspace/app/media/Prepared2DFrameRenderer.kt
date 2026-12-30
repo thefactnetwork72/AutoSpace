@@ -121,7 +121,7 @@ class Prepared2DFrameRenderer {
                                     // A global lookup can select the neck or opposite shoulder
                                     // for both arms, rotating a branch around the wrong attachment.
                                     val parentLayer = layerForAncestorTrack(
-                                        scene, driverJoint, parentTrack.joint
+                                        scene, driverJoint ?: mappedJoint, parentTrack.joint
                                     )
                                     val parentPivotX = parentLayer?.pivot?.x?.times(scene.canvasWidth)
                                         ?: parentInitial.position.x * scene.canvasWidth
