@@ -254,6 +254,7 @@ object AnimationPreparation {
         }
 
         val illustrator = SceneIllustrator()
+        val preparedPropSpriteCache = linkedMapOf<String, Pair<List<String>, List<Float>>>()
         val prepared = scenes.mapIndexed { index, scene ->
             require(scene.narration.isNotBlank()) {
                 "Scene ${scene.id} is missing narration."
@@ -272,11 +273,13 @@ object AnimationPreparation {
             val actionName = storyMotionPlan.intent
             val contact = 0.5f
             val environmentText = listOf(scene.narration, scene.visualPrompt, scene.environmentDescription).joinToString(" ").lowercase()
-            val designPrompt = listOf(scene.subjectDescription, scene.narration, scene.visualPrompt, scene.actionDescription).joinToString(" ").lowercase()
+            val designPrompt = (scene.subjectDescription.takeIf { it.isNotBlank() }
+                ?: listOf(scene.narration, scene.visualPrompt, scene.actionDescription).joinToString(" ")).lowercase()
+            // Repeated subject descriptions resolve to the same visual identity across scenes.
+            val appearanceSeed = StoryAssetIdentity.characterSeed(scene)
             // Legacy role-based character library retired; use per-story generated palette values.
             // Build a story-specific appearance during preparation and persist it.
             // The renderer must consume these saved values; it must not choose a new look.
-            val appearanceSeed = designPrompt.hashCode() xor scene.characterSeed
             val skinTones = intArrayOf(
                 0xFFF2C9A5.toInt(), 0xFFE5B58D.toInt(), 0xFFD39A70.toInt(),
                 0xFFB87958.toInt(), 0xFF9B6348.toInt(), 0xFF80513D.toInt(),
@@ -366,17 +369,20 @@ object AnimationPreparation {
                 elbowBendScale = 0.92f + Math.floorMod(appearanceSeed ushr 21, 15) * 0.01f,
                 kneeBendScale = 0.92f + Math.floorMod(appearanceSeed ushr 25, 15) * 0.01f
             )
+            val environmentType = when {
+                listOf("room", "house", "home", "office", "classroom", "कमरा", "घर", "मंच").any(environmentText::contains) -> "indoor"
+                listOf("sea", "ocean", "river", "lake", "beach", "water", "boat", "समुद्र", "नदी", "झील", "पानी").any(environmentText::contains) -> "water"
+                listOf("city", "town", "street", "building", "urban", "road", "market", "शहर", "सड़क", "बाजार").any(environmentText::contains) -> "city"
+                listOf("forest", "mountain", "hill", "village", "field", "garden", "जंगल", "पहाड़", "गाँव", "खेत", "बगीचा").any(environmentText::contains) -> "nature"
+                else -> "open"
+            }
+            val isNight = listOf("night", "midnight", "dark", "stars", "moon", "रात", "अंधेरा", "चाँद").any(environmentText::contains)
+            val stableEnvironmentDescription = scene.environmentDescription.trim().ifBlank { "$environmentType|night:$isNight" }
             val preparedEnvironment = PreparedEnvironmentBlueprint(
-                environmentType = when {
-                    listOf("room", "house", "home", "office", "classroom", "कमरा", "घर", "मंच").any(environmentText::contains) -> "indoor"
-                    listOf("sea", "ocean", "river", "lake", "beach", "water", "boat", "समुद्र", "नदी", "झील", "पानी").any(environmentText::contains) -> "water"
-                    listOf("city", "town", "street", "building", "urban", "road", "market", "शहर", "सड़क", "बाजार").any(environmentText::contains) -> "city"
-                    listOf("forest", "mountain", "hill", "village", "field", "garden", "जंगल", "पहाड़", "गाँव", "खेत", "बगीचा").any(environmentText::contains) -> "nature"
-                    else -> "open"
-                },
-                isNight = listOf("night", "midnight", "dark", "stars", "moon", "रात", "अंधेरा", "चाँद").any(environmentText::contains),
-                seed = (scene.characterSeed xor scene.id xor environmentText.hashCode()),
-                sourceDescription = listOf(scene.environmentDescription, scene.visualPrompt).filter(String::isNotBlank).joinToString(" | ")
+                environmentType = environmentType,
+                isNight = isNight,
+                seed = StoryAssetIdentity.environmentSeed(scene.environmentDescription, environmentType, isNight),
+                sourceDescription = stableEnvironmentDescription
             )
 
             val characterMotionFrames = (0..20).map { frameIndex ->
@@ -521,18 +527,23 @@ object AnimationPreparation {
             }
 
             val preparedProps = illustrator.preparePropAssets(scene).map { asset ->
-                val assetDir = File(
-                    destination.parentFile ?: destination.absoluteFile.parentFile,
-                    "objects/scene_${scene.id}/${asset.assetId}"
-                )
-                val frameFiles = illustrator.preparePropSpriteFrames(asset, assetDir)
-                val bounds = illustrator.measurePreparedPropBounds(asset)
+                val stableAssetId = asset.assetId.replace(Regex("[^A-Za-z0-9_-]"), "_").take(64)
+                require(stableAssetId.isNotBlank()) { "Prepared prop has an invalid reusable asset id." }
+                val cached = preparedPropSpriteCache[stableAssetId] ?: run {
+                    val assetDir = File(
+                        destination.parentFile ?: destination.absoluteFile.parentFile,
+                        "objects/$stableAssetId"
+                    )
+                    val frameFiles = illustrator.preparePropSpriteFrames(asset, assetDir).map { it.absolutePath }
+                    val bounds = illustrator.measurePreparedPropBounds(asset).toList()
+                    (frameFiles to bounds).also { preparedPropSpriteCache[stableAssetId] = it }
+                }
                 asset.copy(
-                    frameFiles = frameFiles.map { it.absolutePath },
-                    boundsLeft = bounds[0],
-                    boundsTop = bounds[1],
-                    boundsRight = bounds[2],
-                    boundsBottom = bounds[3]
+                    frameFiles = cached.first,
+                    boundsLeft = cached.second[0],
+                    boundsTop = cached.second[1],
+                    boundsRight = cached.second[2],
+                    boundsBottom = cached.second[3]
                 )
             }
 

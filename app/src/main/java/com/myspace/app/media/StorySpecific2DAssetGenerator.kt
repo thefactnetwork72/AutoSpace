@@ -62,6 +62,7 @@ class StorySpecific2DAssetGenerator {
         val root = File(outputDirectory, safeSegment(brief.storyId))
         check(root.canonicalFile != outputDirectory.canonicalFile) { "Invalid output directory." }
         check(root.mkdirs() || root.isDirectory) { "Could not create story asset directory." }
+        val assetStore = StoryAssetStore(File(root, "assets"))
 
         val scenePlans = brief.scenes.map { scene ->
             require(scene.durationMs > 0L) { "Scene ${scene.sceneId} has invalid duration." }
@@ -88,23 +89,20 @@ class StorySpecific2DAssetGenerator {
 
             val manifest = allSpecs.map { spec ->
                 validateSvg(spec.svgDocument, scene.sceneId, spec.assetId)
-                val file = File(sceneDirectory, "${safeSegment(spec.assetId)}.svg")
-                file.writeText(spec.svgDocument, Charsets.UTF_8)
-                check(file.isFile && file.length() > 0L) {
-                    "Could not save vector asset ${spec.assetId}."
-                }
+                val stored = assetStore.store(spec.assetId, spec.svgDocument)
                 PreparedAssetRef(
                     assetId = spec.assetId,
-                    localPath = file.absolutePath,
-                    contentSha256 = sha256(file),
+                    localPath = stored.file.absolutePath,
+                    contentSha256 = stored.sha256,
                     mediaType = PreparedMediaType.VECTOR_2D
                 )
             }
 
+            val assetPaths = manifest.associate { it.assetId to it.localPath }
             fun toLayers(specs: List<VectorLayerSpec>) = specs.map { spec ->
                 LayerAssetPlan(
                     assetId = spec.assetId,
-                    localPath = File(sceneDirectory, "${safeSegment(spec.assetId)}.svg").absolutePath,
+                    localPath = assetPaths.getValue(spec.assetId),
                     layerName = spec.layerName,
                     zIndex = spec.zIndex,
                     pivot = spec.pivot,
