@@ -658,25 +658,30 @@ class Prepared2DFrameRenderer {
         timeMs: Long
     ): Pose {
         if (track.joint != JointName.PELVIS) return pose
-        val footTrack = scene.actionTracks.firstOrNull { it.joint == JointName.LEFT_FOOT }
+        val leftTrack = scene.actionTracks.firstOrNull { it.joint == JointName.LEFT_FOOT }
             ?: return pose
-        val frames = footTrack.keyframes
-        if (frames.size < 3) return pose
-        val minY = frames.minOf { it.position.y }
-        val maxY = frames.maxOf { it.position.y }
-        val range = maxY - minY
-        if (range < 0.004f) return pose
+        val rightTrack = scene.actionTracks.firstOrNull { it.joint == JointName.RIGHT_FOOT }
+            ?: return pose
+        fun footLift(track: JointTrackPlan): Float? {
+            val frames = track.keyframes
+            if (frames.size < 3) return null
+            val minY = frames.minOf { it.position.y }
+            val maxY = frames.maxOf { it.position.y }
+            val range = maxY - minY
+            if (range < 0.004f) return null
+            val foot = sample(frames, timeMs) ?: return null
+            return ((maxY - foot.position.y) / range).coerceIn(0f, 1f)
+        }
+        val leftLift = footLift(leftTrack) ?: return pose
+        val rightLift = footLift(rightTrack) ?: return pose
         val rootTrack = scene.actionTracks.firstOrNull { it.joint == JointName.ROOT }
             ?: return pose
         val rootStart = rootTrack.keyframes.minByOrNull { it.timeMs } ?: return pose
         val rootEnd = rootTrack.keyframes.maxByOrNull { it.timeMs } ?: return pose
         val travel = rootEnd.position.x - rootStart.position.x
         if (kotlin.math.abs(travel) < 0.0015f) return pose
-        val foot = sample(frames, timeMs) ?: return pose
-        val midY = (minY + maxY) / 2f
-        val phase = ((midY - foot.position.y) / (range / 2f)).coerceIn(-1f, 1f)
         val rest = track.keyframes.minByOrNull { it.timeMs } ?: return pose
-        val offset = walkingWeightTransferOffset(phase, kotlin.math.sign(travel))
+        val offset = walkingSupportBalanceOffset(leftLift, rightLift)
         val authoredX = pose.position.x - rest.position.x
         val authoredY = pose.position.y - rest.position.y
         return pose.copy(
@@ -684,6 +689,20 @@ class Prepared2DFrameRenderer {
                 rest.position.x + if (kotlin.math.abs(authoredX) >= kotlin.math.abs(offset.x)) authoredX else offset.x,
                 rest.position.y + if (kotlin.math.abs(authoredY) >= kotlin.math.abs(offset.y)) authoredY else offset.y
             )
+        )
+    }
+
+    /** Shift the pelvis toward the supporting leg and add a restrained load settle. */
+    internal fun walkingSupportBalanceOffset(
+        leftFootLift: Float,
+        rightFootLift: Float
+    ): NormalizedPoint {
+        val leftSupport = 1f - leftFootLift.coerceIn(0f, 1f)
+        val rightSupport = 1f - rightFootLift.coerceIn(0f, 1f)
+        val supportTotal = (leftSupport + rightSupport).coerceAtLeast(0.001f)
+        return NormalizedPoint(
+            x = ((rightSupport - leftSupport) / supportTotal) * 0.004f,
+            y = maxOf(leftSupport, rightSupport) * 0.0015f
         )
     }
 
