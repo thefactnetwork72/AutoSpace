@@ -553,6 +553,32 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun walkingAnkleRollTransitionsFromToeOffToSwingAndReversesWithTravel() {
+        val renderer = Prepared2DFrameRenderer()
+        val toeOff = renderer.walkingAnkleRollRotationDegrees(
+            JointName.LEFT_ANKLE, 0f, 0f, lift = 0f, toeOff = 1f, travelDirection = 1f
+        )
+        val swing = renderer.walkingAnkleRollRotationDegrees(
+            JointName.LEFT_ANKLE, 0f, 0f, lift = 1f, toeOff = 0f, travelDirection = 1f
+        )
+        val reverse = renderer.walkingAnkleRollRotationDegrees(
+            JointName.RIGHT_ANKLE, 0f, 0f, lift = 0f, toeOff = 1f, travelDirection = -1f
+        )
+        assertTrue(toeOff > 6f)
+        assertTrue(swing < -4f)
+        assertTrue(reverse < -6f)
+    }
+
+    @Test
+    fun walkingAnkleRollPreservesStrongerAuthoredPose() {
+        val renderer = Prepared2DFrameRenderer()
+        val authored = renderer.walkingAnkleRollRotationDegrees(
+            JointName.RIGHT_ANKLE, 2f, 18f, lift = 1f, toeOff = 0f, travelDirection = 1f
+        )
+        assertEquals(18f, authored, 0.001f)
+    }
+
+    @Test
     fun walkingArmSwingMovesOppositeToTheSteppingFoot() {
         val renderer = Prepared2DFrameRenderer()
         val left = renderer.walkingArmSwingRotationDegrees(

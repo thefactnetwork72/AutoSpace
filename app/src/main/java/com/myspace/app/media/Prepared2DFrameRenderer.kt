@@ -844,9 +844,28 @@ class Prepared2DFrameRenderer {
             )
         }
 
-        if (track.joint == JointName.LEFT_ANKLE || track.joint == JointName.RIGHT_ANKLE ||
-            track.joint == JointName.LEFT_FOOT || track.joint == JointName.RIGHT_FOOT
-        ) {
+        if (track.joint == JointName.LEFT_ANKLE || track.joint == JointName.RIGHT_ANKLE) {
+            val previous = frames.lastOrNull { it.timeMs <= timeMs }
+            val next = frames.firstOrNull { it.timeMs > timeMs }
+            val rising = previous != null && next != null &&
+                next.position.y < previous.position.y
+            val toeOff = if (rising) groundAmount else 0f
+            val rootEnd = rootTrack.keyframes.maxByOrNull { it.timeMs } ?: return pose
+            val travelDirection = kotlin.math.sign(rootEnd.position.x - rootStart.position.x)
+            val initial = track.keyframes.minByOrNull { it.timeMs } ?: return pose
+            return pose.copy(
+                rotationDegrees = walkingAnkleRollRotationDegrees(
+                    joint = track.joint,
+                    restRotation = initial.rotationDegrees,
+                    authoredRotation = pose.rotationDegrees,
+                    lift = lift,
+                    toeOff = toeOff,
+                    travelDirection = travelDirection
+                )
+            )
+        }
+
+        if (track.joint == JointName.LEFT_FOOT || track.joint == JointName.RIGHT_FOOT) {
             if (stanceFrame == null || groundAmount <= 0f) return pose
             val stancePose = sample(track.keyframes, stanceFrame.timeMs) ?: return pose
             val settle = (groundAmount * 0.82f).coerceIn(0f, 0.82f)
@@ -867,6 +886,35 @@ class Prepared2DFrameRenderer {
      * restrained bend from the foot's swing height and direction while keeping
      * the SVG segment at its original length (rotation only, never scaling).
      */
+    /**
+     * Adds a restrained heel-to-toe roll to the ankle during a walking step.
+     * Toe-off pushes the foot away from the ground; swing lifts the toe clear.
+     * Stronger authored ankle articulation always takes precedence.
+     */
+    internal fun walkingAnkleRollRotationDegrees(
+        joint: JointName,
+        restRotation: Float,
+        authoredRotation: Float,
+        lift: Float,
+        toeOff: Float,
+        travelDirection: Float
+    ): Float {
+        require(joint == JointName.LEFT_ANKLE || joint == JointName.RIGHT_ANKLE) {
+            "Walking ankle roll requires a left or right ankle joint."
+        }
+        val direction = kotlin.math.sign(travelDirection)
+        val procedural = direction * (
+            toeOff.coerceIn(0f, 1f) * 7f - lift.coerceIn(0f, 1f) * 5f
+        )
+        val authoredDelta = authoredRotation - restRotation
+        val delta = if (kotlin.math.abs(authoredDelta) >= kotlin.math.abs(procedural)) {
+            authoredDelta
+        } else {
+            procedural
+        }
+        return restRotation + delta
+    }
+
     internal fun gaitKneeRotationDegrees(
         joint: JointName,
         restRotation: Float,
