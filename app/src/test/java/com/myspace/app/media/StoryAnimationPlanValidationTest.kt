@@ -189,6 +189,28 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun rejectsMissingOrHiddenVisualLayersForAnySkeletonJoint() {
+        val scene = validScene()
+        val missingElbow = scene.copy(character = scene.character.copy(
+            layers = scene.character.layers.filterNot { it.layerName == JointName.LEFT_ELBOW.name }
+        ))
+        val missingErrors = missingElbow.validate()
+        assertTrue(missingErrors.any {
+            it.contains("visible visual layer for every supported joint") && it.contains("LEFT_ELBOW")
+        })
+
+        val hiddenKnee = scene.copy(character = scene.character.copy(
+            layers = scene.character.layers.map { layer ->
+                if (layer.layerName == JointName.RIGHT_KNEE.name) layer.copy(visible = false) else layer
+            }
+        ))
+        val hiddenErrors = hiddenKnee.validate()
+        assertTrue(hiddenErrors.any {
+            it.contains("visible visual layer for every supported joint") && it.contains("RIGHT_KNEE")
+        })
+    }
+
+    @Test
     fun rejectsNonFiniteOrOutOfBoundsJointCoordinates() {
         val scene = validScene()
         val tracks = scene.actionTracks.map { track ->

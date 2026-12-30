@@ -202,6 +202,15 @@ data class SceneAnimationPlan(
             add("Each character joint must map to exactly one visual layer; duplicate joint layers make anatomical pivots ambiguous.")
         }
         val characterLayerJoints = parsedCharacterLayerJoints.toSet()
+        val visibleCharacterLayerJoints = character.layers.filter { it.visible }.mapNotNull { layer ->
+            runCatching {
+                JointName.valueOf(layer.layerName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_'))
+            }.getOrNull()
+        }.toSet()
+        val missingVisibleJoints = JointName.entries.toSet() - visibleCharacterLayerJoints
+        if (missingVisibleJoints.isNotEmpty()) {
+            add("Character rig must have a visible visual layer for every supported joint; missing: \${missingVisibleJoints.sortedBy { it.name }.joinToString()}.")
+        }
         val requiredHands = setOf(JointName.LEFT_HAND, JointName.RIGHT_HAND)
         requiredHands.forEach { hand ->
             if (hand !in character.joints) add("Character rig is missing $hand.")
