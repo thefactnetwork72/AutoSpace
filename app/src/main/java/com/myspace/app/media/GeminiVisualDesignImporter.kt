@@ -105,17 +105,11 @@ class GeminiVisualDesignImporter(
                 // Keep Gemini's explicit motion, then fill only missing, non-moving
                 // skeleton joints with neutral tracks. This preserves hierarchy without
                 // forcing the model to invent 22 separate animations per scene.
-                val normalizedParsedTracks = parsedTracks.map { track ->
-                    // The rig hierarchy is fixed by JointName. If Gemini omits a
-                    // parent field, restore the known parent instead of rejecting
-                    // an otherwise valid action track. Explicit wrong parents remain
-                    // untouched and are rejected by the hierarchy validation below.
-                    if (track.parent == null && track.joint.expectedParent != null) {
-                        track.copy(parent = track.joint.expectedParent)
-                    } else {
-                        track
-                    }
-                }.let { normalized ->
+                val normalizedParsedTracks = normalizeTrackHierarchy(
+                    parsedTracks,
+                    source.id.toString(),
+                    onDiagnostic
+                ).let { normalized ->
                     if (allowPartialAnimation) normalized.distinctBy { it.joint } else normalized
                 }
                 val tracksByJointInput = normalizedParsedTracks.associateBy { it.joint }
@@ -523,6 +517,25 @@ class GeminiVisualDesignImporter(
                 )
             }
         )
+    }
+
+    /**
+     * JointName defines the one supported anatomical skeleton. Treat model-supplied
+     * parent links as advisory and canonicalize them before building the rig, so a
+     * single malformed parent value cannot abort an otherwise usable scene.
+     */
+    internal fun normalizeTrackHierarchy(
+        tracks: List<JointTrackPlan>,
+        sceneId: String,
+        onDiagnostic: (String) -> Unit = {}
+    ): List<JointTrackPlan> {
+        val corrected = tracks.count { it.parent != it.joint.expectedParent }
+        if (corrected > 0) {
+            onDiagnostic("[REPAIRED][WARNING] Scene $sceneId: corrected $corrected action-track parent link(s) to the canonical 2D skeleton hierarchy.")
+        }
+        return tracks.map { track ->
+            track.copy(parent = track.joint.expectedParent)
+        }
     }
 
     internal fun normalizeCharacterLayerDepth(

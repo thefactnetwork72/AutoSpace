@@ -1038,6 +1038,29 @@ class StoryAnimationPlanValidationTest {
         }
     }
 
+    @Test
+    fun malformedGeminiJointParentsAreCanonicalizedToTheSupportedSkeleton() {
+        val importer = GeminiVisualDesignImporter()
+        val source = JointName.entries.map { joint ->
+            JointTrackPlan(
+                trackId = "track-${joint.name.lowercase()}",
+                joint = joint,
+                parent = if (joint == JointName.ROOT) JointName.HEAD else JointName.ROOT,
+                keyframes = listOf(
+                    JointKeyframePlan(0L, NormalizedPoint(0.5f, 0.5f), 0f),
+                    JointKeyframePlan(500L, NormalizedPoint(0.5f, 0.5f), 0f),
+                    JointKeyframePlan(1_000L, NormalizedPoint(0.5f, 0.5f), 0f)
+                )
+            )
+        }
+        val diagnostics = mutableListOf<String>()
+        val normalized = importer.normalizeTrackHierarchy(source, "8", diagnostics::add)
+        assertEquals(JointName.entries.map { it.expectedParent }, normalized.map { it.parent })
+        assertEquals(0, normalized.count { it.parent != it.joint.expectedParent })
+        assertTrue(diagnostics.single().contains("Scene 8"))
+        assertTrue(diagnostics.single().contains("corrected"))
+    }
+
     private fun rendererFixture(source: SceneAnimationPlan): Pair<SceneAnimationPlan, Map<String, File>> {
         val root = Files.createTempDirectory("prepared-scene-assets").toFile()
         val allLayers = source.character.layers + source.environment + source.props
