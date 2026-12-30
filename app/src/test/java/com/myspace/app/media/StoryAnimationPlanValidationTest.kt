@@ -1001,6 +1001,43 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun missingCharacterJointContactIsSkippedWithSpecificDiagnostic() {
+        val importer = GeminiVisualDesignImporter()
+        val contacts = JSONArray().put(
+            JSONObject()
+                .put("objectAssetId", "pocket_watch")
+                .put("timeMs", 1200)
+                .put("targetPoint", JSONObject().put("x", 0.5).put("y", 0.5))
+                .put("contactType", "HOLD")
+        )
+        val diagnostics = mutableListOf<String>()
+        val parsed = importer.contacts(contacts, 6_000L, "7", diagnostics::add)
+        assertTrue(parsed.isEmpty())
+        assertTrue(diagnostics.single().contains("missing characterJoint"))
+        assertTrue(diagnostics.single().contains("skipped"))
+    }
+
+    @Test
+    fun validObjectContactStillImportsAfterMalformedOptionalContact() {
+        val importer = GeminiVisualDesignImporter()
+        val contacts = JSONArray()
+            .put(JSONObject().put("objectAssetId", "watch"))
+            .put(
+                JSONObject()
+                    .put("characterJoint", "RIGHT_HAND")
+                    .put("objectAssetId", "watch")
+                    .put("timeMs", 1200)
+                    .put("targetPoint", JSONObject().put("x", 0.5).put("y", 0.5))
+                    .put("contactType", "HOLD")
+            )
+        val diagnostics = mutableListOf<String>()
+        val parsed = importer.contacts(contacts, 6_000L, "7", diagnostics::add)
+        assertEquals(1, parsed.size)
+        assertEquals(JointName.RIGHT_HAND, parsed.single().characterJoint)
+        assertEquals(1, diagnostics.size)
+    }
+
+    @Test
     fun reportsExactReasonForRejectedSvgLayer() {
         val reason = SafeInlineSvgValidator.failureReason(
             """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect style="fill:red" width="2" height="2"/></svg>"""

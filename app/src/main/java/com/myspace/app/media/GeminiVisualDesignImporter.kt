@@ -82,13 +82,12 @@ class GeminiVisualDesignImporter(
                     availableLayerAssetIds,
                     onDiagnostic
                 )
-                val parsedContacts = runCatching { contacts(design.optJSONArray("contacts") ?: JSONArray(), duration) }
-                    .getOrElse {
-                        if (allowPartialAnimation) {
-                            onDiagnostic("[INVALID][WARNING] Scene ${source.id}: invalid object-contact records were skipped. Reason: ${it.message ?: it.javaClass.simpleName}")
-                            emptyList()
-                        } else throw it
-                    }
+                val parsedContacts = contacts(
+                    design.optJSONArray("contacts") ?: JSONArray(),
+                    duration,
+                    source.id.toString(),
+                    onDiagnostic
+                )
                 val contacts = if (allowPartialAnimation) parsedContacts.filter { contact ->
                     characterLayers.any { it.layerName.equals(contact.characterJoint.name, ignoreCase = true) } &&
                         props.any { it.assetId == contact.objectAssetId }
@@ -836,18 +835,38 @@ class GeminiVisualDesignImporter(
             }
         }
 
-    private fun contacts(array: JSONArray, duration: Long): List<ObjectContactPlan> =
-        (0 until array.length()).map { index ->
-            val item = array.getJSONObject(index)
-            val time = item.getLong("timeMs")
-            require(time in 0L..duration) { "Object contact is outside its scene." }
-            ObjectContactPlan(
-                characterJoint = enumValue(item.getString("characterJoint")),
-                objectAssetId = item.getString("objectAssetId"),
-                timeMs = time,
-                targetPoint = point(item.getJSONObject("targetPoint"), "object contact targetPoint"),
-                contactType = enumValue(item.getString("contactType"))
-            )
+    internal fun contacts(
+        array: JSONArray,
+        duration: Long,
+        sceneId: String = "unknown",
+        onDiagnostic: (String) -> Unit = {}
+    ): List<ObjectContactPlan> =
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index)
+            if (item == null) {
+                onDiagnostic("[INVALID][WARNING] Scene $sceneId: object-contact record $index is not a JSON object and was skipped.")
+                return@mapNotNull null
+            }
+            val requiredFields = listOf("characterJoint", "objectAssetId", "timeMs", "targetPoint", "contactType")
+            val missing = requiredFields.filter { !item.has(it) || item.isNull(it) }
+            if (missing.isNotEmpty()) {
+                onDiagnostic("[MISSING][WARNING] Scene $sceneId: object-contact record $index is missing ${missing.joinToString()} and was skipped.")
+                return@mapNotNull null
+            }
+            runCatching {
+                val time = item.getLong("timeMs")
+                require(time in 0L..duration) { "Object contact is outside its scene." }
+                ObjectContactPlan(
+                    characterJoint = enumValue(item.getString("characterJoint")),
+                    objectAssetId = item.getString("objectAssetId"),
+                    timeMs = time,
+                    targetPoint = point(item.getJSONObject("targetPoint"), "object contact targetPoint"),
+                    contactType = enumValue(item.getString("contactType"))
+                )
+            }.getOrElse { error ->
+                onDiagnostic("[INVALID][WARNING] Scene $sceneId: object-contact record $index was skipped. Reason: ${error.message ?: error.javaClass.simpleName}")
+                null
+            }
         }
 
     private fun camera(item: JSONObject, duration: Long): CameraTrackPlan {
