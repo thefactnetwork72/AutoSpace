@@ -75,6 +75,7 @@ class MainViewModel @Inject constructor(
     val state: StateFlow<MainUiState> = _state.asStateFlow()
 
     init {
+        _state.value = _state.value.copy(diagnostics = DiagnosticLogStore.read(getApplication<Application>(), 250))
         viewModelScope.launch {
             repository.savedStories.collectLatest { _state.value = _state.value.copy(saved = it) }
         }
@@ -261,21 +262,12 @@ class MainViewModel @Inject constructor(
     }
     fun deleteStory(id: Long) = viewModelScope.launch { repository.delete(id) }
     fun addDiagnostic(message: String) {
-        val issue = message.contains("[MISSING]", true) ||
-            message.contains("[INVALID]", true) ||
-            message.contains("[UNSUPPORTED]", true) ||
-            message.contains("[ERROR]", true) ||
-            message.contains("[FAILED]", true) ||
-            message.contains("[SKIPPED]", true) ||
-            message.contains("GENERATION ERROR", true) ||
-            message.contains("RENDER ERROR", true) ||
-            message.contains("RENDER BLOCKED", true) ||
-            message.contains("exception:", true) ||
-            message.contains(" failed", true)
-        if (!issue) return
-        val line = "[" + System.currentTimeMillis() + "] " + message.take(1200)
-        _state.value = _state.value.copy(diagnostics = (_state.value.diagnostics + line).takeLast(250))
+        val before = DiagnosticLogStore.read(getApplication<Application>(), 250)
         DiagnosticLogStore.append(getApplication<Application>(), message)
+        val after = DiagnosticLogStore.read(getApplication<Application>(), 250)
+        if (after.size > before.size || after.lastOrNull()?.contains(message.take(80)) == true) {
+            _state.value = _state.value.copy(diagnostics = after)
+        }
     }
 
     private fun diagnosticMessage(error: Throwable): String = generateSequence(error) { it.cause }
