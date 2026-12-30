@@ -67,26 +67,24 @@ class GeminiVisualDesignImporter(
                 } else parsedEnvironmentLayers
                 val props = layers(design.optJSONArray("props") ?: JSONArray(), source.id.toString(), "prop", allowPartialAnimation, onDiagnostic)
                 if (props.isEmpty()) onDiagnostic("[INFO][OPTIONAL] Scene ${source.id}: no prop layers were declared; no prop overlay is required by the supplied visual design.")
-                val parsedTracks = tracks(design.optJSONArray("actionTracks") ?: JSONArray(), duration, allowPartialAnimation, source.id.toString(), onDiagnostic)
+                val parsedTracks = tracks(design.optJSONArray("actionTracks") ?: JSONArray(), duration, allowPartialAnimation)
                 if (parsedTracks.size < JointName.entries.size) {
                     onDiagnostic("[MISSING][WARNING] Scene ${source.id}: ${JointName.entries.size - parsedTracks.size} joint action tracks are absent; neutral tracks will be inserted, not animated actions.")
                 }
-                val availableLayerAssetIds = (characterLayers + environmentLayers + props).map { it.assetId }.toSet()
-                val layerTracks = layerTracks(
-                    design.optJSONArray("layerTracks") ?: JSONArray(),
-                    duration,
-                    source.id.toString(),
-                    availableLayerAssetIds,
-                    allowPartialAnimation,
-                    onDiagnostic
-                )
-                val parsedContacts = contacts(
-                    design.optJSONArray("contacts") ?: JSONArray(),
-                    duration,
-                    source.id.toString(),
-                    allowPartialAnimation,
-                    onDiagnostic
-                )
+                val layerTracks = runCatching { layerTracks(design.optJSONArray("layerTracks") ?: JSONArray(), duration) }
+                    .getOrElse {
+                        if (allowPartialAnimation) {
+                            onDiagnostic("[INVALID][WARNING] Scene ${source.id}: invalid optional environment/prop motion tracks were skipped. Reason: ${it.message ?: it.javaClass.simpleName}")
+                            emptyList()
+                        } else throw it
+                    }
+                val parsedContacts = runCatching { contacts(design.optJSONArray("contacts") ?: JSONArray(), duration) }
+                    .getOrElse {
+                        if (allowPartialAnimation) {
+                            onDiagnostic("[INVALID][WARNING] Scene ${source.id}: invalid object-contact records were skipped. Reason: ${it.message ?: it.javaClass.simpleName}")
+                            emptyList()
+                        } else throw it
+                    }
                 val contacts = if (allowPartialAnimation) parsedContacts.filter { contact ->
                     characterLayers.any { it.layerName.equals(contact.characterJoint.name, ignoreCase = true) } &&
                         props.any { it.assetId == contact.objectAssetId }
@@ -643,12 +641,10 @@ class GeminiVisualDesignImporter(
         return """<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 720 1280" width="720" height="1280">$geometry</svg>"""
     }
 
-    internal fun tracks(
+    private fun tracks(
         array: JSONArray,
         duration: Long,
-        allowPartialAnimation: Boolean,
-        sceneId: String = "unknown",
-        onDiagnostic: (String) -> Unit = {}
+        allowPartialAnimation: Boolean
     ): List<JointTrackPlan> =
         (0 until array.length()).mapNotNull { index ->
             runCatching {
@@ -697,97 +693,62 @@ class GeminiVisualDesignImporter(
                 "Action keyframes must be in strictly increasing time order."
             }
             JointTrackPlan(
-                trackId = trackId,
+                trackId = item.getString("trackId"),
                 joint = joint,
                 parent = item.optString("parent").takeIf { it.isNotBlank() && it != "null" }?.let { enumValue<JointName>(it) },
                 keyframes = parsedFrames
             )
             }.getOrElse { error ->
-                if (allowPartialAnimation) {
-                    onDiagnostic("[INVALID][WARNING] Scene $sceneId action track at index $index was skipped: ${error.message ?: error.javaClass.simpleName}")
-                    null
-                } else throw error
+                if (allowPartialAnimation) null else throw error
             }
         }
 
-    internal fun layerTracks(
-        array: JSONArray,
-        duration: Long,
-        sceneId: String = "unknown",
-        availableAssetIds: Set<String> = emptySet(),
-        allowPartialAnimation: Boolean = true,
-        onDiagnostic: (String) -> Unit = {}
-    ): List<LayerMotionTrackPlan> =
-        (0 until array.length()).mapNotNull { index ->
-            runCatching {
-                val item = array.getJSONObject(index)
-                val assetId = item.optString("assetId").trim()
-                require(assetId.isNotBlank()) { "No value for assetId" }
-                require(availableAssetIds.isEmpty() || assetId in availableAssetIds) {
-                    "Layer motion references unknown assetId '$assetId'."
-                }
-                val frames = item.getJSONArray("keyframes")
-                require(frames.length() >= 3) {
-                    "Layer motion track $assetId needs at least three keyframes."
-                }
-                val parsedFrames = (0 until frames.length()).map { frameIndex ->
-                    val frame = frames.getJSONObject(frameIndex)
-                    val time = frame.getLong("timeMs")
-                    require(time in 0L..duration) { "Layer motion keyframe is outside the scene." }
-                    val rotation = frame.optDouble("rotationDegrees", 0.0).toFloat()
-                    val scaleX = frame.optDouble("scaleX", 1.0).toFloat()
-                    val scaleY = frame.optDouble("scaleY", 1.0).toFloat()
-                    require(rotation.isFinite() && scaleX.isFinite() && scaleY.isFinite() &&
-                        scaleX in 0.05f..10f && scaleY in 0.05f..10f
-                    ) { "Layer motion track contains invalid rotation or scale values." }
-                    JointKeyframePlan(
-                        timeMs = time,
-                        position = point(frame.getJSONObject("position"), "layer motion keyframe " + frameIndex),
-                        rotationDegrees = rotation,
-                        scaleX = scaleX,
-                        scaleY = scaleY
-                    )
-                }
-                require(parsedFrames.zipWithNext().all { (first, second) -> second.timeMs > first.timeMs }) {
-                    "Layer motion keyframes must be in strictly increasing time order."
-                }
-                LayerMotionTrackPlan(assetId = assetId, keyframes = parsedFrames)
-            }.getOrElse { error ->
-                if (allowPartialAnimation) {
-                    onDiagnostic("[INVALID][WARNING] Scene $sceneId layer motion track $index was skipped: ${error.message ?: error.javaClass.simpleName}")
-                    null
-                } else throw error
+    private fun layerTracks(array: JSONArray, duration: Long): List<LayerMotionTrackPlan> =
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            val frames = item.getJSONArray("keyframes")
+            require(frames.length() >= 3) {
+                "Layer motion track ${item.optString("assetId")} needs at least three keyframes."
             }
-        }
-
-    internal fun contacts(
-        array: JSONArray,
-        duration: Long,
-        sceneId: String = "unknown",
-        allowPartialAnimation: Boolean = true,
-        onDiagnostic: (String) -> Unit = {}
-    ): List<ObjectContactPlan> =
-        (0 until array.length()).mapNotNull { index ->
-            runCatching {
-                val item = array.getJSONObject(index)
-                val time = item.getLong("timeMs")
-                require(time in 0L..duration) { "Object contact is outside its scene." }
-                val jointName = item.getString("characterJoint")
-                val assetId = item.getString("objectAssetId").trim()
-                require(assetId.isNotBlank()) { "No value for objectAssetId" }
-                ObjectContactPlan(
-                    characterJoint = enumValue(jointName),
-                    objectAssetId = assetId,
+            val parsedFrames = (0 until frames.length()).map { frameIndex ->
+                val frame = frames.getJSONObject(frameIndex)
+                val time = frame.getLong("timeMs")
+                require(time in 0L..duration) { "Layer motion keyframe is outside the scene." }
+                val rotation = frame.optDouble("rotationDegrees", 0.0).toFloat()
+                val scaleX = frame.optDouble("scaleX", 1.0).toFloat()
+                val scaleY = frame.optDouble("scaleY", 1.0).toFloat()
+                require(rotation.isFinite() && scaleX.isFinite() && scaleY.isFinite() &&
+                    scaleX in 0.05f..10f && scaleY in 0.05f..10f
+                ) { "Layer motion track contains invalid rotation or scale values." }
+                JointKeyframePlan(
                     timeMs = time,
-                    targetPoint = point(item.getJSONObject("targetPoint"), "object contact targetPoint"),
-                    contactType = enumValue(item.getString("contactType"))
+                    position = point(frame.getJSONObject("position"), "layer motion keyframe " + frameIndex),
+                    rotationDegrees = rotation,
+                    scaleX = scaleX,
+                    scaleY = scaleY
                 )
-            }.getOrElse { error ->
-                if (allowPartialAnimation) {
-                    onDiagnostic("[INVALID][WARNING] Scene $sceneId object-contact record $index was skipped: ${error.message ?: error.javaClass.simpleName}")
-                    null
-                } else throw error
             }
+            require(parsedFrames.zipWithNext().all { (first, second) -> second.timeMs > first.timeMs }) {
+                "Layer motion keyframes must be in strictly increasing time order."
+            }
+            LayerMotionTrackPlan(
+                assetId = item.getString("assetId"),
+                keyframes = parsedFrames
+            )
+        }
+
+    private fun contacts(array: JSONArray, duration: Long): List<ObjectContactPlan> =
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            val time = item.getLong("timeMs")
+            require(time in 0L..duration) { "Object contact is outside its scene." }
+            ObjectContactPlan(
+                characterJoint = enumValue(item.getString("characterJoint")),
+                objectAssetId = item.getString("objectAssetId"),
+                timeMs = time,
+                targetPoint = point(item.getJSONObject("targetPoint"), "object contact targetPoint"),
+                contactType = enumValue(item.getString("contactType"))
+            )
         }
 
     private fun camera(item: JSONObject, duration: Long): CameraTrackPlan {

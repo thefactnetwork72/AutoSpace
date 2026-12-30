@@ -6,7 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.kxml2.io.KXmlParser
-import org.json.JSONArray
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
@@ -15,40 +14,6 @@ class StoryAnimationPlanValidationTest {
     @Before
     fun useJvmXmlParserForUnitTests() {
         SafeInlineSvgValidator.parserFactory = { KXmlParser() }
-    }
-
-
-    @Test
-    fun invalidLayerMotionRecordDoesNotDiscardOtherValidTracks() {
-        val importer = GeminiVisualDesignImporter()
-        val diagnostics = mutableListOf<String>()
-        val frames = """[{"timeMs":0,"position":{"x":0.4,"y":0.5},"rotationDegrees":0},{"timeMs":500,"position":{"x":0.5,"y":0.5},"rotationDegrees":1},{"timeMs":1000,"position":{"x":0.6,"y":0.5},"rotationDegrees":0}]"""
-        val records = JSONArray().put(org.json.JSONObject().put("keyframes", JSONArray(frames)))
-            .put(org.json.JSONObject().put("assetId", "tree").put("keyframes", JSONArray(frames)))
-        val parsed = importer.layerTracks(
-            records, 1_000L, "1", setOf("tree"), true, diagnostics::add
-        )
-        assertEquals(1, parsed.size)
-        assertEquals("tree", parsed.single().assetId)
-        assertEquals(1, diagnostics.size)
-        assertTrue(diagnostics.single().contains("assetId"))
-    }
-
-    @Test
-    fun invalidObjectContactRecordDoesNotDiscardOtherValidContacts() {
-        val importer = GeminiVisualDesignImporter()
-        val diagnostics = mutableListOf<String>()
-        val records = JSONArray()
-            .put(org.json.JSONObject().put("timeMs", 100).put("objectAssetId", "box"))
-            .put(org.json.JSONObject().put("characterJoint", "RIGHT_HAND")
-                .put("objectAssetId", "box").put("timeMs", 500)
-                .put("targetPoint", org.json.JSONObject().put("x", 0.6).put("y", 0.5))
-                .put("contactType", "HOLD"))
-        val parsed = importer.contacts(records, 1_000L, "1", true, diagnostics::add)
-        assertEquals(1, parsed.size)
-        assertEquals(JointName.RIGHT_HAND, parsed.single().characterJoint)
-        assertEquals(1, diagnostics.size)
-        assertTrue(diagnostics.single().contains("characterJoint"))
     }
 
     @Test
