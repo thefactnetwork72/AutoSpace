@@ -601,6 +601,29 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun walkingStanceFootRotationUsesStableTouchdownAngleAcrossTheWholePlant() {
+        val renderer = Prepared2DFrameRenderer()
+        val first = renderer.walkingStanceFootRotationDegrees(
+            authoredRotation = 24f, touchdownRotation = 4f, groundAmount = 0.75f
+        )
+        val later = renderer.walkingStanceFootRotationDegrees(
+            authoredRotation = 24f, touchdownRotation = 4f, groundAmount = 0.75f
+        )
+        assertEquals(first, later, 0.0001f)
+        assertTrue(first < 24f)
+        assertTrue(first > 4f)
+    }
+
+    @Test
+    fun walkingStanceFootRotationClampsGroundBlendAndPreservesTouchdownAngle() {
+        val renderer = Prepared2DFrameRenderer()
+        val noGround = renderer.walkingStanceFootRotationDegrees(20f, 6f, -1f)
+        val fullGround = renderer.walkingStanceFootRotationDegrees(20f, 6f, 2f)
+        assertEquals(20f, noGround, 0.001f)
+        assertEquals(8.48f, fullGround, 0.01f)
+    }
+
+    @Test
     fun walkingArmSwingMovesOppositeToTheSteppingFoot() {
         val renderer = Prepared2DFrameRenderer()
         val left = renderer.walkingArmSwingRotationDegrees(

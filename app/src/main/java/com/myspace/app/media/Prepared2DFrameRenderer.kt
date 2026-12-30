@@ -934,14 +934,25 @@ class Prepared2DFrameRenderer {
         }
 
         if (track.joint == JointName.LEFT_FOOT || track.joint == JointName.RIGHT_FOOT) {
-            if (stanceFrame == null || groundAmount <= 0f) return pose
-            val stancePose = sample(track.keyframes, stanceFrame.timeMs) ?: return pose
+            if (groundAmount <= 0f) return pose
+            val stanceThreshold = maxY - maxOf(0.0025f, range * 0.16f)
+            val currentStanceIndex = frames.indexOfLast {
+                it.timeMs <= timeMs && it.position.y >= stanceThreshold
+            }
+            if (currentStanceIndex < 0) return pose
+            var stanceStartIndex = currentStanceIndex
+            while (stanceStartIndex > 0 &&
+                frames[stanceStartIndex - 1].position.y >= stanceThreshold
+            ) {
+                stanceStartIndex--
+            }
+            val touchdownPose = sample(track.keyframes, frames[stanceStartIndex].timeMs) ?: return pose
             val settle = (groundAmount * 0.82f).coerceIn(0f, 0.82f)
             return pose.copy(
-                rotationDegrees = interpolateAngle(
-                    pose.rotationDegrees,
-                    stancePose.rotationDegrees,
-                    settle
+                rotationDegrees = walkingStanceFootRotationDegrees(
+                    authoredRotation = pose.rotationDegrees,
+                    touchdownRotation = touchdownPose.rotationDegrees,
+                    groundAmount = settle
                 )
             )
         }
@@ -959,6 +970,17 @@ class Prepared2DFrameRenderer {
      * Toe-off pushes the foot away from the ground; swing lifts the toe clear.
      * Stronger authored ankle articulation always takes precedence.
      */
+    /** Keep the sole aligned to its touchdown angle for the whole planted interval. */
+    internal fun walkingStanceFootRotationDegrees(
+        authoredRotation: Float,
+        touchdownRotation: Float,
+        groundAmount: Float
+    ): Float = interpolateAngle(
+        authoredRotation,
+        touchdownRotation,
+        (groundAmount.coerceIn(0f, 1f) * 0.82f)
+    )
+
     internal fun walkingAnkleRollRotationDegrees(
         joint: JointName,
         restRotation: Float,
