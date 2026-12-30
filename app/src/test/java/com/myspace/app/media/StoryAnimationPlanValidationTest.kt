@@ -17,6 +17,46 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun contactSemanticsAllowHandPropActionsAndFootPlatformSupport() {
+        val importer = GeminiVisualDesignImporter()
+        val valid = listOf(
+            ObjectContactPlan(JointName.LEFT_HAND, "box", 100L, NormalizedPoint(0.4f, 0.5f), ContactType.HOLD),
+            ObjectContactPlan(JointName.RIGHT_FOOT, "ledge", 200L, NormalizedPoint(0.6f, 0.8f), ContactType.STEP_ON)
+        )
+        assertTrue(importer.validateContactSemantics(valid).isEmpty())
+    }
+
+    @Test
+    fun contactSemanticsRejectFootGripsAndHandStepOnEvents() {
+        val importer = GeminiVisualDesignImporter()
+        val invalid = listOf(
+            ObjectContactPlan(JointName.LEFT_FOOT, "box", 100L, NormalizedPoint(0.4f, 0.5f), ContactType.HOLD),
+            ObjectContactPlan(JointName.RIGHT_HAND, "ledge", 200L, NormalizedPoint(0.6f, 0.8f), ContactType.STEP_ON)
+        )
+        assertEquals(2, importer.validateContactSemantics(invalid).size)
+    }
+
+    @Test
+    fun oneHandCannotContactTwoPropsAtTheSameTime() {
+        val importer = GeminiVisualDesignImporter()
+        val simultaneous = listOf(
+            ObjectContactPlan(JointName.LEFT_HAND, "box", 500L, NormalizedPoint(0.4f, 0.5f), ContactType.HOLD),
+            ObjectContactPlan(JointName.LEFT_HAND, "bicycle", 500L, NormalizedPoint(0.6f, 0.5f), ContactType.PUSH)
+        )
+        assertTrue(importer.validateContactSemantics(simultaneous).any { it.contains("multiple props") })
+    }
+
+    @Test
+    fun contactSequenceRejectsDuplicateTimestampsForTheSameProp() {
+        val importer = GeminiVisualDesignImporter()
+        val duplicate = listOf(
+            ObjectContactPlan(JointName.RIGHT_HAND, "box", 500L, NormalizedPoint(0.4f, 0.5f), ContactType.HOLD),
+            ObjectContactPlan(JointName.RIGHT_HAND, "box", 500L, NormalizedPoint(0.6f, 0.5f), ContactType.RELEASE)
+        )
+        assertTrue(importer.validateContactSemantics(duplicate).any { it.contains("duplicate timestamps") })
+    }
+
+    @Test
     fun contactPointTransformIncludesParentRotationScaleAndTranslation() {
         val renderer = Prepared2DFrameRenderer()
         val scene = validScene()
