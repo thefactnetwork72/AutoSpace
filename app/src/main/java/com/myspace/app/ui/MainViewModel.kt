@@ -2,6 +2,7 @@ package com.myspace.app.ui
 
 import android.app.Application
 import android.net.Uri
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -265,6 +266,27 @@ class MainViewModel @Inject constructor(
     fun addDiagnostic(message: String) {
         val line = "[" + System.currentTimeMillis() + "] " + message.take(1200)
         _state.value = _state.value.copy(diagnostics = (_state.value.diagnostics + line).takeLast(250))
+        runCatching {
+            val app = getApplication<Application>()
+            val directory = File(app.filesDir, "diagnostics")
+            if (!directory.exists()) directory.mkdirs()
+            val logFile = File(directory, "autospace-diagnostics.log")
+            if (logFile.exists() && logFile.length() > 2L * 1024L * 1024L) {
+                val previous = File(directory, "autospace-diagnostics.previous.log")
+                if (previous.exists()) previous.delete()
+                logFile.renameTo(previous)
+            }
+            logFile.appendText(line + "\n", Charsets.UTF_8)
+            when {
+                message.contains("[ERROR]", ignoreCase = true) ||
+                    message.contains("[INVALID]", ignoreCase = true) -> Log.e("AutoSpaceDiagnostics", message)
+                message.contains("[WARNING]", ignoreCase = true) ||
+                    message.contains("[MISSING]", ignoreCase = true) ||
+                    message.contains("[UNSUPPORTED]", ignoreCase = true) ||
+                    message.contains("[SKIPPED]", ignoreCase = true) -> Log.w("AutoSpaceDiagnostics", message)
+                else -> Log.i("AutoSpaceDiagnostics", message)
+            }
+        }
     }
 
     private fun diagnosticMessage(error: Throwable): String = generateSequence(error) { it.cause }

@@ -16,16 +16,24 @@ class GeminiVisualDesignImporter(
         storyId: String,
         scenes: List<com.myspace.app.domain.Scene>,
         outputDirectory: java.io.File,
-        allowPartialAnimation: Boolean = false
+        allowPartialAnimation: Boolean = false,
+        onDiagnostic: (String) -> Unit = {}
     ): StorySpecific2DAssetGenerator.PreparedPackage {
         try {
             require(storyId.isNotBlank()) { "Story id is required." }
             require(scenes.isNotEmpty()) { "Storyboard is empty." }
             val root = runCatching { JSONObject(json) }.getOrElse { error ->
-                if (allowPartialAnimation) JSONObject()
-                else throw error
+                if (allowPartialAnimation) {
+                    onDiagnostic("[INVALID][WARNING] Visual-design response is not valid JSON; using empty design data for preview. Reason: ${error.message ?: error.javaClass.simpleName}")
+                    JSONObject()
+                } else throw error
             }
-            val designs = root.optJSONArray("scenes") ?: JSONArray()
+            val designs = root.optJSONArray("scenes") ?: JSONArray().also {
+                onDiagnostic("[MISSING][WARNING] Visual-design response has no 'scenes' array.")
+            }
+            if (designs.length() != scenes.size) {
+                onDiagnostic("[INVALID][${if (allowPartialAnimation) "WARNING" else "ERROR"}] Visual-design scene count mismatch: expected ${scenes.size}, received ${designs.length()}.")
+            }
             require(allowPartialAnimation || designs.length() == scenes.size) {
                 "Visual design scene count mismatch."
             }
@@ -36,33 +44,60 @@ class GeminiVisualDesignImporter(
 
             val briefs = scenes.map { source ->
                 val design = byId[source.id.toString()] ?: if (allowPartialAnimation) {
+                    onDiagnostic("[MISSING][WARNING] Scene ${source.id}: no Gemini visual-design object was returned; using preview geometry.")
                     JSONObject().put("sceneId", source.id.toString())
                 } else {
                     throw IllegalArgumentException("Visual design missing for scene ${source.id}.")
                 }
                 val duration = source.durationSec.toLong().coerceAtLeast(1L) * 1000L
                 val parsedCharacterLayers = layers(design.optJSONArray("characterLayers") ?: JSONArray(), source.id.toString(), "character", allowPartialAnimation)
+                if (parsedCharacterLayers.isEmpty()) {
+                    onDiagnostic("[MISSING][WARNING] Scene ${source.id}: character layers are missing; preview stick-figure layers will be generated.")
+                } else if (parsedCharacterLayers.size < JointName.entries.size) {
+                    onDiagnostic("[MISSING][WARNING] Scene ${source.id}: only ${parsedCharacterLayers.size} character layers were supplied; missing rig layers will be filled for preview.")
+                }
                 val completedCharacterLayers = if (allowPartialAnimation) completePreviewCharacterLayers(parsedCharacterLayers, source.id.toString()) else parsedCharacterLayers
                 // Gemini can repeat zIndex values across body-part layers. Preserve its
                 // requested depth order, then canonicalize to unique stable indices.
                 val characterLayers = normalizeCharacterLayerDepth(completedCharacterLayers)
                 val parsedEnvironmentLayers = layers(design.optJSONArray("environmentLayers") ?: JSONArray(), source.id.toString(), "environment", allowPartialAnimation)
                 val environmentLayers = if (allowPartialAnimation && parsedEnvironmentLayers.isEmpty()) {
+                    onDiagnostic("[MISSING][WARNING] Scene ${source.id}: environment layers are missing; a neutral preview background will be substituted.")
                     listOf(previewLayer("BACKGROUND", "environment", source.id.toString(), 0))
                 } else parsedEnvironmentLayers
                 val props = layers(design.optJSONArray("props") ?: JSONArray(), source.id.toString(), "prop", allowPartialAnimation)
+                if (props.isEmpty()) onDiagnostic("[MISSING][INFO] Scene ${source.id}: no prop layers supplied; no props will be rendered for this scene.")
                 val parsedTracks = tracks(design.optJSONArray("actionTracks") ?: JSONArray(), duration, allowPartialAnimation)
+                if (parsedTracks.size < JointName.entries.size) {
+                    onDiagnostic("[MISSING][WARNING] Scene ${source.id}: ${JointName.entries.size - parsedTracks.size} joint action tracks are absent; neutral tracks will be inserted, not animated actions.")
+                }
                 val layerTracks = runCatching { layerTracks(design.optJSONArray("layerTracks") ?: JSONArray(), duration) }
-                    .getOrElse { if (allowPartialAnimation) emptyList() else throw it }
+                    .getOrElse {
+                        if (allowPartialAnimation) {
+                            onDiagnostic("[INVALID][WARNING] Scene ${source.id}: invalid optional environment/prop motion tracks were skipped. Reason: ${it.message ?: it.javaClass.simpleName}")
+                            emptyList()
+                        } else throw it
+                    }
                 val parsedContacts = runCatching { contacts(design.optJSONArray("contacts") ?: JSONArray(), duration) }
-                    .getOrElse { if (allowPartialAnimation) emptyList() else throw it }
+                    .getOrElse {
+                        if (allowPartialAnimation) {
+                            onDiagnostic("[INVALID][WARNING] Scene ${source.id}: invalid object-contact records were skipped. Reason: ${it.message ?: it.javaClass.simpleName}")
+                            emptyList()
+                        } else throw it
+                    }
                 val contacts = if (allowPartialAnimation) parsedContacts.filter { contact ->
                     characterLayers.any { it.layerName.equals(contact.characterJoint.name, ignoreCase = true) } &&
                         props.any { it.assetId == contact.objectAssetId }
+                }.also { kept ->
+                    val skipped = parsedContacts.size - kept.size
+                    if (skipped > 0) onDiagnostic("[SKIPPED][WARNING] Scene ${source.id}: skipped ${skipped} object-contact records because the referenced joint layer or prop is missing.")
                 } else parsedContacts
                 val jointsArray = design.optJSONArray("joints") ?: JSONArray()
                 val declaredJoints = if (allowPartialAnimation) {
-                    runCatching { enumList(jointsArray) }.getOrDefault(JointName.entries)
+                    runCatching { enumList(jointsArray) }.getOrElse {
+                        onDiagnostic("[INVALID][WARNING] Scene ${source.id}: unsupported or invalid rig-joint list; using the supported joint skeleton. Reason: ${it.message ?: it.javaClass.simpleName}")
+                        JointName.entries
+                    }
                 } else enumList(jointsArray)
                 require(allowPartialAnimation || declaredJoints.size == jointsArray.length()) {
                     "Scene ${source.id} contains duplicate rig joints."
@@ -179,10 +214,20 @@ class GeminiVisualDesignImporter(
                 }
                 val camera = runCatching {
                     camera(design.getJSONObject("camera"), duration)
-                }.getOrElse { if (allowPartialAnimation) previewCamera(duration) else throw it }
+                }.getOrElse {
+                    if (allowPartialAnimation) {
+                        onDiagnostic("[MISSING][WARNING] Scene ${source.id}: camera track is missing or invalid; static preview framing will be used. Reason: ${it.message ?: it.javaClass.simpleName}")
+                        previewCamera(duration)
+                    } else throw it
+                }
                 val parsedCues = runCatching {
                     narrationCues(design.optJSONArray("narrationCues") ?: JSONArray(), duration)
-                }.getOrElse { if (allowPartialAnimation) emptyList() else throw it }
+                }.getOrElse {
+                    if (allowPartialAnimation) {
+                        onDiagnostic("[INVALID][WARNING] Scene ${source.id}: invalid narration cues were skipped. Reason: ${it.message ?: it.javaClass.simpleName}")
+                        emptyList()
+                    } else throw it
+                }
                 val trackIds = tracks.map { it.trackId }.toSet()
                 // Gemini sometimes emits blank cue text or references action-track IDs
                 // that it did not actually return. In preview mode, keep valid cue text
@@ -224,6 +269,7 @@ class GeminiVisualDesignImporter(
                 outputDirectory
             )
         } catch (error: Exception) {
+            onDiagnostic("[ERROR][INVALID] Visual-design import failed: ${error.message ?: error.javaClass.simpleName}")
             if (error is IOException) throw error
             throw IOException("Gemini visual design could not be converted into a complete 2D animation package: ${error.message}", error)
         }

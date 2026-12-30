@@ -51,6 +51,9 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
         var visualClips: List<VisualClip> = emptyList()
         var exportSucceeded = false
         try {
+            if (logoFile != null && (!logoFile.isFile || logoFile.length() <= 0L)) {
+                onDiagnostic("[MISSING][WARNING] Optional logo file is missing or empty; logo overlay was skipped.")
+            }
             onDiagnostic("Preparing narration timeline for " + scenes.size + " scenes.")
             val timeline = narrationGenerator.createSceneTimeline(context, scenes, audio, null, language)
             onDiagnostic("Narration prepared; mixing scene audio.")
@@ -141,6 +144,9 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             }
             exportSucceeded = true
             return result
+        } catch (error: Throwable) {
+            onDiagnostic("[ERROR][RENDER] " + (error.message?.takeIf(String::isNotBlank) ?: error.javaClass.simpleName))
+            throw error
         } finally {
             audio.delete()
             visualClips.firstOrNull()?.file?.parentFile?.parentFile?.deleteRecursively()

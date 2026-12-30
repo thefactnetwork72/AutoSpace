@@ -81,7 +81,7 @@ class StoryRepository @Inject constructor(
                     visualDesigner.design(key, listOf(scene), compactOutput = true)
                 } catch (firstError: Exception) {
                     if (firstError is kotlinx.coroutines.CancellationException) throw firstError
-                    onStep("Retrying compact 2D design for scene ${scene.id}")
+                    onStep("[WARNING][RETRY] Scene ${scene.id}: first visual-design request failed; retrying. Reason: ${firstError.message ?: firstError.javaClass.simpleName}")
                     visualDesigner.design(key, listOf(scene), compactOutput = true)
                 }
                 val sceneResponse = JSONObject(firstAttempt)
@@ -96,26 +96,35 @@ class StoryRepository @Inject constructor(
                 // A missing or malformed Gemini design must not stop diagnostic
                 // rendering. The importer builds a complete neutral stick-figure
                 // scene for this ID and marks the resulting geometry as preview fallback.
-                onStep("Using safe preview fallback for scene ${scene.id}: ${error.message.orEmpty()}")
+                onStep("[MISSING][WARNING] Scene ${scene.id}: Gemini visual design unavailable or invalid; scene-specific design was skipped and a neutral preview scene will be used. Reason: ${error.message ?: error.javaClass.simpleName}")
                 JSONObject().put("sceneId", scene.id.toString())
             }
             designedScenes.put(sceneDesign)
         }
         val visualDesignJson = JSONObject().put("scenes", designedScenes).toString()
-        val preparedPackage = withContext(Dispatchers.IO) {
-            val directory = File(context.filesDir, "story_2d_animation_assets")
-            check(directory.mkdirs() || directory.isDirectory) { "Could not create the 2D animation asset cache." }
-            val storyId = "story_${System.currentTimeMillis()}_${story.hashCode().toUInt().toString(16)}"
-            GeminiVisualDesignImporter().importAndPrepare(
-                json = visualDesignJson,
-                storyId = storyId,
-                scenes = scenes,
-                outputDirectory = directory,
-                // Preview rendering may proceed with valid visual layers and neutral
-                // fallback tracks when Gemini omits or corrupts individual joint tracks.
-                allowPartialAnimation = true
-            )
+        val importDiagnostics = mutableListOf<String>()
+        val preparedPackage = try {
+            withContext(Dispatchers.IO) {
+                val directory = File(context.filesDir, "story_2d_animation_assets")
+                check(directory.mkdirs() || directory.isDirectory) { "Could not create the 2D animation asset cache." }
+                val storyId = "story_${System.currentTimeMillis()}_${story.hashCode().toUInt().toString(16)}"
+                GeminiVisualDesignImporter().importAndPrepare(
+                    json = visualDesignJson,
+                    storyId = storyId,
+                    scenes = scenes,
+                    outputDirectory = directory,
+                    // Preview rendering may proceed with valid visual layers and neutral
+                    // fallback tracks when Gemini omits or corrupts individual joint tracks.
+                    allowPartialAnimation = true,
+                    onDiagnostic = { importDiagnostics += it }
+                )
+            }
+        } catch (error: Exception) {
+            importDiagnostics.forEach { onStep(it) }
+            onStep("[ERROR][INVALID] 2D visual package import failed: ${error.message ?: error.javaClass.simpleName}")
+            throw error
         }
+        importDiagnostics.forEach { onStep(it) }
         return StoryProject(title, story, scenes, visualDesignPath = preparedPackage.planFile.absolutePath)
     }
 
