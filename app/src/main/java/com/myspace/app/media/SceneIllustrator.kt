@@ -1945,21 +1945,90 @@ class SceneIllustrator {
      */
 
     private fun drawStickFigure(c: Canvas, cx: Float, ground: Float, scale: Float, t: Float, action: Int, p: Paint) {
-        val headY = ground - 220f * scale
-        val shoulderY = ground - 175f * scale
-        val hipY = ground - 82f * scale
-        val swing = if (action == 1 || action == 2) kotlin.math.sin(t * 6.28f) * 28f * scale else 0f
+        // A compact, connected two-bone rig: every limb is drawn joint-to-joint.
+        // Keep the silhouette deliberately thin so overlapping segments cannot
+        // turn into the old radial/fan-shaped black mass.
+        val phase = t.coerceIn(0f, 1f) * (Math.PI * 2.0).toFloat() * 2.2f
+        val wave = kotlin.math.sin(phase)
+        val walking = action == 1 || action == 2 || action == 53 || action == 55 ||
+            action == 58 || action == 59 || action == 64
+        val climbing = action == 28 || action == 61
+        val headY = ground - 246f * scale
+        val neckY = ground - 211f * scale
+        val shoulderY = ground - 184f * scale
+        val hipY = ground - 91f * scale
+        val torsoLean = if (walking) 3f * scale else if (climbing) 7f * scale else 0f
+        val shoulderCenterX = cx + torsoLean
+        val hipCenterX = cx
+        val stride = if (walking) wave * 25f * scale else 0f
+        val liftLeft = if (walking) maxOf(0f, wave) * 13f * scale else 0f
+        val liftRight = if (walking) maxOf(0f, -wave) * 13f * scale else 0f
+        val leftHip = (hipCenterX - 12f * scale) to hipY
+        val rightHip = (hipCenterX + 12f * scale) to hipY
+        val leftKnee = (cx - 30f * scale + stride * .42f) to (ground - 49f * scale - liftLeft * .30f)
+        val rightKnee = (cx + 30f * scale - stride * .42f) to (ground - 49f * scale - liftRight * .30f)
+        val leftAnkle = (cx - 22f * scale + stride) to (ground - 7f * scale - liftLeft)
+        val rightAnkle = (cx + 22f * scale - stride) to (ground - 7f * scale - liftRight)
+        val leftShoulder = (shoulderCenterX - 17f * scale) to shoulderY
+        val rightShoulder = (shoulderCenterX + 17f * scale) to shoulderY
+        val leftElbow: Pair<Float, Float>
+        val rightElbow: Pair<Float, Float>
+        val leftWrist: Pair<Float, Float>
+        val rightWrist: Pair<Float, Float>
+        if (climbing) {
+            val reach = abs(wave) * 42f * scale
+            leftElbow = (cx - 48f * scale) to (shoulderY - 34f * scale - reach * .35f)
+            rightElbow = (cx + 48f * scale) to (shoulderY - 34f * scale - (42f * scale - reach * .35f))
+            leftWrist = (cx - 58f * scale) to (shoulderY - 76f * scale - reach)
+            rightWrist = (cx + 58f * scale) to (shoulderY - 76f * scale - (42f * scale - reach))
+        } else {
+            val armSwing = if (walking) -stride * .68f else wave * 5f * scale
+            leftElbow = (cx - 37f * scale + armSwing * .45f) to (shoulderY + 43f * scale)
+            rightElbow = (cx + 37f * scale - armSwing * .45f) to (shoulderY + 43f * scale)
+            leftWrist = (cx - 48f * scale + armSwing) to (shoulderY + 91f * scale + if (action == 6) -18f * scale else 0f)
+            rightWrist = (cx + 48f * scale - armSwing) to (shoulderY + 91f * scale + if (action == 6) -18f * scale else 0f)
+        }
+        val oldColor = p.color
+        val oldStyle = p.style
+        val oldWidth = p.strokeWidth
+        val oldCap = p.strokeCap
         p.color = 0xFF202020.toInt()
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 12f * scale
+        p.strokeWidth = 7f * scale
         p.strokeCap = Paint.Cap.ROUND
-        c.drawCircle(cx, headY, 31f * scale, p)
-        c.drawLine(cx, headY + 32f * scale, cx, hipY, p)
-        c.drawLine(cx, shoulderY, cx - 58f * scale - swing, ground - 112f * scale, p)
-        c.drawLine(cx, shoulderY, cx + 58f * scale + swing, ground - 112f * scale, p)
-        c.drawLine(cx, hipY, cx - 34f * scale + swing, ground - 5f, p)
-        c.drawLine(cx, hipY, cx + 34f * scale - swing, ground - 5f, p)
+
+        // Neck and spine form one continuous central chain.
+        c.drawLine(cx, headY + 25f * scale, cx, neckY, p)
+        c.drawLine(cx, neckY, shoulderCenterX, shoulderY, p)
+        c.drawLine(shoulderCenterX, shoulderY, hipCenterX, hipY, p)
+
+        // Each arm is a connected shoulder -> elbow -> wrist chain.
+        c.drawLine(leftShoulder.first, leftShoulder.second, leftElbow.first, leftElbow.second, p)
+        c.drawLine(leftElbow.first, leftElbow.second, leftWrist.first, leftWrist.second, p)
+        c.drawLine(rightShoulder.first, rightShoulder.second, rightElbow.first, rightElbow.second, p)
+        c.drawLine(rightElbow.first, rightElbow.second, rightWrist.first, rightWrist.second, p)
+
+        // Each leg is a connected hip -> knee -> ankle chain with short feet.
+        c.drawLine(leftHip.first, leftHip.second, leftKnee.first, leftKnee.second, p)
+        c.drawLine(leftKnee.first, leftKnee.second, leftAnkle.first, leftAnkle.second, p)
+        c.drawLine(rightHip.first, rightHip.second, rightKnee.first, rightKnee.second, p)
+        c.drawLine(rightKnee.first, rightKnee.second, rightAnkle.first, rightAnkle.second, p)
+        c.drawLine(leftAnkle.first, leftAnkle.second, leftAnkle.first - 13f * scale, ground - 2f * scale, p)
+        c.drawLine(rightAnkle.first, rightAnkle.second, rightAnkle.first + 13f * scale, ground - 2f * scale, p)
+
+        // Round joint nodes hide tiny raster gaps without making limbs bulky.
         p.style = Paint.Style.FILL
+        val jointRadius = 4.2f * scale
+        listOf(leftShoulder, rightShoulder, leftElbow, rightElbow, leftHip, rightHip,
+            leftKnee, rightKnee, leftAnkle, rightAnkle).forEach { c.drawCircle(it.first, it.second, jointRadius, p) }
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 5.5f * scale
+        c.drawCircle(cx, headY, 25f * scale, p)
+
+        p.color = oldColor
+        p.style = oldStyle
+        p.strokeWidth = oldWidth
+        p.strokeCap = oldCap
     }
 
     private fun applyStyleTreatment(c: Canvas, w: Int, h: Int, style: IllustrationStyle) {
