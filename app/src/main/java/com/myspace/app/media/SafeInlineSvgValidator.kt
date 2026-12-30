@@ -78,11 +78,17 @@ object SafeInlineSvgValidator {
             if (isHead) {
                 drawableName == "circle" || drawableName == "ellipse"
             } else {
+                // Pivot extraction supports only a true two-point M/L segment.
+                // H/V and curve commands have different endpoint semantics; accepting
+                // them here would make deriveStickFigurePivot select a control point
+                // or the wrong coordinate and detach the articulated limb.
+                val simplePath = pathData?.let { data ->
+                    val number = """[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?"""
+                    Regex("""^\\s*[Mm]\\s*$number[\\s,]+$number\\s*[Ll]\\s*$number[\\s,]+$number\\s*$""")
+                        .matches(data)
+                } == true
                 val simpleSegment = drawableName == "line" ||
-                    (drawableName == "path" && pathData?.isNotBlank() == true &&
-                        Regex("[MmLlHhVvCcQq]").findAll(pathData).count() == 2 &&
-                        Regex("^[\\s]*[Mm]").containsMatchIn(pathData) &&
-                        !Regex("[ZzAaSsTt]").containsMatchIn(pathData))
+                    (drawableName == "path" && simplePath)
                 simpleSegment &&
                     (drawableFill.isNullOrBlank() || drawableFill.equals("none", true) ||
                         drawableFill.equals("transparent", true)) &&

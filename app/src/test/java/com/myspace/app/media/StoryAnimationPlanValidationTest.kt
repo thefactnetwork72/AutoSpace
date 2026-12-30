@@ -239,6 +239,24 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun acceptsOnlyTwoEndpointMoveLinePathForArticulatedCharacterSegments() {
+        val straight = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><path d="M300 400 L340 500" stroke="#222" stroke-width="8" fill="none"/></svg>"""
+        val relative = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><path d="m 300,400 l 40,100" stroke="#222" stroke-width="8" fill="none"/></svg>"""
+        assertTrue(SafeInlineSvgValidator.isStickFigureLayer(straight, "LEFT_ELBOW"))
+        assertTrue(SafeInlineSvgValidator.isStickFigureLayer(relative, "LEFT_ELBOW"))
+    }
+
+    @Test
+    fun rejectsPathCommandsWhoseActualEndpointCannotBeSafelyDerivedAsTwoPoints() {
+        val horizontal = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><path d="M300 400 H340" stroke="#222" stroke-width="8" fill="none"/></svg>"""
+        val curve = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><path d="M300 400 Q320 450 340 500" stroke="#222" stroke-width="8" fill="none"/></svg>"""
+        val extraPoint = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><path d="M300 400 L320 450 340 500" stroke="#222" stroke-width="8" fill="none"/></svg>"""
+        assertFalse(SafeInlineSvgValidator.isStickFigureLayer(horizontal, "LEFT_ELBOW"))
+        assertFalse(SafeInlineSvgValidator.isStickFigureLayer(curve, "LEFT_ELBOW"))
+        assertFalse(SafeInlineSvgValidator.isStickFigureLayer(extraPoint, "LEFT_ELBOW"))
+    }
+
+    @Test
     fun rejectsOversizedStrokeThatWouldTurnStickFigureSegmentsIntoBlobs() {
         val thick = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222222" stroke-width="80" stroke-linecap="round" fill="none"/></svg>"""
         assertTrue(SafeInlineSvgValidator.isSafe(thick))
