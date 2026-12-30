@@ -677,10 +677,10 @@ class GeminiVisualDesignImporter(
         val feet = setOf(JointName.LEFT_FOOT, JointName.RIGHT_FOOT)
 
         contacts.forEachIndexed { index, contact ->
-            val validJoint = if (contact.contactType == ContactType.STEP_ON) {
-                contact.characterJoint in feet
-            } else {
-                contact.characterJoint in hands
+            val validJoint = when (contact.contactType) {
+                ContactType.STEP_ON -> contact.characterJoint in feet
+                ContactType.RELEASE -> contact.characterJoint in hands || contact.characterJoint in feet
+                else -> contact.characterJoint in hands
             }
             if (!validJoint) {
                 errors += "Contact ${index + 1}: ${contact.contactType} is not valid for ${contact.characterJoint}."
@@ -691,6 +691,21 @@ class GeminiVisualDesignImporter(
             val duplicateTimes = events.groupBy { it.timeMs }.filterValues { it.size > 1 }.keys
             if (duplicateTimes.isNotEmpty()) {
                 errors += "Contact sequence for ${key.first} and ${key.second} contains duplicate timestamps."
+            }
+        }
+        contacts.groupBy { it.characterJoint to it.objectAssetId }.forEach { (key, events) ->
+            var engaged = false
+            events.sortedBy { it.timeMs }.forEach { event ->
+                when (event.contactType) {
+                    ContactType.RELEASE -> {
+                        if (!engaged) {
+                            errors += "Contact sequence for ${key.first} and ${key.second} releases before contact."
+                        }
+                        engaged = false
+                    }
+                    ContactType.STEP_ON, ContactType.TOUCH, ContactType.HOLD,
+                    ContactType.PUSH, ContactType.PULL -> engaged = true
+                }
             }
         }
         contacts.groupBy { it.characterJoint to it.timeMs }.forEach { (key, events) ->

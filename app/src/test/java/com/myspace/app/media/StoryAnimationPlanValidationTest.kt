@@ -47,6 +47,36 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun contactSequenceRejectsReleaseBeforeAnyContact() {
+        val importer = GeminiVisualDesignImporter()
+        val events = listOf(
+            ObjectContactPlan(JointName.LEFT_HAND, "box", 300L, NormalizedPoint(0.4f, 0.5f), ContactType.RELEASE)
+        )
+        assertTrue(importer.validateContactSemantics(events).any { it.contains("releases before contact") })
+    }
+
+    @Test
+    fun contactSequenceAllowsHoldReleaseAndRegrip() {
+        val importer = GeminiVisualDesignImporter()
+        val events = listOf(
+            ObjectContactPlan(JointName.LEFT_HAND, "box", 100L, NormalizedPoint(0.4f, 0.5f), ContactType.HOLD),
+            ObjectContactPlan(JointName.LEFT_HAND, "box", 400L, NormalizedPoint(0.4f, 0.5f), ContactType.RELEASE),
+            ObjectContactPlan(JointName.LEFT_HAND, "box", 700L, NormalizedPoint(0.5f, 0.5f), ContactType.TOUCH)
+        )
+        assertTrue(importer.validateContactSemantics(events).isEmpty())
+    }
+
+    @Test
+    fun footCanReleaseAPlatformAfterSteppingOnIt() {
+        val importer = GeminiVisualDesignImporter()
+        val events = listOf(
+            ObjectContactPlan(JointName.RIGHT_FOOT, "ledge", 100L, NormalizedPoint(0.6f, 0.8f), ContactType.STEP_ON),
+            ObjectContactPlan(JointName.RIGHT_FOOT, "ledge", 500L, NormalizedPoint(0.6f, 0.8f), ContactType.RELEASE)
+        )
+        assertTrue(importer.validateContactSemantics(events).isEmpty())
+    }
+
+    @Test
     fun contactSequenceRejectsDuplicateTimestampsForTheSameProp() {
         val importer = GeminiVisualDesignImporter()
         val duplicate = listOf(
