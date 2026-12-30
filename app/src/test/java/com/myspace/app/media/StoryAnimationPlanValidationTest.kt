@@ -740,4 +740,30 @@ class StoryAnimationPlanValidationTest {
             preparedAssetManifest = manifest
         )
     }
+    @Test
+    fun constrainedElbowRejectsExtremeAuthoredJointWithoutMovingWristTarget() {
+        val elbow = ProceduralMotionEngine.constrainedElbow(
+            shoulderX = 0f, shoulderY = 0f,
+            wristX = 100f, wristY = 0f,
+            preferredElbowX = 4_000f, preferredElbowY = 4_000f,
+            bendSide = 1f
+        )
+        val upper = kotlin.math.hypot(elbow.first, elbow.second)
+        val lower = kotlin.math.hypot(100f - elbow.first, -elbow.second)
+        assertTrue(upper in 30f..75f)
+        assertTrue(lower in 25f..70f)
+    }
+
+    @Test
+    fun constrainedElbowPreservesValidPreparedBendSideAndPosition() {
+        val elbow = ProceduralMotionEngine.constrainedElbow(
+            shoulderX = 0f, shoulderY = 0f,
+            wristX = 100f, wristY = 0f,
+            preferredElbowX = 52f, preferredElbowY = 28f,
+            bendSide = 1f
+        )
+        assertEquals(52f, elbow.first, 0.001f)
+        assertEquals(28f, elbow.second, 0.001f)
+    }
+
 }
