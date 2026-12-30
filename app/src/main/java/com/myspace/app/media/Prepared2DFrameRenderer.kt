@@ -325,10 +325,16 @@ class Prepared2DFrameRenderer {
         descendantJoint: JointName,
         ancestorJoint: JointName
     ): LayerAssetPlan? {
+        // Resolve the pivot from the same declared parent chain used by
+        // ancestorTracks(). Mixing that chain with JointName.expectedParent can
+        // rotate a segment around a different branch's attachment when a prepared
+        // rig contains a corrected, partial, or malformed hierarchy.
+        val tracksByJoint = scene.actionTracks.associateBy { it.joint }
         var child = descendantJoint
         val visited = mutableSetOf(child)
         while (true) {
-            val parent = child.expectedParent ?: return null
+            val childTrack = tracksByJoint[child] ?: return null
+            val parent = childTrack.parent ?: return null
             if (parent == ancestorJoint) {
                 return scene.character.layers.firstOrNull { jointForLayer(it.layerName) == child }
             }

@@ -386,6 +386,46 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun ancestorPivotResolutionFollowsTheExactDeclaredTrackParentChain() {
+        val renderer = Prepared2DFrameRenderer()
+        val base = validScene()
+        val redirectedShoulder = base.copy(
+            actionTracks = base.actionTracks.map { track ->
+                if (track.joint == JointName.LEFT_SHOULDER) {
+                    track.copy(parent = JointName.RIGHT_SHOULDER)
+                } else track
+            }
+        )
+
+        assertEquals(
+            null,
+            renderer.layerForAncestorTrack(
+                redirectedShoulder, JointName.LEFT_SHOULDER, JointName.LEFT_SHOULDER
+            )
+        )
+        assertEquals(
+            "RIGHT_SHOULDER",
+            renderer.layerForAncestorTrack(
+                redirectedShoulder, JointName.LEFT_SHOULDER, JointName.CHEST
+            )?.layerName
+        )
+
+        val cyclicShoulder = base.copy(
+            actionTracks = base.actionTracks.map { track ->
+                if (track.joint == JointName.LEFT_SHOULDER) {
+                    track.copy(parent = JointName.LEFT_ELBOW)
+                } else track
+            }
+        )
+        assertEquals(
+            null,
+            renderer.layerForAncestorTrack(
+                cyclicShoulder, JointName.LEFT_SHOULDER, JointName.CHEST
+            )
+        )
+    }
+
+    @Test
     fun missingBranchAttachmentDoesNotBorrowTheOppositeLimbPivot() {
         val renderer = Prepared2DFrameRenderer()
         val base = validScene()
