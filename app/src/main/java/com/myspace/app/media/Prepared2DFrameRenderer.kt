@@ -214,6 +214,16 @@ class Prepared2DFrameRenderer {
             scene.character.layers.filter { it.visible }.sortedBy { it.zIndex } +
             scene.props.filter { it.visible }.sortedBy { it.zIndex }
 
+    internal fun characterContactAnchor(
+        scene: SceneAnimationPlan,
+        joint: JointName
+    ): NormalizedPoint? {
+        val layer = scene.character.layers.firstOrNull {
+            it.visible && jointForLayer(it.layerName) == joint
+        } ?: return null
+        return layer.contactAnchor ?: layer.pivot
+    }
+
     internal fun contactAnchorTranslation(
         animatedAnchor: NormalizedPoint,
         targetAnchor: NormalizedPoint
@@ -1067,13 +1077,12 @@ class Prepared2DFrameRenderer {
         // local deltas from each track's rest keyframe, so convert before applying.
         fun localContactPosition(target: NormalizedPoint, atMs: Long): NormalizedPoint {
             val targetPose = sample(track.keyframes, atMs) ?: pose
-            val handLayer = scene.character.layers.firstOrNull {
-                jointForLayer(it.layerName) == joint
-            } ?: return targetPose.position
+            val contactAnchor = characterContactAnchor(scene, joint)
+                ?: return targetPose.position
             // The renderer applies each ancestor's translation, rotation and scale
             // around the same anatomical pivot. Mirror that transform chain here so
-            // contact solving uses the hand/foot's actual scene-space anchor.
-            var world = handLayer.pivot
+            // contact solving uses the visible fingertip/toe, not the wrist/ankle pivot.
+            var world = contactAnchor
             ancestorTracks(scene, track).forEach { parentTrack ->
                 val parentPose = sample(parentTrack.keyframes, atMs) ?: return@forEach
                 val parentInitial = parentTrack.keyframes.minByOrNull { it.timeMs }

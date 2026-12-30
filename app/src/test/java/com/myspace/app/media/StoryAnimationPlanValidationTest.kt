@@ -187,6 +187,51 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun handAndFootContactAnchorsUseDistalGeometryEndpoints() {
+        val importer = GeminiVisualDesignImporter()
+        val hand = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="#222" stroke-width="8"/></svg>"""
+        val foot = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><path d="M 100 200 L 120 240" stroke="#222" stroke-width="8" fill="none"/></svg>"""
+        assertEquals(
+            NormalizedPoint(340f / 720f, 500f / 1280f),
+            importer.deriveStickFigureContactAnchor(hand, "LEFT_HAND")
+        )
+        assertEquals(
+            NormalizedPoint(120f / 720f, 240f / 1280f),
+            importer.deriveStickFigureContactAnchor(foot, "RIGHT_FOOT")
+        )
+        assertEquals(null, importer.deriveStickFigureContactAnchor(hand, "LEFT_ELBOW"))
+    }
+
+    @Test
+    fun characterContactUsesDistalAnchorAndFallsBackToRotationPivot() {
+        val renderer = Prepared2DFrameRenderer()
+        val scene = validScene()
+        val handAnchor = NormalizedPoint(0.73f, 0.44f)
+        val footAnchor = NormalizedPoint(0.61f, 0.82f)
+        val updated = scene.copy(character = scene.character.copy(
+            layers = scene.character.layers.map { layer ->
+                when (layer.layerName) {
+                    "LEFT_HAND" -> layer.copy(contactAnchor = handAnchor)
+                    "RIGHT_FOOT" -> layer.copy(contactAnchor = footAnchor)
+                    else -> layer
+                }
+            }
+        ))
+        assertEquals(handAnchor, renderer.characterContactAnchor(updated, JointName.LEFT_HAND))
+        assertEquals(footAnchor, renderer.characterContactAnchor(updated, JointName.RIGHT_FOOT))
+        assertEquals(
+            scene.character.layers.first { it.layerName == "LEFT_WRIST" }.pivot,
+            renderer.characterContactAnchor(scene, JointName.LEFT_WRIST)
+        )
+        val hiddenHand = updated.copy(character = updated.character.copy(
+            layers = updated.character.layers.map {
+                if (it.layerName == "LEFT_HAND") it.copy(visible = false) else it
+            }
+        ))
+        assertEquals(null, renderer.characterContactAnchor(hiddenHand, JointName.LEFT_HAND))
+    }
+
+    @Test
     fun segmentLayersUseTheirProximalJointAsRotationDriver() {
         val renderer = Prepared2DFrameRenderer()
         assertEquals(JointName.LEFT_SHOULDER, renderer.segmentDriverJoint(JointName.LEFT_ELBOW))

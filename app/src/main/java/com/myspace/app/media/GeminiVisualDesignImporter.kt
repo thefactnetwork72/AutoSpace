@@ -382,9 +382,15 @@ class GeminiVisualDesignImporter(
                 onDiagnostic("[SKIPPED][WARNING] Scene $sceneId $category layer '$layerName' geometry pivot could not be derived; preview centre pivot was substituted.")
                 NormalizedPoint(0.5f, 0.5f)
             }
-            val contactAnchor = item.optJSONObject("contactAnchor")?.let {
+            val suppliedContactAnchor = item.optJSONObject("contactAnchor")?.let {
                 point(it, "layer contactAnchor")
             }
+            // Hand and foot interaction targets are at the distal end of their
+            // stick segments (fingertips / toe), not at the proximal wrist/ankle
+            // pivot used to rotate the segment.
+            val contactAnchor = suppliedContactAnchor ?: if (category == "character") {
+                deriveStickFigureContactAnchor(safeSvg, layerName)
+            } else null
             StorySpecific2DAssetGenerator.VectorLayerSpec(
                 assetId = assetId,
                 layerName = layerName,
@@ -453,6 +459,50 @@ class GeminiVisualDesignImporter(
         }
         val x = (coordinates.first - minX) / width
         val y = (coordinates.second - minY) / height
+        if (!x.isFinite() || !y.isFinite() || x !in 0f..1f || y !in 0f..1f) return null
+        return NormalizedPoint(x, y)
+    }
+
+    /**
+     * Returns the distal interaction point for a hand or foot segment. The
+     * rotation pivot remains proximal; this separate anchor is where a prop or
+     * platform should meet the visible fingertip/toe.
+     */
+    internal fun deriveStickFigureContactAnchor(svg: String, layerName: String): NormalizedPoint? {
+        val normalizedName = layerName.uppercase()
+        if (normalizedName !in setOf(
+                "LEFT_HAND", "RIGHT_HAND", "LEFT_FOOT", "RIGHT_FOOT"
+            )
+        ) return null
+        val viewBox = Regex(
+            """(?i)\\bviewBox\\s*=\\s*["']\\s*([-+0-9.eE]+)[,\\s]+([-+0-9.eE]+)[,\\s]+([-+0-9.eE]+)[,\\s]+([-+0-9.eE]+)"""
+        ).find(svg)?.groupValues?.drop(1)?.mapNotNull { it.toFloatOrNull() }
+            ?: return null
+        if (viewBox.size != 4) return null
+        val (minX, minY, width, height) = viewBox
+        if (!minX.isFinite() || !minY.isFinite() || !width.isFinite() ||
+            !height.isFinite() || width <= 0f || height <= 0f
+        ) return null
+
+        fun attribute(name: String): Float? =
+            Regex("""(?i)\\b$name\\s*=\\s*["']\\s*([-+0-9.eE]+)""")
+                .find(svg)?.groupValues?.getOrNull(1)?.toFloatOrNull()
+
+        val endpoint = attribute("x2")?.let { x ->
+            attribute("y2")?.let { y -> x to y }
+        } ?: run {
+            val path = Regex("""(?is)<path\\b[^>]*\\bd\\s*=\\s*["']([^"']+)["']""")
+                .find(svg)?.groupValues?.getOrNull(1) ?: return null
+            val pairPattern = Regex(
+                """([-+]?(?:\\d*\\.)?\\d+(?:[eE][-+]?\\d+)?)\\s*[ ,]+([-+]?(?:\\d*\\.)?\\d+(?:[eE][-+]?\\d+)?)"""
+            )
+            val last = pairPattern.findAll(path).lastOrNull() ?: return null
+            val x = last.groupValues[1].toFloatOrNull() ?: return null
+            val y = last.groupValues[2].toFloatOrNull() ?: return null
+            x to y
+        }
+        val x = (endpoint.first - minX) / width
+        val y = (endpoint.second - minY) / height
         if (!x.isFinite() || !y.isFinite() || x !in 0f..1f || y !in 0f..1f) return null
         return NormalizedPoint(x, y)
     }
