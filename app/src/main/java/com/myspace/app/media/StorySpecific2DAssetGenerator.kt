@@ -20,7 +20,6 @@ class StorySpecific2DAssetGenerator {
         val canvasHeight: Int = 1280,
         val characterId: String,
         val characterLayers: List<VectorLayerSpec>,
-        val environmentLayers: List<VectorLayerSpec>,
         val props: List<VectorLayerSpec>,
         val joints: List<JointName>,
         val actionTracks: List<JointTrackPlan>,
@@ -71,10 +70,9 @@ class StorySpecific2DAssetGenerator {
             }
             require(scene.characterId.isNotBlank()) { "Scene ${scene.sceneId} has no character id." }
             require(scene.characterLayers.isNotEmpty()) { "Scene ${scene.sceneId} has no character layers." }
-            require(scene.environmentLayers.isNotEmpty()) { "Scene ${scene.sceneId} has no environment layers." }
             require(scene.actionTracks.isNotEmpty()) { "Scene ${scene.sceneId} has no explicit action tracks." }
 
-            val allSpecs = scene.characterLayers + scene.environmentLayers + scene.props
+            val allSpecs = scene.characterLayers + scene.props
             require(allSpecs.map { it.assetId }.distinct().size == allSpecs.size) {
                 "Scene ${scene.sceneId} contains duplicate asset ids."
             }
@@ -126,7 +124,6 @@ class StorySpecific2DAssetGenerator {
                     layers = toLayers(scene.characterLayers),
                     joints = scene.joints
                 ),
-                environment = toLayers(scene.environmentLayers),
                 props = toLayers(scene.props),
                 actionTracks = scene.actionTracks,
                 contacts = scene.contacts,

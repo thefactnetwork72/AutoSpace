@@ -756,23 +756,17 @@ class StoryAnimationPlanValidationTest {
         assertTrue(layers.all { SafeInlineSvgValidator.isSafe(it.svgDocument) })
     }
 
-    @Test
-    fun environmentDepthCannotHideCharacterRegardlessOfGeminiZIndices() {
-        val scene = validScene()
-        val environment = scene.environment.map { it.copy(zIndex = 10_000) }
-        val character = scene.character.layers.map { it.copy(zIndex = 0) }
-        val props = listOf(
-            LayerAssetPlan("foreground", "/unused/foreground.svg", "WATCH", 20_000, NormalizedPoint(0.5f, 0.5f))
-        )
-        val renderer = Prepared2DFrameRenderer()
-        val ordered = renderer.orderedVisibleLayers(
-            scene.copy(environment = environment, character = scene.character.copy(layers = character), props = props)
-        )
-        val firstCharacter = ordered.indexOfFirst { it.assetId == character.first().assetId }
-        assertTrue(firstCharacter > ordered.indexOf(environment.first()))
-        assertTrue(ordered.indexOf(props.first()) > ordered.indexOf(character.last()))
-    }
 
+
+    @Test
+    fun rendererUsesPlainCanvasWithoutEnvironmentLayers() {
+        val scene = validScene()
+        val renderer = Prepared2DFrameRenderer()
+        val ordered = renderer.orderedVisibleLayers(scene)
+
+        assertTrue(scene.environment.isEmpty())
+        assertEquals(scene.character.layers.sortedBy { it.zIndex }, ordered)
+    }
     @Test
     fun sparseCharacterVisualLayersAreValidWhenSkeletonTracksRemainComplete() {
         val scene = validScene()
@@ -782,7 +776,7 @@ class StoryAnimationPlanValidationTest {
         val sparseIds = sparseLayers.map { it.assetId }.toSet()
         val sparse = scene.copy(
             character = scene.character.copy(layers = sparseLayers),
-            preparedAssetManifest = scene.preparedAssetManifest.filter { it.assetId in sparseIds || it.assetId in scene.environment.map(LayerAssetPlan::assetId) || it.assetId in scene.props.map(LayerAssetPlan::assetId) }
+            preparedAssetManifest = scene.preparedAssetManifest.filter { it.assetId in sparseIds || it.assetId in scene.props.map(LayerAssetPlan::assetId) }
         )
         assertTrue(sparse.validate().isEmpty())
     }
@@ -1598,8 +1592,7 @@ class StoryAnimationPlanValidationTest {
         val layers = joints.mapIndexed { index, joint ->
             LayerAssetPlan("asset-${joint.name}", "/unused/${joint.name}.svg", joint.name, index, NormalizedPoint(0.5f, 0.5f))
         }
-        val environment = LayerAssetPlan("environment", "/unused/environment.svg", "BACKGROUND", 0, NormalizedPoint(0.5f, 0.5f))
-        val manifest = (layers + environment).map { layer ->
+        val manifest = layers.map { layer ->
             PreparedAssetRef(layer.assetId, layer.localPath, "0".repeat(64), PreparedMediaType.VECTOR_2D)
         }
         val tracks = joints.map { joint ->
@@ -1611,7 +1604,6 @@ class StoryAnimationPlanValidationTest {
             canvasWidth = 720,
             canvasHeight = 1280,
             character = CharacterRigPlan("stick-figure", layers, joints),
-            environment = listOf(environment),
             props = emptyList(),
             actionTracks = tracks,
             contacts = emptyList(),

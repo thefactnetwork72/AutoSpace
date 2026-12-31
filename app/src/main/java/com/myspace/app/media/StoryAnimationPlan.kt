@@ -1,6 +1,8 @@
 package com.myspace.app.media
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 
 /**
  * Immutable, story-specific 2D animation package.
@@ -33,6 +35,7 @@ data class StoryAnimationPlan(
     }
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class SceneAnimationPlan(
     val sceneId: String,
@@ -40,7 +43,8 @@ data class SceneAnimationPlan(
     val canvasWidth: Int,
     val canvasHeight: Int,
     val character: CharacterRigPlan,
-    val environment: List<LayerAssetPlan>,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val environment: List<LayerAssetPlan> = emptyList(),
     val props: List<LayerAssetPlan>,
     val actionTracks: List<JointTrackPlan>,
     val contacts: List<ObjectContactPlan>,
@@ -56,7 +60,6 @@ data class SceneAnimationPlan(
         if (character.characterId.isBlank()) add("Character rig is missing.")
         if (character.rootJoint != JointName.ROOT) add("Character rig rootJoint must be ROOT.")
         if (character.layers.isEmpty()) add("Character must contain prepared visual layers.")
-        if (environment.isEmpty()) add("Prepared environment layers are missing.")
         if (character.layers.map { it.zIndex }.distinct().size != character.layers.size) {
             add("Character body-part layers must use unique zIndex values so front/back limb overlap is deterministic.")
         }

@@ -28,11 +28,12 @@ class Gemini2DVisualDesignerSceneInputTest {
         assertEquals(6, encodedScene.length())
         assertEquals("7", encodedScene.getString("sceneId"))
         assertEquals(6000L, encodedScene.getLong("durationMs"))
-        assertEquals("A boy beside a red bicycle on a forest path.", encodedScene.getString("scene"))
+        assertEquals("A boy wearing a blue shirt; red bicycle, brown backpack", encodedScene.getString("scene"))
         assertEquals("A boy wearing a blue shirt", visualMetadata.getString("subject"))
         assertEquals("red bicycle", visualMetadata.getJSONArray("objects").getString(0))
         assertEquals("brown backpack", visualMetadata.getJSONArray("objects").getString(1))
-        assertEquals("forest path with tall trees", visualMetadata.getString("environment"))
+        assertEquals(2, visualMetadata.length())
+        assertFalse(visualMetadata.has("environment"))
         assertEquals("The boy rides the bicycle quickly", encodedScene.getString("actionMetadata"))
         assertEquals("A boy walks beside a bicycle.", encodedScene.getString("narration"))
         assertFalse(encodedScene.has("visualDescription"))
@@ -59,7 +60,7 @@ class Gemini2DVisualDesignerSceneInputTest {
 
         assertEquals(narration, encodedScene.getString("narration"))
         assertEquals(actionMetadata, encodedScene.getString("actionMetadata"))
-        assertEquals("A boy beside a bicycle", encodedScene.getString("scene"))
+        assertEquals("A boy; bicycle", encodedScene.getString("scene"))
         assertTrue(encodedScene.has("visualSceneMetadata"))
     }
 

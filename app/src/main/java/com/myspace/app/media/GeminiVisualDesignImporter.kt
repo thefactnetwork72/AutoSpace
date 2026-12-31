@@ -62,20 +62,11 @@ class GeminiVisualDesignImporter(
                 // Gemini can repeat zIndex values across body-part layers. Preserve its
                 // requested depth order, then canonicalize to unique stable indices.
                 val characterLayers = normalizeCharacterLayerDepth(completedCharacterLayers)
-                val parsedEnvironmentLayers = layers(design.optJSONArray("environmentLayers") ?: JSONArray(), source.id.toString(), "environment", allowPartialAnimation, onDiagnostic)
-                val environmentLayers = if (parsedEnvironmentLayers.isEmpty() && allowPartialAnimation) {
-                    onDiagnostic("[MISSING][WARNING] Scene ${source.id}: environment layers are missing; a neutral preview background will be substituted.")
-                    listOf(previewLayer("BACKGROUND", "environment", source.id.toString(), 0))
-                } else {
-                    if (parsedEnvironmentLayers.isEmpty()) {
-                        onDiagnostic("[MISSING][ERROR] Scene ${source.id}: environment layers are missing; generation cannot continue and no fallback background will be generated.")
-                    }
-                    parsedEnvironmentLayers
-                }
+
                 val props = layers(design.optJSONArray("props") ?: JSONArray(), source.id.toString(), "prop", allowPartialAnimation, onDiagnostic)
                 if (props.isEmpty()) onDiagnostic("[INFO][OPTIONAL] Scene ${source.id}: no prop layers were declared; no prop overlay is required by the supplied visual design.")
                 val parsedTracks = tracks(design.optJSONArray("actionTracks") ?: JSONArray(), duration, allowPartialAnimation, source.id.toString(), onDiagnostic)
-                val availableLayerAssetIds = (characterLayers + environmentLayers + props).map { it.assetId }.toSet()
+                val availableLayerAssetIds = (characterLayers + props).map { it.assetId }.toSet()
                 val layerTracks = layerTracks(
                     design.optJSONArray("layerTracks") ?: JSONArray(),
                     duration,
@@ -150,7 +141,7 @@ class GeminiVisualDesignImporter(
                     }
                 }
                 val joints = JointName.entries
-                val assetIds = (characterLayers + environmentLayers + props).map { it.assetId }.toSet()
+                val assetIds = (characterLayers + props).map { it.assetId }.toSet()
                 require(tracks.all { it.joint in joints && (it.parent == null || it.parent in joints) }) {
                     "Scene ${source.id} has a track referencing a joint absent from its character rig."
                 }
@@ -226,7 +217,7 @@ class GeminiVisualDesignImporter(
                         "Scene ${source.id} character layer ${layer.layerName} has no matching rig joint and action track."
                     }
                 }
-                require(assetIds.size == characterLayers.size + environmentLayers.size + props.size) {
+                require(assetIds.size == characterLayers.size + props.size) {
                     "Scene ${source.id} has duplicate vector asset IDs."
                 }
                 val camera = runCatching {
@@ -275,7 +266,6 @@ class GeminiVisualDesignImporter(
                     characterId = design.optString("characterId").takeIf { it.isNotBlank() }
                         ?: if (allowPartialAnimation) "preview-character-${storyId.hashCode()}" else throw IllegalArgumentException("Scene ${source.id} is missing characterId."),
                     characterLayers = characterLayers,
-                    environmentLayers = environmentLayers,
                     props = props,
                     joints = joints,
                     actionTracks = tracks,

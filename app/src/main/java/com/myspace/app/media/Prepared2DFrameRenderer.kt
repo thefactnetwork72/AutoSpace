@@ -200,14 +200,14 @@ class Prepared2DFrameRenderer {
      * The renderer is deliberately scene-scoped. Refuse partial, extra, or
      * cross-scene asset maps before allocating a frame or opening any SVG.
      */
+
+
     /**
-     * Keep the character between the background and foreground props.
-     * Gemini z-indices are local to each layer group and must not let a
-     * background SVG cover the entire character.
+     * The canvas background is a plain solid fill drawn before any scene assets.
+     * Legacy environment SVGs are intentionally not rendered.
      */
     internal fun orderedVisibleLayers(scene: SceneAnimationPlan): List<LayerAssetPlan> =
-        scene.environment.filter { it.visible }.sortedBy { it.zIndex } +
-            scene.character.layers.filter { it.visible }.sortedBy { it.zIndex } +
+        scene.character.layers.filter { it.visible }.sortedBy { it.zIndex } +
             scene.props.filter { it.visible }.sortedBy { it.zIndex }
 
     internal fun characterContactAnchor(
