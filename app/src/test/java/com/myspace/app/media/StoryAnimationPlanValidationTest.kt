@@ -776,11 +776,14 @@ class StoryAnimationPlanValidationTest {
     @Test
     fun sparseCharacterVisualLayersAreValidWhenSkeletonTracksRemainComplete() {
         val scene = validScene()
-        val sparse = scene.copy(character = scene.character.copy(
-            layers = scene.character.layers.filterNot {
-                it.layerName in setOf(JointName.LEFT_ELBOW.name, JointName.RIGHT_KNEE.name)
-            }
-        ))
+        val sparseLayers = scene.character.layers.filterNot {
+            it.layerName in setOf(JointName.LEFT_ELBOW.name, JointName.RIGHT_KNEE.name)
+        }
+        val sparseIds = sparseLayers.map { it.assetId }.toSet()
+        val sparse = scene.copy(
+            character = scene.character.copy(layers = sparseLayers),
+            preparedAssetManifest = scene.preparedAssetManifest.filter { it.assetId in sparseIds || it.assetId in scene.environment.map(LayerAssetPlan::assetId) || it.assetId in scene.props.map(LayerAssetPlan::assetId) }
+        )
         assertTrue(sparse.validate().isEmpty())
     }
 
