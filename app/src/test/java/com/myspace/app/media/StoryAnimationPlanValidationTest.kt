@@ -21,6 +21,26 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun optionalPropWithoutLayerNameIsSkippedDuringStrictImportPreparation() {
+        val importer = GeminiVisualDesignImporter()
+        val layers = JSONArray().apply {
+            put(JSONObject().put("assetId", "unnamed-prop").put(
+                "svg", """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect x="10" y="10" width="40" height="40" fill="#222"/></svg>"""
+            ))
+            put(JSONObject().put("assetId", "named-prop").put("layerName", "BICYCLE")
+                .put("pivot", JSONObject().put("x", 0.5).put("y", 0.5))
+                .put("svg", """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect x="10" y="10" width="40" height="40" fill="#222"/></svg>"""))
+        }
+        val diagnostics = mutableListOf<String>()
+
+        val parsed = importer.layers(layers, "6", "prop", false, diagnostics::add)
+
+        assertEquals(listOf("named-prop"), parsed.map { it.assetId })
+        assertTrue(diagnostics.any { it.contains("Scene 6 prop layer 0") && it.contains("was skipped") })
+        assertFalse(diagnostics.any { it.contains("[ERROR]") })
+    }
+
+    @Test
     fun optionalLayerMotionTrackWithoutAssetIdIsSkippedInsteadOfFailingVisualImport() {
         val importer = GeminiVisualDesignImporter()
         val frames = JSONArray().apply {

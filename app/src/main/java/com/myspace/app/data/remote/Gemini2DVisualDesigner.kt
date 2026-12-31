@@ -198,8 +198,17 @@ COMPACT RULES:
                 val preview = raw.take(180).replace(Regex("\\s+"), " ")
                 val tail = raw.takeLast(100).replace(Regex("\\s+"), " ")
                 val responseChars = responseTextContent.length
+                val errorMessage = error.message.orEmpty()
+                val errorOffset = Regex("""character (\\d+)""").find(errorMessage)
+                    ?.groupValues?.getOrNull(1)?.toIntOrNull()
+                val errorContext = errorOffset?.let { offset ->
+                    val safeOffset = offset.coerceIn(0, raw.length)
+                    val from = (safeOffset - 100).coerceAtLeast(0)
+                    val to = (safeOffset + 100).coerceAtMost(raw.length)
+                    raw.substring(from, to).replace(Regex("\\s+"), " ")
+                }.orEmpty()
                 throw IOException(
-                    "Gemini visual-design response could not be parsed as JSON.$hint finishReason=${finishReason.ifBlank { "UNKNOWN" }}, responseChars=$responseChars, start=$preview, end=$tail",
+                    "Gemini visual-design response could not be parsed as JSON.$hint finishReason=${finishReason.ifBlank { "UNKNOWN" }}, responseChars=$responseChars, start=$preview, end=$tail, parserError=$errorMessage, errorContext=$errorContext",
                     error
                 )
             }

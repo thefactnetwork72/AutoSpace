@@ -339,7 +339,7 @@ class GeminiVisualDesignImporter(
 
     private fun tracksByJointPlaceholder(joint: JointName, tracks: List<JointTrackPlan>): Boolean = tracks.any { it.joint == joint }
 
-    private fun layers(
+    internal fun layers(
         array: JSONArray,
         sceneId: String,
         category: String,
@@ -355,8 +355,14 @@ class GeminiVisualDesignImporter(
             }
             val layerName = item.optString("layerName").trim()
             if (layerName.isBlank()) {
-                onDiagnostic("[MISSING][${if (allowPartialAnimation) "WARNING" else "ERROR"}] Scene $sceneId $category layer $index has no layerName and was skipped.")
-                require(allowPartialAnimation) { "Scene $sceneId $category layer $index is missing layerName." }
+                val optionalLayer = category != "character"
+                val severity = if (allowPartialAnimation || optionalLayer) "WARNING" else "ERROR"
+                onDiagnostic("[MISSING][$severity] Scene $sceneId $category layer $index has no layerName and was skipped.")
+                // Props and environment decorations are optional. Missing identity
+                // metadata makes an item unusable, but must not abort the whole scene.
+                require(allowPartialAnimation || optionalLayer) {
+                    "Scene $sceneId $category layer $index is missing layerName."
+                }
                 return@mapNotNull null
             }
             // Gemini occasionally omits assetId even when the SVG layer is complete.
