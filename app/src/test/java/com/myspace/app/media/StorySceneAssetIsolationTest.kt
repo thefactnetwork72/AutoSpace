@@ -57,5 +57,28 @@ class StorySceneAssetIsolationTest {
         assertTrue(java.io.File(second).readText().contains("<rect"))
         assertTrue(first.contains("scene-1"))
         assertTrue(second.contains("scene-2"))
+
+        // Different raw IDs can normalize to the same old folder name.
+        val collidingSceneIds = StorySpecific2DAssetGenerator().prepare(
+            StorySpecific2DAssetGenerator.StoryBrief(
+                "isolated-story",
+                listOf(scene("scene/1", firstSvg), scene("scene_1", secondSvg))
+            ),
+            output
+        )
+        val normalizedFirst = java.io.File(collidingSceneIds.plan.scenes[0].character.layers.first().localPath)
+        val normalizedSecond = java.io.File(collidingSceneIds.plan.scenes[1].character.layers.first().localPath)
+        assertNotEquals(normalizedFirst.parentFile.canonicalPath, normalizedSecond.parentFile.canonicalPath)
+
+        // Story IDs also need isolated roots when sanitization produces the same prefix.
+        val firstStory = StorySpecific2DAssetGenerator().prepare(
+            StorySpecific2DAssetGenerator.StoryBrief("story/one", listOf(scene("scene", firstSvg))),
+            output
+        )
+        val secondStory = StorySpecific2DAssetGenerator().prepare(
+            StorySpecific2DAssetGenerator.StoryBrief("story_one", listOf(scene("scene", secondSvg))),
+            output
+        )
+        assertNotEquals(firstStory.directory.canonicalPath, secondStory.directory.canonicalPath)
     }
 }

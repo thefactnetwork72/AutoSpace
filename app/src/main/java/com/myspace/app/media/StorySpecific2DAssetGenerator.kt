@@ -1,6 +1,9 @@
 package com.myspace.app.media
 
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Turns a scene-specific visual brief into immutable local SVG layer assets and a
@@ -58,7 +61,7 @@ class StorySpecific2DAssetGenerator {
         }
         require(brief.generatorVersion.isNotBlank()) { "Generator version is required." }
 
-        val root = File(outputDirectory, safeSegment(brief.storyId))
+        val root = File(outputDirectory, safeDirectorySegment(brief.storyId))
         check(root.canonicalFile != outputDirectory.canonicalFile) { "Invalid output directory." }
         check(root.mkdirs() || root.isDirectory) { "Could not create story asset directory." }
         val scenePlans = brief.scenes.map { scene ->
@@ -79,7 +82,7 @@ class StorySpecific2DAssetGenerator {
                 "Scene ${scene.sceneId} contains asset ids that collide after safe filename normalization."
             }
 
-            val sceneDirectory = File(root, safeSegment(scene.sceneId))
+            val sceneDirectory = File(root, safeDirectorySegment(scene.sceneId))
             check(sceneDirectory.mkdirs() || sceneDirectory.isDirectory) {
                 "Could not create assets for scene ${scene.sceneId}."
             }
@@ -91,16 +94,7 @@ class StorySpecific2DAssetGenerator {
                     .joinToString("") { "%02x".format(it) }
                 val assetFile = File(sceneDirectory, "${safeSegment(spec.assetId)}-$checksum.svg")
                 if (!assetFile.isFile || assetFile.readText(Charsets.UTF_8) != spec.svgDocument) {
-                    val temporary = File(sceneDirectory, "${assetFile.name}.tmp")
-                    temporary.writeText(spec.svgDocument, Charsets.UTF_8)
-                    if (assetFile.exists() && !assetFile.delete()) {
-                        temporary.delete()
-                        throw IllegalStateException("Could not replace scene-local vector asset.")
-                    }
-                    if (!temporary.renameTo(assetFile)) {
-                        temporary.delete()
-                        throw IllegalStateException("Could not save scene-local vector asset.")
-                    }
+                    writeAtomically(assetFile, spec.svgDocument)
                 }
                 PreparedAssetRef(
                     assetId = spec.assetId,
@@ -159,7 +153,7 @@ class StorySpecific2DAssetGenerator {
             prettyPrint = true
             encodeDefaults = true
         }.encodeToString(StoryAnimationPlan.serializer(), plan)
-        planFile.writeText(json, Charsets.UTF_8)
+        writeAtomically(planFile, json)
         check(planFile.isFile && planFile.length() > 0L) { "Could not save animation plan." }
 
         return PreparedPackage(root, planFile, plan)
@@ -168,6 +162,54 @@ class StorySpecific2DAssetGenerator {
     private fun validateSvg(svg: String, sceneId: String, assetId: String) {
         SafeInlineSvgValidator.failureReason(svg)?.let { reason ->
             throw IllegalArgumentException("Scene $sceneId, asset $assetId: $reason")
+        }
+    }
+
+    /**
+     * Directory names include a digest of the original identifier. Sanitizing or
+     * truncating alone can map distinct story/scene IDs to the same folder and
+     * silently make one scene overwrite another scene's assets.
+     */
+    private fun safeDirectorySegment(value: String): String {
+        require(value.isNotBlank()) { "Directory identity is required." }
+        val prefix = value.replace(Regex("[^A-Za-z0-9_-]"), "_")
+            .trim('_').take(48).ifBlank { "item" }
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .take(6)
+            .joinToString("") { "%02x".format(it) }
+        return "${prefix}_${digest}"
+    }
+
+    /** Replace prepared files without deleting the last valid version first. */
+    private fun writeAtomically(target: File, content: String) {
+        val parent = target.parentFile
+            ?: throw IllegalStateException("Prepared asset has no parent directory.")
+        check(parent.mkdirs() || parent.isDirectory) {
+            "Could not create prepared asset directory."
+        }
+        val temporary = File.createTempFile(target.name.take(32) + "-", ".tmp", parent)
+        try {
+            temporary.outputStream().use { stream ->
+                stream.write(content.toByteArray(Charsets.UTF_8))
+                stream.fd.sync()
+            }
+            try {
+                Files.move(
+                    temporary.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(
+                    temporary.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            }
+        } finally {
+            if (temporary.exists()) temporary.delete()
         }
     }
 
