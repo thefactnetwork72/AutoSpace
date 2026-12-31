@@ -285,9 +285,11 @@ class GeminiVisualDesignImporter(
                     layerTracks = layerTracks
                 )
             }
-            if (!allowPartialAnimation) validateRecurringCharacterConsistency(briefs)
+            val consistentBriefs = if (!allowPartialAnimation) {
+                normalizeRecurringCharacterPalettes(briefs, onDiagnostic)
+            } else briefs
             return assetGenerator.prepare(
-                StorySpecific2DAssetGenerator.StoryBrief(storyId = storyId, scenes = briefs),
+                StorySpecific2DAssetGenerator.StoryBrief(storyId = storyId, scenes = consistentBriefs),
                 outputDirectory
             )
         } catch (error: Exception) {
@@ -304,40 +306,67 @@ class GeminiVisualDesignImporter(
      * color when a detail is occluded, but it may not introduce a new identity
      * color for the same character.
      */
-    private fun validateRecurringCharacterConsistency(
-        scenes: List<StorySpecific2DAssetGenerator.SceneBrief>
-    ) {
-        scenes.groupBy { it.characterId }.forEach { (characterId, characterScenes) ->
-            if (characterScenes.size < 2) return@forEach
-            val referenceScene = characterScenes.first()
-            val referenceByLayer = referenceScene.characterLayers.associate { layer ->
-                layer.layerName to svgFillColors(layer.svgDocument)
+    /**
+     * Independently generated scenes can drift slightly in SVG colors even when
+     * they refer to the same recurring character. Preserve the first appearance
+     * as the identity palette and normalize later segment SVGs to it instead of
+     * aborting an otherwise renderable story.
+     */
+    internal fun normalizeRecurringCharacterPalettes(
+        scenes: List<StorySpecific2DAssetGenerator.SceneBrief>,
+        onDiagnostic: (String) -> Unit = {}
+    ): List<StorySpecific2DAssetGenerator.SceneBrief> {
+        val referenceLayers = scenes.groupBy { it.characterId }.mapValues { (_, group) ->
+            group.first().characterLayers.associateBy { it.layerName }
+        }
+        return scenes.map { scene ->
+            val references = referenceLayers[scene.characterId].orEmpty()
+            val normalizedLayers = scene.characterLayers.map { layer ->
+                val reference = references[layer.layerName] ?: return@map layer
+                val normalizedSvg = normalizeSvgPalette(layer.svgDocument, reference.svgDocument)
+                if (normalizedSvg != layer.svgDocument) {
+                    onDiagnostic("[REPAIRED][WARNING] Recurring character ${scene.characterId} scene ${scene.sceneId}: normalized ${layer.layerName} SVG colors to the first appearance palette.")
+                    layer.copy(svgDocument = normalizedSvg)
+                } else layer
             }
-            require(referenceByLayer.values.any { it.isNotEmpty() }) {
-                "Recurring character $characterId has no explicit SVG fill colors."
-            }
-            characterScenes.drop(1).forEach { scene ->
-                scene.characterLayers.forEach layerLoop@{ layer ->
-                    val referenceColors = referenceByLayer[layer.layerName] ?: return@layerLoop
-                    val currentColors = svgFillColors(layer.svgDocument)
-                    val unexpected = currentColors - referenceColors
-                    require(unexpected.isEmpty()) {
-                        "Recurring character $characterId changes the ${layer.layerName} color palette in scene ${scene.sceneId}."
-                    }
-                }
-            }
+            scene.copy(characterLayers = normalizedLayers)
         }
     }
 
-    private fun svgFillColors(svg: String): Set<String> {
-        val fillPattern = Regex("""(?i)\bfill\s*=\s*[\"']([^\"']+)[\"']""")
-        return fillPattern.findAll(svg).mapNotNull { match ->
-            match.groupValues[1].trim().lowercase()
-                .takeIf { it.isNotBlank() && it != "none" && it != "currentcolor" && !it.startsWith("url(") }
-        }.toSet()
+    private fun normalizeSvgPalette(svg: String, referenceSvg: String): String {
+        fun colors(source: String, attribute: String): List<String> =
+            Regex("""(?i)\\b$attribute\\s*=\\s*["']([^"']+)["']""")
+                .findAll(source)
+                .map { it.groupValues[1].trim() }
+                .filter { value ->
+                    value.isNotBlank() && !value.equals("none", true) &&
+                        !value.equals("currentColor", true) && !value.startsWith("url(", true)
+                }
+                .distinctBy { it.lowercase() }
+                .toList()
+
+        var result = svg
+        listOf("fill", "stroke").forEach { attribute ->
+            val referenceColors = colors(referenceSvg, attribute)
+            if (referenceColors.isEmpty()) return@forEach
+            val currentColors = colors(result, attribute)
+            if (currentColors.all { current -> referenceColors.any { it.equals(current, true) } }) return@forEach
+            val replacements = currentColors.mapIndexed { index, current ->
+                current to referenceColors[index.coerceAtMost(referenceColors.lastIndex)]
+            }.toMap()
+            replacements.forEach { (current, canonical) ->
+                result = Regex("""(?i)(\\b$attribute\\s*=\\s*["'])${Regex.escape(current)}(["'])""")
+                    .replace(result) { match -> match.groupValues[1] + canonical + match.groupValues[2] }
+            }
+        }
+        return result
     }
 
-    private fun tracksByJointPlaceholder(joint: JointName, tracks: List<JointTrackPlan>): Boolean = tracks.any { it.joint == joint }
+    private fun svgFillColors(svg: String): Set<String> =
+        Regex("""(?i)\\bfill\\s*=\\s*["']([^"']+)["']""")
+            .findAll(svg).map { it.groupValues[1].trim().lowercase() }
+            .filter { it.isNotBlank() && it != "none" && it != "currentcolor" && !it.startsWith("url(") }
+            .toSet()
 
     internal fun layers(
         array: JSONArray,
