@@ -24,4 +24,22 @@ class Gemini2DVisualDesignerJsonExtractionTest {
     fun rejectsIncompleteJsonInsteadOfInventingClosingBraces() {
         assertNull(designer.extractJsonObject("""{"scenes":[{"sceneId":"1"}"""))
     }
+    @Test
+    fun extractsJsonWithNestedArraysAndObjects() {
+        val json = """{"scenes":[{"layers":[{"svg":"<svg>{}</svg>"}]}]}"""
+        assertEquals(json, designer.extractJsonObject("prefix $json suffix"))
+    }
+
+    @Test
+    fun rejectsMismatchedArrayAndObjectClosers() {
+        assertNull(designer.extractJsonObject("""{"scenes":[{"sceneId":"1"}}]"""))
+    }
+
+    @Test
+    fun repairsObservedExtraQuoteBetweenObjectKeys() {
+        val malformed = """{"scenes":[],","environment":"forest"}"""
+        val expected = """{"scenes":[],"environment":"forest"}"""
+        assertEquals(expected, designer.normalizeGeminiJson(malformed))
+    }
+
 }
