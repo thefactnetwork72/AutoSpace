@@ -3,44 +3,60 @@ package com.myspace.app.data.remote
 import com.myspace.app.domain.Scene
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Gemini2DVisualDesignerSceneInputTest {
     @Test
-    fun sendsOnlySceneIdentityDurationAndNarration() {
+    fun includesVisualCompositionMetadataButExcludesActionDescription() {
         val scene = Scene(
             id = 7,
             narration = "A boy walks beside a bicycle.",
-            visualPrompt = "A girl flies over a castle.",
+            visualPrompt = "A boy beside a red bicycle on a forest path.",
             durationSec = 6,
-            subjectDescription = "A dragon",
-            actionDescription = "The dragon breathes fire",
-            objectDescriptions = listOf("magic sword", "treasure chest"),
-            environmentDescription = "underwater city"
+            subjectDescription = "A boy wearing a blue shirt",
+            actionDescription = "The boy rides the bicycle quickly",
+            objectDescriptions = listOf("red bicycle", "brown backpack"),
+            environmentDescription = "forest path with tall trees"
         )
 
-        val payload = narrationOnlySceneInput(listOf(scene))
+        val payload = sceneDesignInput(listOf(scene))
         val encodedScene = payload.getJSONObject(0)
 
         assertEquals(1, payload.length())
-        assertEquals(3, encodedScene.length())
+        assertEquals(7, encodedScene.length())
         assertEquals("7", encodedScene.getString("sceneId"))
         assertEquals(6000L, encodedScene.getLong("durationMs"))
         assertEquals("A boy walks beside a bicycle.", encodedScene.getString("narration"))
-        assertFalse(encodedScene.has("visualDescription"))
-        assertFalse(encodedScene.has("subject"))
+        assertEquals("A boy beside a red bicycle on a forest path.", encodedScene.getString("visualDescription"))
+        assertEquals("A boy wearing a blue shirt", encodedScene.getString("subject"))
+        assertEquals("red bicycle", encodedScene.getJSONArray("objects").getString(0))
+        assertEquals("brown backpack", encodedScene.getJSONArray("objects").getString(1))
+        assertEquals("forest path with tall trees", encodedScene.getString("environment"))
+        assertFalse(encodedScene.has("actionDescription"))
         assertFalse(encodedScene.has("physicalAction"))
-        assertFalse(encodedScene.has("objects"))
-        assertFalse(encodedScene.has("environment"))
     }
 
     @Test
     fun preservesNarrationVerbatimIncludingHindiAndPunctuation() {
         val narration = "लड़का साइकिल के पास रुकता है। फिर वह घंटी बजाता है!"
-        val scene = Scene(id = 2, narration = narration, visualPrompt = "ignored", durationSec = 5)
+        val scene = Scene(
+            id = 2,
+            narration = narration,
+            visualPrompt = "A boy beside a bicycle",
+            durationSec = 5,
+            subjectDescription = "A boy",
+            objectDescriptions = listOf("bicycle"),
+            environmentDescription = "village road"
+        )
 
-        val encodedScene = narrationOnlySceneInput(listOf(scene)).getJSONObject(0)
+        val encodedScene = sceneDesignInput(listOf(scene)).getJSONObject(0)
 
         assertEquals(narration, encodedScene.getString("narration"))
+        assertTrue(encodedScene.has("visualDescription"))
+        assertTrue(encodedScene.has("subject"))
+        assertTrue(encodedScene.has("objects"))
+        assertTrue(encodedScene.has("environment"))
+        assertFalse(encodedScene.has("actionDescription"))
     }
 }
