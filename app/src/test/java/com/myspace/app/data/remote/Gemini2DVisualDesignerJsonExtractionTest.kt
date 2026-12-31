@@ -36,10 +36,16 @@ class Gemini2DVisualDesignerJsonExtractionTest {
     }
 
     @Test
-    fun repairsObservedExtraQuoteBetweenObjectKeys() {
-        val malformed = """{"scenes":[],","environment":"forest"}"""
+    fun repairsObservedExtraEmptyStringBetweenObjectKeys() {
+        val malformed = """{"scenes":[],"","environment":"forest"}"""
         val expected = """{"scenes":[],"environment":"forest"}"""
         assertEquals(expected, designer.normalizeGeminiJson(malformed))
+    }
+
+    @Test
+    fun doesNotRepairEmptyStringInsideJsonStringValue() {
+        val valid = """{"note":"text ,\"\", \"environment\": stays text"}"""
+        assertEquals(valid, designer.normalizeGeminiJson(valid))
     }
 
 }

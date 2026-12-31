@@ -300,7 +300,7 @@ COMPACT RULES:
      */
     internal fun extractJsonObject(source: String): String? {
         var start = -1
-        var depth = 0
+        val expectedClosers = ArrayDeque<Char>()
         var inString = false
         var escaped = false
         for (index in source.indices) {
@@ -308,7 +308,7 @@ COMPACT RULES:
             if (start < 0) {
                 if (char == '{') {
                     start = index
-                    depth = 1
+                    expectedClosers.addLast('}')
                 }
                 continue
             }
@@ -318,15 +318,15 @@ COMPACT RULES:
                     char == '\\' -> escaped = true
                     char == '"' -> inString = false
                 }
-            } else {
-                when (char) {
-                    '"' -> inString = true
-                    '{' -> depth++
-                    '}' -> {
-                        depth--
-                        if (depth == 0) return source.substring(start, index + 1)
-                        if (depth < 0) return null
-                    }
+                continue
+            }
+            when (char) {
+                '"' -> inString = true
+                '{' -> expectedClosers.addLast('}')
+                '[' -> expectedClosers.addLast(']')
+                '}', ']' -> {
+                    if (expectedClosers.isEmpty() || expectedClosers.removeLast() != char) return null
+                    if (expectedClosers.isEmpty()) return source.substring(start, index + 1)
                 }
             }
         }
@@ -336,11 +336,21 @@ COMPACT RULES:
     internal fun normalizeGeminiJson(source: String): String {
         val input = source.removePrefix("\uFEFF")
         val output = StringBuilder(input.length)
+        val extraEmptyValue = Regex("^,\\s*\"\"\\s*,(?=\\s*\"[^\"\\\\]+\"\\s*:)")
+
         var inString = false
         var escaped = false
         var index = 0
         while (index < input.length) {
             val char = input[index]
+            if (!inString && char == ',') {
+                val repair = extraEmptyValue.find(input.substring(index))
+                if (repair != null && repair.range.first == 0) {
+                    output.append(',')
+                    index += repair.value.length
+                    continue
+                }
+            }
             if (inString) {
                 when {
                     escaped -> {
