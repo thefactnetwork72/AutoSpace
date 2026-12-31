@@ -29,11 +29,11 @@ class StoryAnimationPlanValidationTest {
             JointKeyframePlan(1_000L, NormalizedPoint(0f, 0f), 0f)
         )
         val joints = JointName.entries
-        fun brief(sceneId: String, handColor: String): StorySpecific2DAssetGenerator.SceneBrief {
+        fun brief(sceneId: String, handColor: String, handX: Int = 320): StorySpecific2DAssetGenerator.SceneBrief {
             val layers = joints.mapIndexed { index, joint ->
                 val color = if (joint == JointName.LEFT_HAND) handColor else "#222222"
                 val svg = if (joint == JointName.LEFT_HAND) {
-                    """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="320" cy="500" r="10" fill="$color"/></svg>"""
+                    """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="$handX" cy="500" r="10" fill="$color"/></svg>"""
                 } else {
                     """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="$color" stroke-width="10" fill="none"/></svg>"""
                 }
@@ -62,11 +62,14 @@ class StoryAnimationPlanValidationTest {
         }
         val diagnostics = mutableListOf<String>()
         val normalized = importer.normalizeRecurringCharacterPalettes(
-            listOf(brief("1", "#222222"), brief("2", "#ff0000")), diagnostics::add
+            listOf(brief("1", "#222222"), brief("2", "#ff0000", handX = 340)), diagnostics::add
         )
         val handSvg = normalized[1].characterLayers.first { it.layerName == "LEFT_HAND" }.svgDocument
+        val firstHandSvg = normalized[0].characterLayers.first { it.layerName == "LEFT_HAND" }.svgDocument
+        assertEquals(firstHandSvg, handSvg)
         assertTrue(handSvg.contains("""fill="#222222""""))
         assertTrue(diagnostics.single().contains("LEFT_HAND"))
+        assertTrue(diagnostics.single().contains("geometry"))
     }
 
     @Test

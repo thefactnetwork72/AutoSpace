@@ -1,5 +1,6 @@
 package com.myspace.app.data.remote
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -24,6 +25,15 @@ class Gemini2DVisualDesignerJsonExtractionTest {
     fun rejectsIncompleteJsonInsteadOfInventingClosingBraces() {
         assertNull(designer.extractJsonObject("""{"scenes":[{"sceneId":"1"}"""))
     }
+    @Test
+    fun repairsEscapedPropertyQuoteOutsideAJsonString() {
+        val source = """{"pivot":{"x":0.23,\"y":0.5}}"""
+        val normalized = Gemini2DVisualDesigner.normalizeGeminiJson(source)
+        val parsed = JSONObject(normalized)
+        assertEquals(0.23, parsed.getJSONObject("pivot").getDouble("x"), 0.0001)
+        assertEquals(0.5, parsed.getJSONObject("pivot").getDouble("y"), 0.0001)
+    }
+
     @Test
     fun extractsJsonWithNestedArraysAndObjects() {
         val json = """{"scenes":[{"layers":[{"svg":"<svg>{}</svg>"}]}]}"""

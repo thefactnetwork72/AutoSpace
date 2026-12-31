@@ -323,43 +323,16 @@ class GeminiVisualDesignImporter(
             val references = referenceLayers[scene.characterId].orEmpty()
             val normalizedLayers = scene.characterLayers.map { layer ->
                 val reference = references[layer.layerName] ?: return@map layer
-                val normalizedSvg = normalizeSvgPalette(layer.svgDocument, reference.svgDocument)
-                if (normalizedSvg != layer.svgDocument) {
-                    onDiagnostic("[REPAIRED][WARNING] Recurring character ${scene.characterId} scene ${scene.sceneId}: normalized ${layer.layerName} SVG colors to the first appearance palette.")
-                    layer.copy(svgDocument = normalizedSvg)
+                // Reused body-part assets must keep identical SVG artwork across scenes.
+                // Pose changes belong in joint tracks, never in the vector asset itself.
+                val canonicalSvg = reference.svgDocument
+                if (canonicalSvg != layer.svgDocument) {
+                    onDiagnostic("[REPAIRED][WARNING] Recurring character ${scene.characterId} scene ${scene.sceneId}: restored ${layer.layerName} SVG geometry and palette to the first appearance for stable asset reuse.")
+                    layer.copy(svgDocument = canonicalSvg)
                 } else layer
             }
             scene.copy(characterLayers = normalizedLayers)
         }
-    }
-
-    private fun normalizeSvgPalette(svg: String, referenceSvg: String): String {
-        fun colors(source: String, attribute: String): List<String> =
-            Regex("""(?i)\b$attribute\s*=\s*["']([^"']+)["']""")
-                .findAll(source)
-                .map { it.groupValues[1].trim() }
-                .filter { value ->
-                    value.isNotBlank() && !value.equals("none", true) &&
-                        !value.equals("currentColor", true) && !value.startsWith("url(", true)
-                }
-                .distinctBy { it.lowercase() }
-                .toList()
-
-        var result = svg
-        listOf("fill", "stroke").forEach { attribute ->
-            val referenceColors = colors(referenceSvg, attribute)
-            if (referenceColors.isEmpty()) return@forEach
-            val currentColors = colors(result, attribute)
-            if (currentColors.all { current -> referenceColors.any { it.equals(current, true) } }) return@forEach
-            val replacements = currentColors.mapIndexed { index, current ->
-                current to referenceColors[index.coerceAtMost(referenceColors.lastIndex)]
-            }.toMap()
-            replacements.forEach { (current, canonical) ->
-                result = Regex("""(?i)(\b$attribute\s*=\s*["'])${Regex.escape(current)}(["'])""")
-                    .replace(result) { match -> match.groupValues[1] + canonical + match.groupValues[2] }
-            }
-        }
-        return result
     }
 
     private fun svgFillColors(svg: String): Set<String> =

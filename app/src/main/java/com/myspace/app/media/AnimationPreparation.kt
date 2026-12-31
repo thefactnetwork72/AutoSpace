@@ -212,6 +212,7 @@ object AnimationPreparation {
         }
         val intent = when (actionId) {
             0 -> "none"
+            23 -> "work"
             1 -> "walk"
             2 -> "run"
             28, 61 -> "climb"
@@ -263,9 +264,9 @@ object AnimationPreparation {
                 "Scene ${scene.id} has an invalid duration."
             }
 
-            // Only the spoken narration may select an action or influence its motion.
-            // Unsupported narration intentionally maps to actionId 0; the scene still renders.
-            val actionId = NarrationActionClassifier.classify(scene.narration)
+            // Narration is authoritative; consistent structured action metadata may
+            // clarify an action that the narration classifier does not yet recognize.
+            val actionId = NarrationActionClassifier.classify(scene.narration, scene.actionDescription)
             val motionText = scene.narration
             val storyMotionPlan = compileStoryMotionPlan(
                 motionText, scene.characterSeed xor scene.id, actionId

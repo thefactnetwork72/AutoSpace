@@ -6,6 +6,13 @@ package com.myspace.app.media
  * preview and final rendering cannot silently choose different actions.
  */
 internal object NarrationActionClassifier {
+    fun classify(narration: String, actionMetadata: String): Int {
+        // Narration wins whenever it contains a supported action. Consistent
+        // structured metadata can clarify an action the narration matcher misses.
+        val narratedAction = classify(narration)
+        return if (narratedAction != 0) narratedAction else classify(actionMetadata)
+    }
+
     fun classify(text: String): Int {
         val value = text.lowercase()
         fun has(vararg phrases: String) = phrases.any(value::contains)
@@ -33,6 +40,7 @@ internal object NarrationActionClassifier {
             has("painting", "paintbrush", "drawing a picture", "चित्र बना", "रंग भर", "ब्रश चला") -> 19
             has("cleaning", "sweeping", "mopping", "dusting", "झाड़ू", "पोछा", "बर्तन धो", "कपड़े धो") -> 20
             has("exercise", "workout", "push-up", "doing yoga", "व्यायाम", "कसरत", "पुशअप", "योगासन") -> 21
+            has("sewing", "stitching", "stitches", "stitch ", "repairing shoes", "जूते सील", "जूते सिल", "सीलता", "सीलती", "सीलते", "सिलता", "सिलती", "सिलते", "सिलाई कर") -> 23
             has("playing guitar", "playing music", "singing", "drumming", "playing piano", "गिटार", "संगीत बजा", "गाना गा") -> 22
             has("reading", "read a book", "studying", "पढ़ रहा", "पढ़ रही", "किताब पढ़", "पढ़ाई") -> 13
             has("phone", "calling", "talking on", "मोबाइल पर", "फोन पर", "कॉल कर", "बात कर रहा", "बात कर रही") -> 14

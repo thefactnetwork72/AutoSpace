@@ -97,8 +97,8 @@ class StoryRepository @Inject constructor(
         val designedScenes = JSONArray()
         val failedSceneDesigns = mutableListOf<String>()
         scenes.forEachIndexed { index, scene ->
-            if (NarrationActionClassifier.classify(scene.narration) == 0) {
-                onStep("[UNSUPPORTED][WARNING] Scene ${scene.id}: narration contains no supported character action; no default or metadata-based action will be inferred.")
+            if (NarrationActionClassifier.classify(scene.narration, scene.actionDescription) == 0) {
+                onStep("[UNSUPPORTED][WARNING] Scene ${scene.id}: narration and action metadata contain no supported character action; no generic fallback action will be inferred.")
             }
             onStep("Designing 2D scene ${index + 1} of ${scenes.size}")
             val firstResponse = try {

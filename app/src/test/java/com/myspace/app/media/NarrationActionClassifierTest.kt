@@ -24,6 +24,27 @@ class NarrationActionClassifierTest {
     }
 
     @Test
+    fun consistentActionMetadataSuppliesAnUnrecognizedNarratedAction() {
+        assertEquals(23, NarrationActionClassifier.classify(
+            "The boy is beside a sewing machine.", "sewing shoes at the machine"
+        ))
+    }
+
+    @Test
+    fun narratedActionOverridesConflictingActionMetadata() {
+        assertEquals(3, NarrationActionClassifier.classify(
+            "The boy is sitting beside a sewing machine.", "walking around the workshop"
+        ))
+    }
+
+    @Test
+    fun recognizesHindiSewingActionInNarration() {
+        assertEquals(23, NarrationActionClassifier.classify(
+            "वह सिलाई मशीन पर फटे जूतों को रोज़ सीलता था।"
+        ))
+    }
+
+    @Test
     fun unsupportedActionProducesNoProceduralCharacterMotion() {
         val start = ProceduralMotionEngine.evaluate(0, 0f, 1f)
         val middle = ProceduralMotionEngine.evaluate(0, 0.5f, 1f)
