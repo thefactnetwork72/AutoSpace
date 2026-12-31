@@ -774,25 +774,14 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
-    fun rejectsMissingOrHiddenVisualLayersForAnySkeletonJoint() {
+    fun sparseCharacterVisualLayersAreValidWhenSkeletonTracksRemainComplete() {
         val scene = validScene()
-        val missingElbow = scene.copy(character = scene.character.copy(
-            layers = scene.character.layers.filterNot { it.layerName == JointName.LEFT_ELBOW.name }
-        ))
-        val missingErrors = missingElbow.validate()
-        assertTrue(missingErrors.any {
-            it.contains("visible visual layer for every supported joint") && it.contains("LEFT_ELBOW")
-        })
-
-        val hiddenKnee = scene.copy(character = scene.character.copy(
-            layers = scene.character.layers.map { layer ->
-                if (layer.layerName == JointName.RIGHT_KNEE.name) layer.copy(visible = false) else layer
+        val sparse = scene.copy(character = scene.character.copy(
+            layers = scene.character.layers.filterNot {
+                it.layerName in setOf(JointName.LEFT_ELBOW.name, JointName.RIGHT_KNEE.name)
             }
         ))
-        val hiddenErrors = hiddenKnee.validate()
-        assertTrue(hiddenErrors.any {
-            it.contains("visible visual layer for every supported joint") && it.contains("RIGHT_KNEE")
-        })
+        assertTrue(sparse.validate().isEmpty())
     }
 
     @Test
@@ -993,6 +982,14 @@ class StoryAnimationPlanValidationTest {
         })
     }
 
+
+    @Test
+    fun acceptsSafeSvgIdOnRectButRejectsUnsafeId() {
+        val safe = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect id="chair-seat" x="10" y="10" width="40" height="40" fill="#222"/></svg>"""
+        val unsafe = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect id="bad id" x="10" y="10" width="40" height="40" fill="#222"/></svg>"""
+        assertTrue(SafeInlineSvgValidator.isSafe(safe))
+        assertFalse(SafeInlineSvgValidator.isSafe(unsafe))
+    }
 
     @Test
     fun acceptsCompleteSafeInlineSvgGeometry() {

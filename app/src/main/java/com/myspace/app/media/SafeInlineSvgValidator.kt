@@ -20,7 +20,7 @@ object SafeInlineSvgValidator {
     private val allowedAttributes = setOf(
         "xmlns", "version", "viewBox", "width", "height", "preserveAspectRatio",
         "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry",
-        "d", "points", "transform",
+        "d", "points", "transform", "id",
         "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width",
         "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity",
         "stroke-dasharray", "stroke-dashoffset", "opacity", "vector-effect"
@@ -168,6 +168,9 @@ object SafeInlineSvgValidator {
                             ) return "Unsupported or unsafe attribute '$attributeName' on <$name>"
 
                             val value = parser.getAttributeValue(index).orEmpty()
+                            if (attributeName == "id" && !value.matches(Regex("[A-Za-z_][A-Za-z0-9_.:-]{0,127}"))) {
+                                return "Unsafe SVG id attribute on <$name>"
+                            }
                             if (Regex("(?i)url\\s*\\(").containsMatchIn(value) ||
                                 value.contains("javascript:", ignoreCase = true) ||
                                 value.contains("data:", ignoreCase = true) ||
