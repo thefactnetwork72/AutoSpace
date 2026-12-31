@@ -1,0 +1,27 @@
+package com.myspace.app.data.remote
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class Gemini2DVisualDesignerJsonExtractionTest {
+    private val designer = Gemini2DVisualDesigner()
+
+    @Test
+    fun extractsCompleteJsonBeforeTrailingNarration() {
+        val json = """{"scenes":[{"sceneId":"1","narration":"A boy walks."}]}"""
+        val response = "Here is the design:\n$json\nयह अतिरिक्त वर्णन JSON के बाद है।"
+        assertEquals(json, designer.extractJsonObject(response))
+    }
+
+    @Test
+    fun ignoresBracesInsideSvgAndStringValues() {
+        val json = """{"scenes":[{"svg":"<svg data-note=\"{shape}\"></svg>","text":"closing } brace"}]}"""
+        assertEquals(json, designer.extractJsonObject(json + "\nextra text {not json}"))
+    }
+
+    @Test
+    fun rejectsIncompleteJsonInsteadOfInventingClosingBraces() {
+        assertNull(designer.extractJsonObject("""{"scenes":[{"sceneId":"1"}"""))
+    }
+}

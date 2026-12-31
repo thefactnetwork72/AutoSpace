@@ -177,12 +177,8 @@ COMPACT RULES:
                 .replace(Regex("^\\u0060{3}\\s*(?:json)?\\s*", RegexOption.IGNORE_CASE), "")
                 .replace(Regex("\\s*\\u0060{3}\\s*$"), "")
                 .trim()
-            val jsonStart = unfenced.indexOf('{')
-            val jsonEnd = unfenced.lastIndexOf('}')
-            if (jsonStart < 0 || jsonEnd <= jsonStart) {
-                throw IOException("Gemini visual-design response did not contain a JSON object. Please retry.")
-            }
-            val raw = unfenced.substring(jsonStart, jsonEnd + 1)
+            val raw = extractJsonObject(unfenced)
+                ?: throw IOException("Gemini visual-design response did not contain a complete JSON object. Please retry.")
             val root = try {
                 JSONObject(normalizeGeminiJson(raw))
             } catch (error: Exception) {
@@ -288,6 +284,47 @@ COMPACT RULES:
      * It does not guess missing quotes/braces or rewrite SVG markup.
      */
     private fun isSafeSvg(source: String): Boolean = SafeInlineSvgValidator.isSafe(source)
+
+    /**
+     * Extracts the first complete top-level JSON object while respecting quoted
+     * strings and escaped quotes. Gemini can append narration after JSON despite
+     * JSON MIME output; taking the last brace can include that unrelated text.
+     * Incomplete objects are rejected rather than guessed or repaired.
+     */
+    internal fun extractJsonObject(source: String): String? {
+        var start = -1
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (index in source.indices) {
+            val char = source[index]
+            if (start < 0) {
+                if (char == '{') {
+                    start = index
+                    depth = 1
+                }
+                continue
+            }
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    char == '\\\\' -> escaped = true
+                    char == '"' -> inString = false
+                }
+            } else {
+                when (char) {
+                    '"' -> inString = true
+                    '{' -> depth++
+                    '}' -> {
+                        depth--
+                        if (depth == 0) return source.substring(start, index + 1)
+                        if (depth < 0) return null
+                    }
+                }
+            }
+        }
+        return null
+    }
 
     internal fun normalizeGeminiJson(source: String): String {
         val input = source.removePrefix("\uFEFF")
