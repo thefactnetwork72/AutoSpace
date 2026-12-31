@@ -74,7 +74,7 @@ class GeminiVisualDesignImporter(
                 }
                 val props = layers(design.optJSONArray("props") ?: JSONArray(), source.id.toString(), "prop", allowPartialAnimation, onDiagnostic)
                 if (props.isEmpty()) onDiagnostic("[INFO][OPTIONAL] Scene ${source.id}: no prop layers were declared; no prop overlay is required by the supplied visual design.")
-                val parsedTracks = tracks(design.optJSONArray("actionTracks") ?: JSONArray(), duration, allowPartialAnimation)
+                val parsedTracks = tracks(design.optJSONArray("actionTracks") ?: JSONArray(), duration, allowPartialAnimation, source.id.toString(), onDiagnostic)
                 val availableLayerAssetIds = (characterLayers + environmentLayers + props).map { it.assetId }.toSet()
                 val layerTracks = layerTracks(
                     design.optJSONArray("layerTracks") ?: JSONArray(),
@@ -726,10 +726,12 @@ class GeminiVisualDesignImporter(
         }
     }
 
-    private fun tracks(
+    internal fun tracks(
         array: JSONArray,
         duration: Long,
-        allowPartialAnimation: Boolean
+        allowPartialAnimation: Boolean,
+        sceneId: String = "unknown",
+        onDiagnostic: (String) -> Unit = {}
     ): List<JointTrackPlan> =
         (0 until array.length()).mapNotNull { index ->
             runCatching {
@@ -778,13 +780,16 @@ class GeminiVisualDesignImporter(
                 "Action keyframes must be in strictly increasing time order."
             }
             JointTrackPlan(
-                trackId = item.getString("trackId"),
+                trackId = trackId,
                 joint = joint,
                 parent = item.optString("parent").takeIf { it.isNotBlank() && it != "null" }?.let { enumValue<JointName>(it) },
                 keyframes = parsedFrames
             )
             }.getOrElse { error ->
-                if (allowPartialAnimation) null else throw error
+                onDiagnostic(
+                    "[INVALID][WARNING] Scene $sceneId: action track at index $index was skipped because its keyframes or joint data are invalid; the affected joint(s) will remain neutral and no inferred movement will be added. Reason: ${error.message ?: error.javaClass.simpleName}"
+                )
+                null
             }
         }
 

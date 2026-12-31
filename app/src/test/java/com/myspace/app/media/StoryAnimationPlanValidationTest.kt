@@ -48,6 +48,32 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun invalidRootTrackOutsideCanvasIsSkippedAndOtherTracksRemainUsable() {
+        val importer = GeminiVisualDesignImporter()
+        fun track(id: String, joint: String, invalidY: Double) = JSONObject()
+            .put("trackId", id)
+            .put("joint", joint)
+            .put("parent", if (joint == "ROOT") JSONObject.NULL else "PELVIS")
+            .put("keyframes", JSONArray().apply {
+                put(JSONObject().put("timeMs", 0).put("position", JSONObject().put("x", 0.5).put("y", 0.75)).put("rotationDegrees", 0))
+                put(JSONObject().put("timeMs", 500).put("position", JSONObject().put("x", 0.5).put("y", invalidY)).put("rotationDegrees", 0))
+                put(JSONObject().put("timeMs", 1_000).put("position", JSONObject().put("x", 0.5).put("y", 0.75)).put("rotationDegrees", 0))
+            })
+        val diagnostics = mutableListOf<String>()
+        val parsed = importer.tracks(
+            JSONArray().put(track("root", "ROOT", -0.1)).put(track("pelvis", "PELVIS", -0.1)),
+            duration = 1_000L,
+            allowPartialAnimation = false,
+            sceneId = "1",
+            onDiagnostic = diagnostics::add
+        )
+        assertTrue(parsed.isEmpty())
+        assertEquals(2, diagnostics.size)
+        assertTrue(diagnostics.all { it.contains("was skipped") })
+        assertTrue(diagnostics.any { it.contains("ROOT track keyframe 1") })
+    }
+
+    @Test
     fun missingActionKeyframeTimesAreInterpolatedWithoutChangingAuthoredPoses() {
         val importer = GeminiVisualDesignImporter()
         val frames = JSONArray().apply {
