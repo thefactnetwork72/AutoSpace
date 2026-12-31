@@ -285,11 +285,8 @@ class GeminiVisualDesignImporter(
                     layerTracks = layerTracks
                 )
             }
-            val consistentBriefs = if (!allowPartialAnimation) {
-                normalizeRecurringCharacterPalettes(briefs, onDiagnostic)
-            } else briefs
             return assetGenerator.prepare(
-                StorySpecific2DAssetGenerator.StoryBrief(storyId = storyId, scenes = consistentBriefs),
+                StorySpecific2DAssetGenerator.StoryBrief(storyId = storyId, scenes = briefs),
                 outputDirectory
             )
         } catch (error: Exception) {
@@ -299,47 +296,6 @@ class GeminiVisualDesignImporter(
         }
     }
 
-
-    /**
-     * Scenes are generated independently, so compare the actual SVG fill palette
-     * for recurring character IDs before writing the package. A scene may omit a
-     * color when a detail is occluded, but it may not introduce a new identity
-     * color for the same character.
-     */
-    /**
-     * Independently generated scenes can drift slightly in SVG colors even when
-     * they refer to the same recurring character. Preserve the first appearance
-     * as the identity palette and normalize later segment SVGs to it instead of
-     * aborting an otherwise renderable story.
-     */
-    internal fun normalizeRecurringCharacterPalettes(
-        scenes: List<StorySpecific2DAssetGenerator.SceneBrief>,
-        onDiagnostic: (String) -> Unit = {}
-    ): List<StorySpecific2DAssetGenerator.SceneBrief> {
-        val referenceLayers = scenes.groupBy { it.characterId }.mapValues { (_, group) ->
-            group.first().characterLayers.associateBy { it.layerName }
-        }
-        return scenes.map { scene ->
-            val references = referenceLayers[scene.characterId].orEmpty()
-            val normalizedLayers = scene.characterLayers.map { layer ->
-                val reference = references[layer.layerName] ?: return@map layer
-                // Reused body-part assets must keep identical SVG artwork across scenes.
-                // Pose changes belong in joint tracks, never in the vector asset itself.
-                val canonicalSvg = reference.svgDocument
-                if (canonicalSvg != layer.svgDocument) {
-                    onDiagnostic("[REPAIRED][WARNING] Recurring character ${scene.characterId} scene ${scene.sceneId}: restored ${layer.layerName} SVG geometry and palette to the first appearance for stable asset reuse.")
-                    layer.copy(svgDocument = canonicalSvg)
-                } else layer
-            }
-            scene.copy(characterLayers = normalizedLayers)
-        }
-    }
-
-    private fun svgFillColors(svg: String): Set<String> =
-        Regex("""(?i)\\bfill\\s*=\\s*["']([^"']+)["']""")
-            .findAll(svg).map { it.groupValues[1].trim().lowercase() }
-            .filter { it.isNotBlank() && it != "none" && it != "currentcolor" && !it.startsWith("url(") }
-            .toSet()
 
     internal fun layers(
         array: JSONArray,

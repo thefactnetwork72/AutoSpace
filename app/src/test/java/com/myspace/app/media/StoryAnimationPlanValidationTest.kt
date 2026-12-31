@@ -21,58 +21,6 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
-    fun recurringCharacterPaletteDriftIsRepairedInsteadOfAbortingImport() {
-        val importer = GeminiVisualDesignImporter()
-        val frames = listOf(
-            JointKeyframePlan(0L, NormalizedPoint(0f, 0f), 0f),
-            JointKeyframePlan(500L, NormalizedPoint(0f, 0f), 0f),
-            JointKeyframePlan(1_000L, NormalizedPoint(0f, 0f), 0f)
-        )
-        val joints = JointName.entries
-        fun brief(sceneId: String, handColor: String, handX: Int = 320): StorySpecific2DAssetGenerator.SceneBrief {
-            val layers = joints.mapIndexed { index, joint ->
-                val color = if (joint == JointName.LEFT_HAND) handColor else "#222222"
-                val svg = if (joint == JointName.LEFT_HAND) {
-                    """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><circle cx="$handX" cy="500" r="10" fill="$color"/></svg>"""
-                } else {
-                    """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><line x1="300" y1="400" x2="340" y2="500" stroke="$color" stroke-width="10" fill="none"/></svg>"""
-                }
-                StorySpecific2DAssetGenerator.VectorLayerSpec(
-                    assetId = "$sceneId-${joint.name}", layerName = joint.name, zIndex = index,
-                    pivot = NormalizedPoint(0.5f, 0.5f), svgDocument = svg
-                )
-            }
-            val environment = listOf(StorySpecific2DAssetGenerator.VectorLayerSpec(
-                assetId = "$sceneId-bg", layerName = "BACKGROUND", zIndex = 0,
-                pivot = NormalizedPoint(0.5f, 0.5f),
-                svgDocument = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280" fill="#eeeeee"/></svg>"""
-            ))
-            val tracks = joints.map { joint ->
-                JointTrackPlan("track-${joint.name}", joint, joint.expectedParent, frames)
-            }
-            return StorySpecific2DAssetGenerator.SceneBrief(
-                sceneId = sceneId, durationMs = 1_000L, narration = "", characterId = "Raghav",
-                characterLayers = layers, environmentLayers = environment, props = emptyList(),
-                joints = joints, actionTracks = tracks, contacts = emptyList(),
-                camera = CameraTrackPlan(listOf(
-                    CameraKeyframePlan(0L, NormalizedPoint(0.5f, 0.5f), 1f),
-                    CameraKeyframePlan(1_000L, NormalizedPoint(0.5f, 0.5f), 1f)
-                )), narrationCues = emptyList(), layerTracks = emptyList()
-            )
-        }
-        val diagnostics = mutableListOf<String>()
-        val normalized = importer.normalizeRecurringCharacterPalettes(
-            listOf(brief("1", "#222222"), brief("2", "#ff0000", handX = 340)), diagnostics::add
-        )
-        val handSvg = normalized[1].characterLayers.first { it.layerName == "LEFT_HAND" }.svgDocument
-        val firstHandSvg = normalized[0].characterLayers.first { it.layerName == "LEFT_HAND" }.svgDocument
-        assertEquals(firstHandSvg, handSvg)
-        assertTrue(handSvg.contains("""fill="#222222""""))
-        assertTrue(diagnostics.single().contains("LEFT_HAND"))
-        assertTrue(diagnostics.single().contains("geometry"))
-    }
-
-    @Test
     fun optionalPropWithoutLayerNameIsSkippedDuringStrictImportPreparation() {
         val importer = GeminiVisualDesignImporter()
         val layers = JSONArray().apply {

@@ -1,7 +1,6 @@
 package com.myspace.app.media
 
 import java.io.File
-import java.security.MessageDigest
 
 /**
  * Turns a scene-specific visual brief into immutable local SVG layer assets and a
@@ -62,8 +61,6 @@ class StorySpecific2DAssetGenerator {
         val root = File(outputDirectory, safeSegment(brief.storyId))
         check(root.canonicalFile != outputDirectory.canonicalFile) { "Invalid output directory." }
         check(root.mkdirs() || root.isDirectory) { "Could not create story asset directory." }
-        val assetStore = StoryAssetStore(File(root, "assets"))
-
         val scenePlans = brief.scenes.map { scene ->
             require(scene.durationMs > 0L) { "Scene ${scene.sceneId} has invalid duration." }
             require(scene.canvasWidth > 0 && scene.canvasHeight > 0) {
@@ -89,11 +86,26 @@ class StorySpecific2DAssetGenerator {
 
             val manifest = allSpecs.map { spec ->
                 validateSvg(spec.svgDocument, scene.sceneId, spec.assetId)
-                val stored = assetStore.store(spec.assetId, spec.svgDocument)
+                val checksum = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(spec.svgDocument.toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it) }
+                val assetFile = File(sceneDirectory, "${safeSegment(spec.assetId)}-$checksum.svg")
+                if (!assetFile.isFile || assetFile.readText(Charsets.UTF_8) != spec.svgDocument) {
+                    val temporary = File(sceneDirectory, "${assetFile.name}.tmp")
+                    temporary.writeText(spec.svgDocument, Charsets.UTF_8)
+                    if (assetFile.exists() && !assetFile.delete()) {
+                        temporary.delete()
+                        throw IllegalStateException("Could not replace scene-local vector asset.")
+                    }
+                    if (!temporary.renameTo(assetFile)) {
+                        temporary.delete()
+                        throw IllegalStateException("Could not save scene-local vector asset.")
+                    }
+                }
                 PreparedAssetRef(
                     assetId = spec.assetId,
-                    localPath = stored.file.absolutePath,
-                    contentSha256 = stored.sha256,
+                    localPath = assetFile.absolutePath,
+                    contentSha256 = checksum,
                     mediaType = PreparedMediaType.VECTOR_2D
                 )
             }
@@ -165,18 +177,6 @@ class StorySpecific2DAssetGenerator {
         return safe
     }
 
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            while (true) {
-                val count = input.read(buffer)
-                if (count <= 0) break
-                digest.update(buffer, 0, count)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
 
     companion object {
         const val GENERATOR_VERSION = "story-2d-assets-v1"

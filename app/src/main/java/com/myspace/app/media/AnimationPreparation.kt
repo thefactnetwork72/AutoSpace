@@ -277,7 +277,7 @@ object AnimationPreparation {
             val designPrompt = (scene.subjectDescription.takeIf { it.isNotBlank() }
                 ?: listOf(scene.narration, scene.visualPrompt, scene.actionDescription).joinToString(" ")).lowercase()
             // Repeated subject descriptions resolve to the same visual identity across scenes.
-            val appearanceSeed = StoryAssetIdentity.characterSeed(scene)
+            val appearanceSeed = StoryVisualIdentity.characterSeed(scene)
             // Legacy role-based character library retired; use per-story generated palette values.
             // Build a story-specific appearance during preparation and persist it.
             // The renderer must consume these saved values; it must not choose a new look.
@@ -382,7 +382,7 @@ object AnimationPreparation {
             val preparedEnvironment = PreparedEnvironmentBlueprint(
                 environmentType = environmentType,
                 isNight = isNight,
-                seed = StoryAssetIdentity.environmentSeed(scene.environmentDescription, environmentType, isNight),
+                seed = StoryVisualIdentity.environmentSeed(scene.environmentDescription, environmentType, isNight),
                 sourceDescription = stableEnvironmentDescription
             )
 
