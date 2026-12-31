@@ -164,9 +164,9 @@ class Prepared2DFrameRenderer {
                     // Keep the prop's rotation pivot independent from its grip point.
                     // Contact aligns the authored contactAnchor (or legacy pivot) to the
                     // hand target, so the visual centre is never forced into the hand.
-                    val objectContacts = scene.contacts.filter {
-                        it.objectAssetId == layer.assetId && it.contactType != ContactType.STEP_ON
-                    }
+                    val objectContacts = propMotionContacts(
+                        scene.contacts.filter { it.objectAssetId == layer.assetId }
+                    )
                     val objectPosition = applyPropContact(animatedContactAnchor, objectContacts, timeMs)
                     val translation = contactAnchorTranslation(animatedContactAnchor, objectPosition)
                     canvas.translate(
@@ -1105,7 +1105,7 @@ class Prepared2DFrameRenderer {
         return restRotation + bend
     }
 
-    private fun applyJointContact(
+    internal fun applyJointContact(
         scene: SceneAnimationPlan,
         pose: Pose,
         track: JointTrackPlan,
@@ -1155,6 +1155,14 @@ class Prepared2DFrameRenderer {
             )
         }
 
+        if (latest?.contactType == ContactType.TOUCH) {
+            // TOUCH is a brief reach/tap, not a persistent grip. Hold the authored
+            // contact point at the event, then smoothly return to the authored pose.
+            val touched = localContactPosition(latest.targetPoint, latest.timeMs)
+            val progress = ((timeMs - latest.timeMs).toFloat() / approachMs).coerceIn(0f, 1f)
+            return pose.copy(position = blend(touched, pose.position, progress))
+        }
+
         if (latest?.contactType == ContactType.RELEASE) {
             val releaseTarget = localContactPosition(latest.targetPoint, latest.timeMs)
             val progress = ((timeMs - latest.timeMs).toFloat() / approachMs).coerceIn(0f, 1f)
@@ -1196,6 +1204,9 @@ class Prepared2DFrameRenderer {
         }
         return pose
     }
+
+    internal fun propMotionContacts(events: List<ObjectContactPlan>): List<ObjectContactPlan> =
+        events.filter { it.contactType != ContactType.STEP_ON && it.contactType != ContactType.TOUCH }
 
     private fun applyPropContact(
         originalPosition: NormalizedPoint,

@@ -1575,6 +1575,49 @@ class StoryAnimationPlanValidationTest {
         assertTrue(diagnostics.single().contains("corrected"))
     }
 
+    @Test
+    fun touchContactReturnsHandToAuthoredPoseInsteadOfHoldingTheProp() {
+        val renderer = Prepared2DFrameRenderer()
+        val scene = validScene()
+        val track = scene.actionTracks.single { it.joint == JointName.RIGHT_HAND }
+        val authored = JointKeyframePlan(
+            1_000L, NormalizedPoint(0.5f, 0.5f), 0f
+        )
+        val pose = Prepared2DFrameRenderer.Pose(
+            authored.position, authored.rotationDegrees, authored.scaleX, authored.scaleY
+        )
+        val contact = ObjectContactPlan(
+            characterJoint = JointName.RIGHT_HAND,
+            objectAssetId = "interactive-box",
+            timeMs = 100L,
+            targetPoint = NormalizedPoint(0.7f, 0.5f),
+            contactType = ContactType.TOUCH
+        )
+
+        val atTouch = renderer.applyJointContact(
+            scene, pose, track, JointName.RIGHT_HAND, listOf(contact), 100L
+        )
+        val afterTouch = renderer.applyJointContact(
+            scene, pose, track, JointName.RIGHT_HAND, listOf(contact), 500L
+        )
+
+        assertEquals(0.7f, atTouch.position.x, 0.0001f)
+        assertEquals(0.5f, afterTouch.position.x, 0.0001f)
+    }
+
+    @Test
+    fun touchContactDoesNotDragOrRepositionTheProp() {
+        val renderer = Prepared2DFrameRenderer()
+        val touch = ObjectContactPlan(
+            JointName.RIGHT_HAND, "box", 100L,
+            NormalizedPoint(0.7f, 0.5f), ContactType.TOUCH
+        )
+        val hold = touch.copy(timeMs = 200L, contactType = ContactType.HOLD)
+        val release = touch.copy(timeMs = 300L, contactType = ContactType.RELEASE)
+
+        assertEquals(listOf(hold, release), renderer.propMotionContacts(listOf(touch, hold, release)))
+    }
+
     private fun rendererFixture(source: SceneAnimationPlan): Pair<SceneAnimationPlan, Map<String, File>> {
         val root = Files.createTempDirectory("prepared-scene-assets").toFile()
         val allLayers = source.character.layers + source.environment + source.props
