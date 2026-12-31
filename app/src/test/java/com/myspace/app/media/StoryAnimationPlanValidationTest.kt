@@ -67,10 +67,13 @@ class StoryAnimationPlanValidationTest {
             sceneId = "1",
             onDiagnostic = diagnostics::add
         )
-        assertTrue(parsed.isEmpty())
-        assertEquals(2, diagnostics.size)
-        assertTrue(diagnostics.all { it.contains("was skipped") })
-        assertTrue(diagnostics.any { it.contains("ROOT track keyframe 1") })
+        // ROOT positions are absolute canvas coordinates and must be skipped
+        // when outside the frame. Child-joint positions are signed local offsets,
+        // so the same negative Y value is valid for PELVIS and must be retained.
+        assertEquals(listOf(JointName.PELVIS), parsed.map { it.joint })
+        assertEquals(1, diagnostics.size)
+        assertTrue(diagnostics.single().contains("was skipped"))
+        assertTrue(diagnostics.single().contains("ROOT track keyframe 1"))
     }
 
     @Test
