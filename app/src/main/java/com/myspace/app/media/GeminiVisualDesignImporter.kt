@@ -335,7 +335,7 @@ class GeminiVisualDesignImporter(
 
     private fun normalizeSvgPalette(svg: String, referenceSvg: String): String {
         fun colors(source: String, attribute: String): List<String> =
-            Regex("""(?i)\\b$attribute\\s*=\\s*["']([^"']+)["']""")
+            Regex("""(?i)\b$attribute\s*=\s*["']([^"']+)["']""")
                 .findAll(source)
                 .map { it.groupValues[1].trim() }
                 .filter { value ->
@@ -355,7 +355,7 @@ class GeminiVisualDesignImporter(
                 current to referenceColors[index.coerceAtMost(referenceColors.lastIndex)]
             }.toMap()
             replacements.forEach { (current, canonical) ->
-                result = Regex("""(?i)(\\b$attribute\\s*=\\s*["'])${Regex.escape(current)}(["'])""")
+                result = Regex("""(?i)(\b$attribute\s*=\s*["'])${Regex.escape(current)}(["'])""")
                     .replace(result) { match -> match.groupValues[1] + canonical + match.groupValues[2] }
             }
         }
