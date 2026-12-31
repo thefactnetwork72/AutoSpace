@@ -28,7 +28,7 @@ class Gemini2DVisualDesignerJsonExtractionTest {
     @Test
     fun repairsEscapedPropertyQuoteOutsideAJsonString() {
         val source = """{"pivot":{"x":0.23,\"y":0.5}}"""
-        val normalized = Gemini2DVisualDesigner.normalizeGeminiJson(source)
+        val normalized = designer.normalizeGeminiJson(source)
         val parsed = JSONObject(normalized)
         assertEquals(0.23, parsed.getJSONObject("pivot").getDouble("x"), 0.0001)
         assertEquals(0.5, parsed.getJSONObject("pivot").getDouble("y"), 0.0001)
