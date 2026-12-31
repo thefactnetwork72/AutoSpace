@@ -1135,6 +1135,52 @@ class StoryAnimationPlanValidationTest {
     }
 
     @Test
+    fun malformedNarrationCueIsReplacedByExactSourceTextWithoutInventingMotion() {
+        val importer = GeminiVisualDesignImporter()
+        val frames = listOf(
+            JointKeyframePlan(0L, NormalizedPoint(0f, 0f), 0f),
+            JointKeyframePlan(500L, NormalizedPoint(0.1f, 0f), 0f),
+            JointKeyframePlan(1_000L, NormalizedPoint(0.1f, 0f), 0f)
+        )
+        val moving = JointTrackPlan("root", JointName.ROOT, null, frames)
+        val neutral = JointTrackPlan(
+            "head", JointName.HEAD, JointName.NECK,
+            frames.map { it.copy(position = NormalizedPoint(0f, 0f)) }
+        )
+        val source = "कुणाल मिट्टी की लोई उठाता है।"
+        val malformed = listOf(NarrationCuePlan(0L, 1_000L, "कुणाल मिट्टी उठाता है", listOf("missing")))
+        val (aligned, repaired) = importer.alignNarrationCuesToSource(
+            source, 1_000L, malformed, listOf(moving, neutral)
+        )
+
+        assertTrue(repaired)
+        assertEquals(1, aligned.size)
+        assertEquals(source, aligned.single().text)
+        assertEquals(listOf("root"), aligned.single().relatedActionTrackIds)
+    }
+
+    @Test
+    fun exactNarrationCueForNeutralSceneHasNoInventedActionTrackLinks() {
+        val importer = GeminiVisualDesignImporter()
+        val neutralFrames = listOf(
+            JointKeyframePlan(0L, NormalizedPoint(0f, 0f), 0f),
+            JointKeyframePlan(500L, NormalizedPoint(0f, 0f), 0f),
+            JointKeyframePlan(1_000L, NormalizedPoint(0f, 0f), 0f)
+        )
+        val neutralRoot = JointTrackPlan("root", JointName.ROOT, null, neutralFrames)
+        val (aligned, repaired) = importer.alignNarrationCuesToSource(
+            "वह थका हुआ दिखाई देता है।",
+            1_000L,
+            listOf(NarrationCuePlan(0L, 1_000L, "वह धीरे चलता है", listOf("root"))),
+            listOf(neutralRoot)
+        )
+
+        assertTrue(repaired)
+        assertEquals("वह थका हुआ दिखाई देता है।", aligned.single().text)
+        assertTrue(aligned.single().relatedActionTrackIds.isEmpty())
+    }
+
+    @Test
     fun narrationCuesMustMatchVerbatimNarrationInTheSameOrder() {
         val importer = GeminiVisualDesignImporter()
         val cues = listOf(

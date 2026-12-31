@@ -254,17 +254,19 @@ class GeminiVisualDesignImporter(
                 // and discard only unknown optional links; strict imports still reject them.
                 val cues = if (allowPartialAnimation) {
                     sanitizePreviewNarrationCues(parsedCues, trackIds)
-                } else parsedCues
+                } else {
+                    val (aligned, repaired) = alignNarrationCuesToSource(
+                        source.narration, duration, parsedCues, tracks
+                    )
+                    if (repaired) {
+                        onDiagnostic("[REPAIRED][WARNING] Scene ${source.id}: narration cue text/order was replaced with the exact source narration; only authored moving tracks remain linked.")
+                    }
+                    aligned
+                }
                 require(cues.all { cue ->
                     cue.text.isNotBlank() && cue.relatedActionTrackIds.all { it in trackIds }
                 }) {
                     "Scene ${source.id} has a narration cue with empty text or an unknown action track."
-                }
-                if (!allowPartialAnimation) {
-                    val alignmentErrors = validateNarrationCueAlignment(source.narration, cues)
-                    require(alignmentErrors.isEmpty()) {
-                        "Scene ${source.id} narration-to-animation alignment failed: ${alignmentErrors.joinToString("; ")}"
-                    }
                 }
                 StorySpecific2DAssetGenerator.SceneBrief(
                     sceneId = source.id.toString(),
@@ -963,6 +965,33 @@ class GeminiVisualDesignImporter(
      * Cue text must be copied verbatim and in the same order; paraphrased or
      * reordered cues can otherwise make a correct animation play at the wrong line.
      */
+    internal fun alignNarrationCuesToSource(
+        narration: String,
+        duration: Long,
+        cues: List<NarrationCuePlan>,
+        tracks: List<JointTrackPlan>
+    ): Pair<List<NarrationCuePlan>, Boolean> {
+        val validTrackIds = tracks.map { it.trackId }.toSet()
+        val cueReferencesAreValid = cues.all { cue ->
+            cue.text.isNotBlank() && cue.relatedActionTrackIds.all { it in validTrackIds }
+        }
+        if (cueReferencesAreValid && validateNarrationCueAlignment(narration, cues).isEmpty()) {
+            return cues to false
+        }
+
+        // Narration is the source of truth. If Gemini paraphrases or reorders cue
+        // text, replace only the timing labels with one exact source-text cue.
+        // Link only tracks that contain authored movement; never create motion.
+        val movingTrackIds = tracks.filter { track ->
+            track.keyframes.zipWithNext().any { (first, second) ->
+                kotlin.math.abs(first.position.x - second.position.x) > 0.0001f ||
+                    kotlin.math.abs(first.position.y - second.position.y) > 0.0001f ||
+                    kotlin.math.abs(first.rotationDegrees - second.rotationDegrees) > 0.0001f
+            }
+        }.map { it.trackId }
+        return listOf(NarrationCuePlan(0L, duration, narration, movingTrackIds)) to true
+    }
+
     internal fun validateNarrationCueAlignment(
         narration: String,
         cues: List<NarrationCuePlan>
