@@ -2,13 +2,9 @@ package com.myspace.app.ui
 
 import android.app.Application
 import android.net.Uri
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import androidx.lifecycle.AndroidViewModel
-import androidx.annotation.OptIn
-import androidx.media3.common.util.UnstableApi
 import androidx.lifecycle.viewModelScope
 import androidx.work.Data
 import androidx.work.OneTimeWorkRequestBuilder
@@ -19,7 +15,6 @@ import com.myspace.app.data.repository.StoryRepository
 import com.myspace.app.data.settings.UserSettings
 import com.myspace.app.domain.GenerationStep
 import com.myspace.app.domain.AudioLanguage
-import com.myspace.app.domain.Scene
 import com.myspace.app.domain.StoryProject
 import com.myspace.app.domain.StoryType
 import com.myspace.app.domain.VideoRatio
@@ -244,7 +239,7 @@ class MainViewModel @Inject constructor(
             val workManager = WorkManager.getInstance(app)
             addDiagnostic("[WARNING][RENDER] Persistent render worker queued: ${request.id}.")
             _state.value = _state.value.copy(progressMessage = "Render job queued; waiting for Android to start it.")
-            workManager.enqueue(request).result.get()
+            workManager.enqueue(request)
             val completed = workManager.getWorkInfoByIdFlow(request.id).first { info ->
                 info != null && info.state.isFinished
             } ?: throw IllegalStateException("Render worker status could not be read.")
