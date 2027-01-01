@@ -255,10 +255,10 @@ class MainViewModel @Inject constructor(
                 .setInputData(input)
                 .build()
             val workManager = WorkManager.getInstance(app)
-            renderPreferences(app).edit().putString(PREF_RENDER_WORK_ID, request.id.toString()).apply()
             addDiagnostic("[WARNING][RENDER] Persistent render worker queued: ${request.id}.")
             _state.value = _state.value.copy(progressMessage = "Render job queued; waiting for Android to start it.")
             workManager.enqueue(request)
+            renderPreferences(app).edit().putString(PREF_RENDER_WORK_ID, request.id.toString()).apply()
             awaitRenderCompletion(workManager, request.id, project)
         }.onFailure { error ->
             if (error is CancellationException) throw error
