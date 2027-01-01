@@ -311,8 +311,8 @@ class MainViewModel @Inject constructor(
         runCatching {
             awaitRenderCompletion(WorkManager.getInstance(app), id, project)
         }.onFailure { error ->
-            preferences.edit().remove(PREF_RENDER_WORK_ID).apply()
             if (error is CancellationException) throw error
+            preferences.edit().remove(PREF_RENDER_WORK_ID).apply()
             val detail = diagnosticMessage(error)
             _state.value = _state.value.copy(
                 rendering = false,
