@@ -192,7 +192,7 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    @OptIn(UnstableApi::class)
+    @UnstableApi
     fun renderVideo() = viewModelScope.launch {
         val project = _state.value.project ?: run {
             addDiagnostic("[ERROR][RENDER] Render request ignored because no generated story is available.")
