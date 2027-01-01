@@ -23,17 +23,10 @@ class StorySceneAssetIsolationTest {
                     svgDocument = svg
                 )
             }
-            val background = StorySpecific2DAssetGenerator.VectorLayerSpec(
-                assetId = "background",
-                layerName = "BACKGROUND",
-                zIndex = 0,
-                pivot = NormalizedPoint(0.5f, 0.5f),
-                svgDocument = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><rect width="720" height="1280" fill="#eeeeee"/></svg>"""
-            )
             return StorySpecific2DAssetGenerator.SceneBrief(
                 sceneId = id, durationMs = 1_000L, narration = "A character moves.",
                 characterId = "same-character", characterLayers = characterLayers,
-                environmentLayers = listOf(background), props = emptyList(), joints = joints,
+                props = emptyList(), joints = joints,
                 actionTracks = joints.map { JointTrackPlan("track-${it.name}", it, it.expectedParent, frames) },
                 contacts = emptyList(),
                 camera = CameraTrackPlan(listOf(
