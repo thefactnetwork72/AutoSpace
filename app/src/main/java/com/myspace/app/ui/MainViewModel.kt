@@ -72,6 +72,7 @@ class MainViewModel @Inject constructor(
     val state: StateFlow<MainUiState> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch { restoreRenderSession() }
         viewModelScope.launch {
             repository.savedStories.collectLatest { _state.value = _state.value.copy(saved = it) }
         }
@@ -233,6 +234,14 @@ class MainViewModel @Inject constructor(
             check(scenesFile.isFile && scenesFile.length() > 0L) {
                 "Could not save scene data for the render worker."
             }
+            val projectFile = File(renderInputDirectory, "project.json")
+            projectFile.writeText(Json.encodeToString(project), Charsets.UTF_8)
+            check(projectFile.isFile && projectFile.length() > 0L) {
+                "Could not save project state for render recovery."
+            }
+            renderPreferences(app).edit()
+                .putString(PREF_RENDER_PROJECT_PATH, projectFile.absolutePath)
+                .apply()
             val input = Data.Builder()
                 .putString(RenderWorker.KEY_SCENES_PATH, scenesFile.absolutePath)
                 .putString(RenderWorker.KEY_ANIMATION_PLAN_PATH, planPath)
@@ -246,38 +255,14 @@ class MainViewModel @Inject constructor(
                 .setInputData(input)
                 .build()
             val workManager = WorkManager.getInstance(app)
+            renderPreferences(app).edit().putString(PREF_RENDER_WORK_ID, request.id.toString()).apply()
             addDiagnostic("[WARNING][RENDER] Persistent render worker queued: ${request.id}.")
             _state.value = _state.value.copy(progressMessage = "Render job queued; waiting for Android to start it.")
             workManager.enqueue(request)
-            val completed = workManager.getWorkInfoByIdFlow(request.id).first { info ->
-                info != null && info.state.isFinished
-            } ?: throw IllegalStateException("Render worker status could not be read.")
-            when (completed.state) {
-                WorkInfo.State.SUCCEEDED -> {
-                    val outputPath = completed.outputData.getString(RenderWorker.KEY_OUTPUT)
-                        ?: throw IllegalStateException("Render worker succeeded without an output path.")
-                    val rendered = File(outputPath)
-                    check(rendered.isFile && rendered.length() > 0L) {
-                        "Render worker reported success, but the MP4 is missing or empty."
-                    }
-                    _state.value = _state.value.copy(
-                        project = project.copy(videoPath = rendered.absolutePath),
-                        rendering = false,
-                        step = GenerationStep.COMPLETE,
-                        error = null,
-                        progressMessage = "Story-specific 2D animation video ready."
-                    )
-                }
-                WorkInfo.State.FAILED -> {
-                    val detail = completed.outputData.getString(RenderWorker.KEY_ERROR)
-                        ?: "Render worker failed without an error message."
-                    throw IllegalStateException(detail)
-                }
-                WorkInfo.State.CANCELLED -> throw CancellationException("Video render was cancelled by Android.")
-                else -> throw IllegalStateException("Render worker ended in unexpected state: ${completed.state}.")
-            }
+            awaitRenderCompletion(workManager, request.id, project)
         }.onFailure { error ->
             if (error is CancellationException) throw error
+            renderPreferences(app).edit().remove(PREF_RENDER_WORK_ID).apply()
             val detail = diagnosticMessage(error)
             _state.value = _state.value.copy(
                 rendering = false,
@@ -286,6 +271,96 @@ class MainViewModel @Inject constructor(
                 progressMessage = "Persistent 2D render failed."
             )
             addDiagnostic("[ERROR][RENDER] " + detail)
+        }
+    }
+
+    private fun renderPreferences(app: Application) =
+        app.getSharedPreferences(PREF_RENDER_SESSION, Application.MODE_PRIVATE)
+
+    private suspend fun restoreRenderSession() {
+        val app = getApplication<Application>()
+        val preferences = renderPreferences(app)
+        val projectFile = preferences.getString(PREF_RENDER_PROJECT_PATH, null)?.let(::File)
+        val project = runCatching {
+            projectFile?.takeIf { it.isFile && it.length() > 0L }?.readText(Charsets.UTF_8)
+                ?.let { Json.decodeFromString<StoryProject>(it) }
+        }.getOrNull()
+        if (project == null) {
+            preferences.edit().remove(PREF_RENDER_WORK_ID).remove(PREF_RENDER_PROJECT_PATH).apply()
+            return
+        }
+        _state.value = _state.value.copy(
+            project = project,
+            rendering = false,
+            step = GenerationStep.COMPLETE,
+            error = null,
+            progressMessage = if (project.videoPath?.let(::File)?.isFile == true)
+                "Restored previously rendered video."
+            else "Restored story; render can be retried."
+        )
+        val workId = preferences.getString(PREF_RENDER_WORK_ID, null) ?: return
+        val id = runCatching { java.util.UUID.fromString(workId) }.getOrNull() ?: run {
+            preferences.edit().remove(PREF_RENDER_WORK_ID).apply()
+            return
+        }
+        _state.value = _state.value.copy(
+            rendering = true,
+            step = GenerationStep.RENDERING,
+            progressMessage = "Reconnecting to the active render job…"
+        )
+        runCatching {
+            awaitRenderCompletion(WorkManager.getInstance(app), id, project)
+        }.onFailure { error ->
+            preferences.edit().remove(PREF_RENDER_WORK_ID).apply()
+            if (error is CancellationException) throw error
+            val detail = diagnosticMessage(error)
+            _state.value = _state.value.copy(
+                rendering = false,
+                step = GenerationStep.ERROR,
+                error = detail,
+                progressMessage = "Recovered render job failed."
+            )
+            addDiagnostic("[ERROR][RENDER] Recovered job: " + detail)
+        }
+    }
+
+    private suspend fun awaitRenderCompletion(
+        workManager: WorkManager,
+        workId: java.util.UUID,
+        project: StoryProject
+    ) {
+        val completed = workManager.getWorkInfoByIdFlow(workId).first { info ->
+            info != null && info.state.isFinished
+        } ?: throw IllegalStateException("Render worker status could not be read.")
+        when (completed.state) {
+            WorkInfo.State.SUCCEEDED -> {
+                val outputPath = completed.outputData.getString(RenderWorker.KEY_OUTPUT)
+                    ?: throw IllegalStateException("Render worker succeeded without an output path.")
+                val rendered = File(outputPath)
+                check(rendered.isFile && rendered.length() > 0L) {
+                    "Render worker reported success, but the MP4 is missing or empty."
+                }
+                val completedProject = project.copy(videoPath = rendered.absolutePath)
+                val app = getApplication<Application>()
+                renderPreferences(app).getString(PREF_RENDER_PROJECT_PATH, null)?.let { path ->
+                    runCatching { File(path).writeText(Json.encodeToString(completedProject), Charsets.UTF_8) }
+                }
+                renderPreferences(app).edit().remove(PREF_RENDER_WORK_ID).apply()
+                _state.value = _state.value.copy(
+                    project = completedProject,
+                    rendering = false,
+                    step = GenerationStep.COMPLETE,
+                    error = null,
+                    progressMessage = "Story-specific 2D animation video ready."
+                )
+            }
+            WorkInfo.State.FAILED -> {
+                val detail = completed.outputData.getString(RenderWorker.KEY_ERROR)
+                    ?: "Render worker failed without an error message."
+                throw IllegalStateException(detail)
+            }
+            WorkInfo.State.CANCELLED -> throw CancellationException("Video render was cancelled by Android.")
+            else -> throw IllegalStateException("Render worker ended in unexpected state: ${completed.state}.")
         }
     }
 
@@ -313,4 +388,10 @@ class MainViewModel @Inject constructor(
         .take(5000)
 
     fun clearError() { _state.value = _state.value.copy(error = null) }
+
+    companion object {
+        private const val PREF_RENDER_SESSION = "autospace_render_session"
+        private const val PREF_RENDER_WORK_ID = "render_work_id"
+        private const val PREF_RENDER_PROJECT_PATH = "render_project_path"
+    }
 }
