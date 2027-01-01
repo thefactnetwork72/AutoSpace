@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.Data
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.WorkInfo
 import com.myspace.app.data.local.StoryEntity
 import com.myspace.app.data.repository.StoryRepository
 import com.myspace.app.data.settings.UserSettings
@@ -25,8 +26,7 @@ import com.myspace.app.domain.VideoRatio
 import com.myspace.app.domain.VideoFrameRate
 import com.myspace.app.domain.VideoQuality
 import com.myspace.app.media.RenderWorker
-import com.myspace.app.media.VideoRenderer
-import com.myspace.app.media.NarrationGenerator
+import kotlinx.coroutines.flow.first
 import com.myspace.app.media.DiagnosticLogStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -195,61 +195,93 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    @OptIn(markerClass = [UnstableApi::class])
     fun renderVideo() = viewModelScope.launch {
-        val project = _state.value.project ?: return@launch
+        val project = _state.value.project ?: run {
+            addDiagnostic("[ERROR][RENDER] Render request ignored because no generated story is available.")
+            return@launch
+        }
+        if (_state.value.rendering) return@launch
         val planPath = project.visualDesignPath
-        if (planPath.isNullOrBlank() || !File(planPath).isFile) {
-            val message = "Saved story-specific 2D animation plan is missing. Generate the story again."
+        if (planPath.isNullOrBlank() || !File(planPath).isFile || File(planPath).length() <= 0L) {
+            val message = "Saved story-specific 2D animation plan is missing or empty. Generate the story again."
             _state.value = _state.value.copy(
                 rendering = false,
                 step = GenerationStep.ERROR,
                 error = message,
                 progressMessage = "Animation package validation failed."
             )
-            addDiagnostic("RENDER BLOCKED: " + message)
+            addDiagnostic("[ERROR][RENDER] " + message)
             return@launch
         }
         _state.value = _state.value.copy(
             rendering = true,
             step = GenerationStep.RENDERING,
             error = null,
-            progressMessage = "Rendering saved 2D character, environment and action layers…"
+            progressMessage = "Queueing persistent 2D video render…"
         )
         val app = getApplication<Application>()
-        val outputDirectory = app.getExternalFilesDir("Movies") ?: File(app.filesDir, "Movies")
         runCatching {
-            check(outputDirectory.mkdirs() || outputDirectory.isDirectory) {
-                "Could not create the video output folder."
+            require(project.scenes.size in 8..10) {
+                "Renderer requires 8–10 scenes; received ${project.scenes.size}."
             }
-            val output = File(outputDirectory, "AutoSpace_${System.currentTimeMillis()}.mp4")
-            VideoRenderer(NarrationGenerator()).render(
-                context = app,
-                scenes = project.scenes,
-                output = output,
-                ratio = _state.value.ratio.label,
-                language = _state.value.audioLanguage,
-                frameRate = _state.value.frameRate.fps,
-                quality = _state.value.videoQuality.shortSide,
-                logoFile = _state.value.customLogoPath?.let(::File)?.takeIf { it.isFile && it.length() > 0L },
-                preparedPlanFile = File(planPath),
-                onDiagnostic = ::addDiagnostic
-            )
-        }.onSuccess { rendered ->
-            _state.value = _state.value.copy(
-                project = project.copy(videoPath = rendered.absolutePath),
-                rendering = false,
-                step = GenerationStep.COMPLETE,
-                progressMessage = "Story-specific 2D animation video ready."
-            )
+            val scenesFile = File(app.cacheDir, "render_scenes_${System.currentTimeMillis()}.json")
+            scenesFile.writeText(Json.encodeToString(project.scenes), Charsets.UTF_8)
+            check(scenesFile.isFile && scenesFile.length() > 0L) {
+                "Could not save scene data for the render worker."
+            }
+            val input = Data.Builder()
+                .putString(RenderWorker.KEY_SCENES_PATH, scenesFile.absolutePath)
+                .putString(RenderWorker.KEY_ANIMATION_PLAN_PATH, planPath)
+                .putString(RenderWorker.KEY_RATIO, _state.value.ratio.label)
+                .putString(RenderWorker.KEY_AUDIO_LANGUAGE, _state.value.audioLanguage.name)
+                .putInt(RenderWorker.KEY_FRAME_RATE, _state.value.frameRate.fps)
+                .putInt(RenderWorker.KEY_VIDEO_QUALITY, _state.value.videoQuality.shortSide)
+                .putString(RenderWorker.KEY_LOGO_PATH, _state.value.customLogoPath)
+                .build()
+            val request = OneTimeWorkRequestBuilder<RenderWorker>()
+                .setInputData(input)
+                .build()
+            val workManager = WorkManager.getInstance(app)
+            addDiagnostic("[WARNING][RENDER] Persistent render worker queued: ${request.id}.")
+            _state.value = _state.value.copy(progressMessage = "Render job queued; waiting for Android to start it.")
+            workManager.enqueue(request).result.get()
+            val completed = workManager.getWorkInfoByIdFlow(request.id).first { info ->
+                info != null && info.state.isFinished
+            } ?: throw IllegalStateException("Render worker status could not be read.")
+            when (completed.state) {
+                WorkInfo.State.SUCCEEDED -> {
+                    val outputPath = completed.outputData.getString(RenderWorker.KEY_OUTPUT)
+                        ?: throw IllegalStateException("Render worker succeeded without an output path.")
+                    val rendered = File(outputPath)
+                    check(rendered.isFile && rendered.length() > 0L) {
+                        "Render worker reported success, but the MP4 is missing or empty."
+                    }
+                    _state.value = _state.value.copy(
+                        project = project.copy(videoPath = rendered.absolutePath),
+                        rendering = false,
+                        step = GenerationStep.COMPLETE,
+                        error = null,
+                        progressMessage = "Story-specific 2D animation video ready."
+                    )
+                }
+                WorkInfo.State.FAILED -> {
+                    val detail = completed.outputData.getString(RenderWorker.KEY_ERROR)
+                        ?: "Render worker failed without an error message."
+                    throw IllegalStateException(detail)
+                }
+                WorkInfo.State.CANCELLED -> throw CancellationException("Video render was cancelled by Android.")
+                else -> throw IllegalStateException("Render worker ended in unexpected state: ${completed.state}.")
+            }
         }.onFailure { error ->
+            if (error is CancellationException) throw error
+            val detail = diagnosticMessage(error)
             _state.value = _state.value.copy(
                 rendering = false,
                 step = GenerationStep.ERROR,
-                error = diagnosticMessage(error),
-                progressMessage = "Prepared 2D render failed."
+                error = detail,
+                progressMessage = "Persistent 2D render failed."
             )
-            addDiagnostic("RENDER ERROR: " + diagnosticMessage(error))
+            addDiagnostic("[ERROR][RENDER] " + detail)
         }
     }
 
