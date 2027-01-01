@@ -61,6 +61,7 @@ data class MainUiState(
     val saving: Boolean = false
 )
 
+@androidx.media3.common.util.UnstableApi
 @HiltViewModel
 class MainViewModel @Inject constructor(
     application: Application,
