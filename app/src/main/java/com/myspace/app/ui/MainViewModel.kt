@@ -324,6 +324,7 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    @androidx.media3.common.util.UnstableApi
     private suspend fun awaitRenderCompletion(
         workManager: WorkManager,
         workId: java.util.UUID,
