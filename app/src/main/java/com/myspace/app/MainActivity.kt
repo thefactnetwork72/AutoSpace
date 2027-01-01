@@ -68,6 +68,7 @@ private suspend fun fetchRequiredPasscode(): String? = withContext(Dispatchers.I
 }
 
 @AndroidEntryPoint
+@androidx.media3.common.util.UnstableApi
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
