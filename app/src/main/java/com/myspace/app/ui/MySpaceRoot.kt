@@ -112,6 +112,7 @@ private fun isVersionNewer(remote: String, current: String): Boolean {
 private enum class Page { MAIN, SETTINGS, ABOUT }
 
 @OptIn(ExperimentalMaterial3Api::class)
+@androidx.media3.common.util.UnstableApi
 @Composable
 fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
