@@ -298,6 +298,7 @@ fun MySpaceRoot(viewModel: MainViewModel, onExit: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@androidx.media3.common.util.UnstableApi
 private fun GenerateScreen(
     state: MainUiState,
     viewModel: MainViewModel,
@@ -424,6 +425,7 @@ private fun GenerateScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@androidx.media3.common.util.UnstableApi
 private fun ResultScreen(state: MainUiState, viewModel: MainViewModel, onShare: (String) -> Unit) {
     val context = LocalContext.current
     var showDiagnostics by remember { mutableStateOf(false) }

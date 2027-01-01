@@ -158,6 +158,7 @@ class MainViewModel @Inject constructor(
 
 
 
+    @UnstableApi
     fun generate() = viewModelScope.launch {
         if (_state.value.rendering || _state.value.step in listOf(GenerationStep.WRITING, GenerationStep.SCENES, GenerationStep.IMAGES)) return@launch
         if (settings.getApiKey() == null) {
