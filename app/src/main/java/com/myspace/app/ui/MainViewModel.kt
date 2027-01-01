@@ -277,6 +277,7 @@ class MainViewModel @Inject constructor(
     private fun renderPreferences(app: Application) =
         app.getSharedPreferences(PREF_RENDER_SESSION, Application.MODE_PRIVATE)
 
+    @UnstableApi
     private suspend fun restoreRenderSession() {
         val app = getApplication<Application>()
         val preferences = renderPreferences(app)
