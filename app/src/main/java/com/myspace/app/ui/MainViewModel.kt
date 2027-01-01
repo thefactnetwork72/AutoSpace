@@ -223,7 +223,12 @@ class MainViewModel @Inject constructor(
             require(project.scenes.size in 8..10) {
                 "Renderer requires 8–10 scenes; received ${project.scenes.size}."
             }
-            val scenesFile = File(app.cacheDir, "render_scenes_${System.currentTimeMillis()}.json")
+            // WorkManager jobs can outlive the app process. Keep their input outside
+            // cacheDir so Android cache eviction cannot delete scene data before the worker reads it.
+            val renderInputDirectory = File(app.filesDir, "render_jobs/${java.util.UUID.randomUUID()}").apply {
+                check(mkdirs() || isDirectory) { "Could not create durable render input storage." }
+            }
+            val scenesFile = File(renderInputDirectory, "scenes.json")
             scenesFile.writeText(Json.encodeToString(project.scenes), Charsets.UTF_8)
             check(scenesFile.isFile && scenesFile.length() > 0L) {
                 "Could not save scene data for the render worker."
