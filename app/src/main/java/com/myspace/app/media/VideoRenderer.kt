@@ -31,6 +31,8 @@ import java.io.FileOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import android.graphics.Color
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.max
@@ -142,6 +144,8 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
                     transformer.start(composition, output.absolutePath)
                 }
             }
+            withContext(Dispatchers.IO) { verifyExportedMp4(result) }
+            onDiagnostic("MP4 validation passed: video and audio tracks are readable.")
             exportSucceeded = true
             return result
         } catch (error: Throwable) {
@@ -151,6 +155,39 @@ class VideoRenderer @Inject constructor(private val narrationGenerator: Narratio
             audio.delete()
             visualClips.firstOrNull()?.file?.parentFile?.parentFile?.deleteRecursively()
             if (!exportSucceeded) output.delete()
+        }
+    }
+
+    /**
+     * A non-empty file is not necessarily a playable MP4. Re-open the completed
+     * export with Android's demuxer and require readable video and audio tracks.
+     */
+    private fun verifyExportedMp4(file: File) {
+        check(file.isFile && file.length() > 0L) {
+            "Video export did not create a non-empty MP4 file."
+        }
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            var hasVideo = false
+            var hasAudio = false
+            var hasDuration = false
+            for (index in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(index)
+                val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+                if (mime.startsWith("video/")) hasVideo = true
+                if (mime.startsWith("audio/")) hasAudio = true
+                if (format.containsKey(MediaFormat.KEY_DURATION) &&
+                    format.getLong(MediaFormat.KEY_DURATION) > 0L
+                ) {
+                    hasDuration = true
+                }
+            }
+            check(hasVideo) { "Exported MP4 has no readable video track." }
+            check(hasAudio) { "Exported MP4 has no readable audio track." }
+            check(hasDuration) { "Exported MP4 has no valid media duration." }
+        } finally {
+            extractor.release()
         }
     }
 

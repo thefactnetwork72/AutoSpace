@@ -23,8 +23,8 @@ import androidx.media3.common.util.UnstableApi
 class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         return try {
-            // WorkManager Data is limited to 10 KB. Scene descriptions/prompts are stored
-            // in app cache and only the path is passed to this worker.
+            // WorkManager Data is limited to 10 KB. Keep scene JSON in durable app
+            // filesDir storage and pass only its path to this worker.
             val scenesFilePath = inputData.getString(KEY_SCENES_PATH)
             val json = if (!scenesFilePath.isNullOrBlank()) {
                 val scenesFile = File(scenesFilePath)
@@ -73,7 +73,7 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
             if (!movieDirectory.exists() && !movieDirectory.mkdirs()) {
                 throw IllegalStateException("Could not create the video output folder.")
             }
-            val output = File(movieDirectory, "AutoSpace_${System.currentTimeMillis()}.mp4")
+            val output = File(movieDirectory, "AutoSpace_${java.util.UUID.randomUUID()}.mp4")
 
             // No motion/pose libraries are fetched or selected during rendering.
             // All visual assets and motion data must already exist in the saved blueprint.
@@ -84,6 +84,10 @@ class RenderWorker(appContext: Context, params: WorkerParameters) : CoroutineWor
                 "Renderer completed without creating a playable video file."
             }
             Result.success(androidx.work.workDataOf(KEY_OUTPUT to rendered.absolutePath))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            // Preserve WorkManager's cancellation state instead of converting it
+            // into an ordinary failed render.
+            throw cancelled
         } catch (error: Exception) {
             Log.e("AutoSpaceRender", "Video rendering failed", error)
             val causes = generateSequence(error as Throwable?) { it.cause }
